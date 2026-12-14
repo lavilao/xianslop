@@ -13,7 +13,8 @@ export interface SkyDomeRig {
     sunColor: THREE.Color,
     sunDir: THREE.Vector3,
     starVisibility: number,
-    cloudOpacity: number
+    cloudOpacity: number,
+    brightnessScale: number
   ) => void;
   dispose: () => void;
 }
@@ -31,6 +32,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       uSunColor: { value: new THREE.Color('#ffd49c') },
       uSunDir: { value: new THREE.Vector3(0.2, 0.3, -0.9).normalize() },
       uStarVisibility: { value: 0.1 },
+      uBrightnessScale: { value: 0.8 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
@@ -47,6 +49,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       uniform vec3 uSunColor;
       uniform vec3 uSunDir;
       uniform float uStarVisibility;
+      uniform float uBrightnessScale;
       varying vec3 vWorldDir;
 
       float hash(vec2 p) {
@@ -76,10 +79,10 @@ export function createSkyAndCloudSea(): SkyDomeRig {
         float cloudBand = smoothstep(0.52, 0.85, cloud) * smoothstep(0.02, 0.35, dir.y) * 0.25;
         sky = mix(sky, mix(uHorizonColor, uSunColor, 0.5), cloudBand);
 
-        // HDR Sun Disc & Mie atmospheric bloom
+        // Sun Disc & Mie atmospheric bloom (scaled cleanly for SDR vs HDR)
         float sunDot = max(0.0, dot(dir, normalize(uSunDir)));
-        float sunHalo = pow(sunDot, 10.0) * 0.48 + pow(sunDot, 72.0) * 0.9;
-        float sunDisc = smoothstep(0.9965, 0.9992, sunDot) * 2.2;
+        float sunHalo = (pow(sunDot, 10.0) * 0.38 + pow(sunDot, 72.0) * 0.68) * uBrightnessScale;
+        float sunDisc = smoothstep(0.9965, 0.9992, sunDot) * 1.45 * uBrightnessScale;
         sky += uSunColor * (sunHalo + sunDisc);
 
         // Stars & subtle nebula in Xuan and Divine skies
@@ -159,7 +162,17 @@ export function createSkyAndCloudSea(): SkyDomeRig {
     cloudSea,
     material: skyMat,
     cloudMaterial: cloudMat,
-    update: (time, playerPos, topColor, horizonColor, sunColor, sunDir, starVisibility, cloudOpacity) => {
+    update: (
+      time,
+      playerPos,
+      topColor,
+      horizonColor,
+      sunColor,
+      sunDir,
+      starVisibility,
+      cloudOpacity,
+      brightnessScale
+    ) => {
       mesh.position.copy(playerPos);
       skyMat.uniforms.uTime.value = time;
       skyMat.uniforms.uTopColor.value.copy(topColor);
@@ -167,6 +180,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       skyMat.uniforms.uSunColor.value.copy(sunColor);
       skyMat.uniforms.uSunDir.value.copy(sunDir).normalize();
       skyMat.uniforms.uStarVisibility.value = starVisibility;
+      skyMat.uniforms.uBrightnessScale.value = brightnessScale;
 
       cloudMat.uniforms.uTime.value = time;
       cloudMat.uniforms.uColorA.value.copy(horizonColor).lerp(new THREE.Color('#fff5df'), 0.45);

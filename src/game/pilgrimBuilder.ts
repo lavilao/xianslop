@@ -22,7 +22,8 @@ export interface PilgrimVisualRig {
     qiRatio: number,
     scarfSegments: number,
     realmIndex: number,
-    groundYBelow: number
+    groundYBelow: number,
+    brightnessScale: number
   ) => void;
   dispose: () => void;
 }
@@ -49,8 +50,9 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   const robeGeo = new THREE.LatheGeometry(robePts, 18);
   const robeMat = new THREE.MeshStandardMaterial({
     color: 0xa12826,
-    roughness: 0.78,
-    metalness: 0.06,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: 0.16,
   });
   const robeMesh = new THREE.Mesh(robeGeo, robeMat);
   robeMesh.castShadow = true;
@@ -61,8 +63,9 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   const sashGeo = new THREE.CylinderGeometry(0.34, 0.36, 0.22, 16);
   const sashMat = new THREE.MeshStandardMaterial({
     color: 0xe6c87a,
-    roughness: 0.28,
-    metalness: 0.72,
+    roughness: 0.45,
+    metalness: 0.55,
+    envMapIntensity: 0.55,
   });
   const sashMesh = new THREE.Mesh(sashGeo, sashMat);
   sashMesh.position.y = 1.08;
@@ -73,8 +76,9 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   const mantleGeo = new THREE.CylinderGeometry(0.26, 0.48, 0.38, 16, 1, true);
   const mantleMat = new THREE.MeshStandardMaterial({
     color: 0xf0e4cf,
-    roughness: 0.68,
-    metalness: 0.05,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.16,
     side: THREE.DoubleSide,
   });
   const mantleMesh = new THREE.Mesh(mantleGeo, mantleMat);
@@ -86,8 +90,9 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   const headGeo = new THREE.SphereGeometry(0.22, 14, 12);
   const headMat = new THREE.MeshStandardMaterial({
     color: 0x221e2b,
-    roughness: 0.55,
-    metalness: 0.1,
+    roughness: 0.82,
+    metalness: 0.0,
+    envMapIntensity: 0.15,
   });
   const headMesh = new THREE.Mesh(headGeo, headMat);
   headMesh.position.y = 1.72;
@@ -107,8 +112,9 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   const hatMat = new THREE.MeshStandardMaterial({
     color: 0xd9b87c,
     map: textures.woodMap,
-    roughness: 0.72,
-    metalness: 0.05,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
     side: THREE.DoubleSide,
   });
   const hatMesh = new THREE.Mesh(hatGeo, hatMat);
@@ -122,15 +128,15 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   const lanternMat = new THREE.MeshStandardMaterial({
     color: 0x9efbe6,
     emissive: new THREE.Color(0x4cf7cf),
-    emissiveIntensity: 1.8,
-    roughness: 0.15,
+    emissiveIntensity: 1.05,
+    roughness: 0.3,
   });
   const lanternMesh = new THREE.Mesh(lanternGeo, lanternMat);
   lanternMesh.position.set(0.35, 1.05, 0.12);
   bodyGroup.add(lanternMesh);
   disposables.push(lanternGeo, lanternMat);
 
-  const playerLight = new THREE.PointLight(0x9efbe6, 1.2, 16, 1.8);
+  const playerLight = new THREE.PointLight(0x9efbe6, 0.85, 14, 1.8);
   playerLight.position.set(0, 1.6, 0);
   root.add(playerLight);
 
@@ -198,6 +204,7 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
       uColorGlow: { value: new THREE.Color(0x7ef9e0) },
       uQiRatio: { value: 1.0 },
       uActiveFrac: { value: 0.3 },
+      uBrightnessScale: { value: 0.8 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -211,13 +218,14 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
       uniform vec3 uColorGlow;
       uniform float uQiRatio;
       uniform float uActiveFrac;
+      uniform float uBrightnessScale;
       varying vec2 vUv;
       void main() {
         if (vUv.y > uActiveFrac) discard;
         float normY = vUv.y / max(0.05, uActiveFrac);
         float edge = 1.0 - abs(vUv.x - 0.5) * 2.0;
         float glowMask = smoothstep(1.0 - uQiRatio, 1.0, 1.0 - normY * 0.7);
-        vec3 col = mix(uColorBase, uColorGlow * 1.45, glowMask * 0.85);
+        vec3 col = mix(uColorBase, uColorGlow * (1.15 * uBrightnessScale), glowMask * 0.82);
         float alpha = smoothstep(1.0, 0.82, normY) * (0.75 + 0.25 * edge);
         gl_FragColor = vec4(col, alpha);
       }
@@ -252,7 +260,8 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
     qiRatio: number,
     scarfSegments: number,
     realmIndex: number,
-    groundYBelow: number
+    groundYBelow: number,
+    brightnessScale: number
   ) {
     root.position.set(x, y, z);
     bodyGroup.rotation.y = facingYaw;
@@ -349,6 +358,7 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
 
     scarfMat.uniforms.uQiRatio.value = qiRatio;
     scarfMat.uniforms.uActiveFrac.value = activeNodes / MAX_SCARF_NODES;
+    scarfMat.uniforms.uBrightnessScale.value = brightnessScale;
     if (realmIndex === 4) {
       scarfMat.uniforms.uColorGlow.value.setHex(0xffe680);
     } else if (realmIndex === 2) {

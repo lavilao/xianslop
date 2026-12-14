@@ -8,6 +8,7 @@ interface GameHudProps {
   onToggleMute: () => void;
   onOpenJournal: () => void;
   onPulse: () => void;
+  onCycleDisplayMode: () => void;
 }
 
 export const GameHud: React.FC<GameHudProps> = ({
@@ -16,6 +17,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onToggleMute,
   onOpenJournal,
   onPulse,
+  onCycleDisplayMode,
 }) => {
   const qiPct = Math.max(0, Math.min(100, Math.round((hud.qi / Math.max(1, hud.maxQi)) * 100)));
 
@@ -95,6 +97,20 @@ export const GameHud: React.FC<GameHudProps> = ({
               <path d="M4 5.5A2.5 2.5 0 016.5 3H19v17H6.5A2.5 2.5 0 004 22V5.5z" />
               <path d="M8 7h7M8 11h7M8 15h4" />
             </svg>
+          </button>
+
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onCycleDisplayMode();
+            }}
+            aria-label={`Display Range: ${hud.resolvedRange.toUpperCase()} (${hud.displayMode}). Press V to cycle`}
+            title={`Display Range [V]: ${hud.displayMode.toUpperCase()} → ${hud.resolvedRange.toUpperCase()}`}
+            className="flex h-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0d121b]/78 px-2.5 font-display text-[11px] font-semibold tracking-[0.14em] text-[#f4ebd9] uppercase transition-colors hover:border-[#7ef9e0] hover:text-[#7ef9e0]"
+          >
+            {hud.resolvedRange.toUpperCase()}
           </button>
 
           <button

@@ -28,65 +28,75 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const astrolabeRings: THREE.Mesh[] = [];
   const floatingSwords: THREE.Group[] = [];
 
-  // Shared PBR materials with calibrated roughness/metalness variance
+  // Shared PBR materials with calibrated matte vs metallic separation (no plastic shine)
   const stoneMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: textures.stoneMap,
     bumpMap: textures.stoneBump,
     bumpScale: 0.14,
-    roughness: 0.85,
-    metalness: 0.05,
+    roughness: 0.94,
+    metalness: 0.0,
+    envMapIntensity: 0.16,
   });
   const darkStoneMat = new THREE.MeshStandardMaterial({
     color: 0x3b4054,
     map: textures.stoneMap,
     bumpMap: textures.stoneBump,
     bumpScale: 0.18,
-    roughness: 0.78,
-    metalness: 0.15,
+    roughness: 0.9,
+    metalness: 0.04,
+    envMapIntensity: 0.2,
   });
   const marbleMat = new THREE.MeshStandardMaterial({
     color: 0xf4efe6,
     map: textures.stoneMap,
-    roughness: 0.42,
-    metalness: 0.08,
+    roughness: 0.7,
+    metalness: 0.02,
+    envMapIntensity: 0.28,
   });
   const woodMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: textures.woodMap,
-    roughness: 0.82,
-    metalness: 0.04,
+    roughness: 0.92,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
   });
   const crimsonLacquerMat = new THREE.MeshStandardMaterial({
     color: 0x8f2922,
-    roughness: 0.35,
-    metalness: 0.12,
+    roughness: 0.56,
+    metalness: 0.05,
+    envMapIntensity: 0.34,
   });
   const jadeMat = new THREE.MeshPhysicalMaterial({
     color: 0x3ac9a8,
     map: textures.jadeRuneMap,
-    roughness: 0.22,
-    metalness: 0.1,
-    clearcoat: 0.8,
+    roughness: 0.42,
+    metalness: 0.05,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.35,
+    envMapIntensity: 0.42,
     emissive: new THREE.Color(0x13594a),
-    emissiveIntensity: 0.45,
+    emissiveIntensity: 0.28,
   });
   const bronzeMat = new THREE.MeshStandardMaterial({
     color: 0xc2934b,
-    roughness: 0.28,
-    metalness: 0.86,
+    roughness: 0.44,
+    metalness: 0.72,
+    envMapIntensity: 0.65,
   });
   const rustedIronMat = new THREE.MeshStandardMaterial({
     color: 0x574c47,
-    roughness: 0.72,
-    metalness: 0.65,
+    roughness: 0.84,
+    metalness: 0.35,
+    envMapIntensity: 0.3,
   });
   const goldGlowMat = new THREE.MeshStandardMaterial({
     color: 0xffe08a,
-    roughness: 0.2,
-    metalness: 0.9,
+    roughness: 0.38,
+    metalness: 0.75,
+    envMapIntensity: 0.65,
     emissive: new THREE.Color(0xffb84d),
-    emissiveIntensity: 0.85,
+    emissiveIntensity: 0.45,
   });
   const lanternGlowMat = new THREE.MeshBasicMaterial({
     color: 0xffd17a,
@@ -172,8 +182,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     vertexColors: true,
     bumpMap: textures.stoneBump,
     bumpScale: 0.12,
-    roughness: 0.9,
-    metalness: 0.04,
+    roughness: 0.97,
+    metalness: 0.0,
+    envMapIntensity: 0.12,
   });
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
@@ -471,8 +482,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   ];
   const canopyMat = new THREE.MeshStandardMaterial({
     color: 0xa84d42,
-    roughness: 0.85,
-    metalness: 0.02,
+    roughness: 0.94,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
   });
   disposables.push(canopyMat);
   for (let i = 0; i < treeSpots.length; i++) {
@@ -576,8 +588,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   bambooGeo.translate(0, 5.5, 0);
   const bambooMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
-    roughness: 0.55,
-    metalness: 0.05,
+    roughness: 0.86,
+    metalness: 0.0,
+    envMapIntensity: 0.16,
   });
   const bambooInst = new THREE.InstancedMesh(bambooGeo, bambooMat, bambooCount);
   const dummy = new THREE.Object3D();
@@ -713,9 +726,10 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const astroMat = new THREE.MeshStandardMaterial({
     color: 0xffe49e,
     emissive: new THREE.Color(0xffc966),
-    emissiveIntensity: 1.2,
-    roughness: 0.2,
-    metalness: 0.9,
+    emissiveIntensity: 0.68,
+    roughness: 0.4,
+    metalness: 0.72,
+    envMapIntensity: 0.55,
   });
   disposables.push(astroMat);
   for (let r = 0; r < 3; r++) {
@@ -737,8 +751,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     color: 0xffffff,
     bumpMap: textures.stoneBump,
     bumpScale: 0.25,
-    roughness: 0.88,
-    metalness: 0.06,
+    roughness: 0.95,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
   });
   const spireInst = new THREE.InstancedMesh(spireGeo, spireMat, spireCount);
   const sColor = new THREE.Color();

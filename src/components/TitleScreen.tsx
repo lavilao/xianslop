@@ -1,20 +1,45 @@
 import React from 'react';
+import type { DisplayModePreference, ResolvedDynamicRange } from '../game/displayRange';
 
 interface TitleScreenProps {
   onStart: () => void;
   muted: boolean;
   onToggleMute: () => void;
+  displayMode: DisplayModePreference;
+  resolvedRange: ResolvedDynamicRange;
+  onCycleDisplayMode: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStart,
   muted,
   onToggleMute,
+  displayMode,
+  resolvedRange,
+  onCycleDisplayMode,
 }) => {
+  const modeLabel =
+    displayMode === 'auto'
+      ? `${resolvedRange.toUpperCase()} · AUTO`
+      : displayMode.toUpperCase();
+
   return (
     <div className="fixed inset-0 z-20 flex flex-col justify-between p-8 md:p-12 pointer-events-none">
-      {/* Top-right subtle audio toggle */}
-      <div className="flex justify-end">
+      {/* Top-right display range & audio toggles */}
+      <div className="flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            onCycleDisplayMode();
+          }}
+          aria-label={`Display Range: ${modeLabel}. Click or press V to switch`}
+          title="Cycle Display Range [V] (Auto / SDR / HDR)"
+          className="pointer-events-auto flex h-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0e131c]/75 px-3 font-display text-[11px] font-semibold tracking-[0.16em] text-[#f4ebd9] uppercase transition-colors hover:border-[#7ef9e0]/70 hover:text-[#7ef9e0]"
+        >
+          {modeLabel}
+        </button>
+
         <button
           type="button"
           onClick={(e) => {

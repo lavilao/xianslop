@@ -17,6 +17,15 @@ import { createSoulStreamSystem } from './soulStream';
 import { createProceduralTextures } from './textures';
 import { buildFiveRealmsWorld } from './worldBuilder';
 import { REALMS, getRealmBlendAtZ, groundHeightAt } from './worldData';
+import {
+  detectHdrDisplay,
+  getDynamicRangeProfile,
+  nextDisplayMode,
+  resolveDynamicRange,
+  type DisplayModePreference,
+  type DynamicRangeProfile,
+  type ResolvedDynamicRange,
+} from './displayRange';
 
 export interface HudSnapshot {
   phase: GamePhase;
@@ -34,6 +43,8 @@ export interface HudSnapshot {
   activeRealmBanner: { name: string; chineseTitle: string; subtitle: string; rank: string } | null;
   muted: boolean;
   progressPercent: number;
+  displayMode: DisplayModePreference;
+  resolvedRange: ResolvedDynamicRange;
 }
 
 export interface ThreeEngineCallbacks {
@@ -98,6 +109,11 @@ export class ThreeEngine {
   private lastHudEmitMs = 0;
   private trauma = 0;
 
+  private displayPref: DisplayModePreference = 'auto';
+  private hardwareHdr = false;
+  private rangeProfile: DynamicRangeProfile = getDynamicRangeProfile('sdr');
+  private hdrMediaQuery: MediaQueryList | null = null;
+
   // Pre-allocated scratch math helpers (Zero GC inside loop)
   private _colTopA = new THREE.Color();
   private _colTopB = new THREE.Color();
@@ -126,13 +142,27 @@ export class ThreeEngine {
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
 
+    this.hardwareHdr = detectHdrDisplay();
+    try {
+      const saved = window.localStorage.getItem('soulstream_display_mode');
+      if (saved === 'auto' || saved === 'sdr' || saved === 'hdr') {
+        this.displayPref = saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    this.rangeProfile = getDynamicRangeProfile(
+      resolveDynamicRange(this.displayPref, this.hardwareHdr)
+    );
+    document.body.dataset.dynamicRange = this.rangeProfile.resolved;
+
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = this.rangeProfile.toneMappingExposure;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
@@ -143,9 +173,10 @@ export class ThreeEngine {
     this.fog = new THREE.FogExp2('#d99e6c', 0.0085);
     this.scene.fog = this.fog;
 
-    // Studio/World Environment PMREM reflection map on every device
+    // Studio/World Environment PMREM reflection map on every device (intensity calibrated per SDR/HDR)
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = this.rangeProfile.envIntensity;
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(58, width / height, 0.25, 700);
@@ -192,11 +223,16 @@ export class ThreeEngine {
 
     this.audio = new XianxiaAudioEngine();
 
-    // Post-processing HDR UnrealBloomPass on GPU devices (skipped on software WebGL)
+    // Post-processing UnrealBloomPass on GPU devices (calibrated per SDR/HDR, skipped on software WebGL)
     if (!this.isSoftwareGl) {
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.42, 0.55, 0.82);
+      this.bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width, height),
+        this.rangeProfile.bloomStrength,
+        this.rangeProfile.bloomRadius,
+        this.rangeProfile.bloomThreshold
+      );
       this.composer.addPass(this.bloomPass);
       this.renderer.compile(this.scene, this.camera);
     }
@@ -213,11 +249,55 @@ export class ThreeEngine {
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     window.addEventListener('resize', this.onResize);
 
+    if (typeof window.matchMedia === 'function') {
+      try {
+        this.hdrMediaQuery = window.matchMedia('(dynamic-range: high)');
+        this.hdrMediaQuery.addEventListener?.('change', this.onHdrMediaChange);
+      } catch {
+        // ignore unsupported media query
+      }
+    }
+
     const canvas = this.renderer.domElement;
     canvas.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     canvas.addEventListener('wheel', this.onWheel, { passive: true });
+  }
+
+  private onHdrMediaChange = (e: MediaQueryListEvent) => {
+    this.hardwareHdr = e.matches;
+    this.applyDynamicRangeProfile();
+  };
+
+  private applyDynamicRangeProfile(): void {
+    const resolved = resolveDynamicRange(this.displayPref, this.hardwareHdr);
+    this.rangeProfile = getDynamicRangeProfile(resolved);
+    document.body.dataset.dynamicRange = resolved;
+    this.renderer.toneMappingExposure = this.rangeProfile.toneMappingExposure;
+    this.scene.environmentIntensity = this.rangeProfile.envIntensity;
+    if (this.bloomPass) {
+      this.bloomPass.strength = this.rangeProfile.bloomStrength;
+      this.bloomPass.radius = this.rangeProfile.bloomRadius;
+      this.bloomPass.threshold = this.rangeProfile.bloomThreshold;
+    }
+    this.emitHud(true);
+  }
+
+  public setDisplayMode(pref: DisplayModePreference): void {
+    this.displayPref = pref;
+    try {
+      window.localStorage.setItem('soulstream_display_mode', pref);
+    } catch {
+      // ignore storage errors
+    }
+    this.applyDynamicRangeProfile();
+  }
+
+  public cycleDisplayMode(): DisplayModePreference {
+    const next = nextDisplayMode(this.displayPref);
+    this.setDisplayMode(next);
+    return next;
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -241,6 +321,11 @@ export class ThreeEngine {
 
     if (code === 'KeyM') {
       this.toggleMute();
+      return;
+    }
+
+    if (code === 'KeyV') {
+      this.cycleDisplayMode();
       return;
     }
 
@@ -517,15 +602,22 @@ export class ThreeEngine {
       this.sim.qi / this.sim.maxQi,
       this.sim.scarfSegments,
       this.sim.realmIndex,
-      floorBelow
+      floorBelow,
+      this.rangeProfile.shaderBrightness
     );
 
     // Update World & Soul Stream particles
     this.worldRig.update(this.elapsed, this.sim.discoveredRelicIds);
     this._playerPos.set(this.sim.x, this.sim.y, this.sim.z);
-    this.soulStream.update(dt, this.elapsed, this._playerPos, this.sim.pulseWaveTimer);
+    this.soulStream.update(
+      dt,
+      this.elapsed,
+      this._playerPos,
+      this.sim.pulseWaveTimer,
+      this.rangeProfile.shaderBrightness
+    );
 
-    // Smoothly interpolate HDR sky, fog, and sun lighting between realms
+    // Smoothly interpolate sky, fog, and sun lighting between realms
     const camZ = this.sim.phase === 'title' ? 164 : this.sim.z;
     const blend = getRealmBlendAtZ(camZ);
     const rA = blend.a;
@@ -564,7 +656,9 @@ export class ThreeEngine {
     this._sunDir.set(0.26, sunElev, -0.92).normalize();
 
     this.sunLight.color.copy(this._colSunA);
-    this.sunLight.intensity = rA.sunIntensity + (rB.sunIntensity - rA.sunIntensity) * bt;
+    this.sunLight.intensity =
+      (rA.sunIntensity + (rB.sunIntensity - rA.sunIntensity) * bt) *
+      this.rangeProfile.sunMultiplier;
     this.sunLight.position.set(
       this.sim.x + this._sunDir.x * 65,
       this.sim.y + this._sunDir.y * 65,
@@ -574,7 +668,9 @@ export class ThreeEngine {
 
     this.hemiLight.color.copy(this._colHemiSkyA);
     this.hemiLight.groundColor.copy(this._colHemiGndA);
-    this.hemiLight.intensity = rA.hemiIntensity + (rB.hemiIntensity - rA.hemiIntensity) * bt;
+    this.hemiLight.intensity =
+      (rA.hemiIntensity + (rB.hemiIntensity - rA.hemiIntensity) * bt) *
+      this.rangeProfile.hemiMultiplier;
 
     const cloudOpacity = camZ < -45 ? Math.min(0.78, (-45 - camZ) / 45) : 0.12;
     this.skyRig.update(
@@ -585,7 +681,8 @@ export class ThreeEngine {
       this._colSunA,
       this._sunDir,
       starVis,
-      cloudOpacity
+      cloudOpacity,
+      this.rangeProfile.shaderBrightness
     );
 
     // Camera Framing
@@ -684,6 +781,8 @@ export class ThreeEngine {
         : null,
       muted: this.audio.isMuted(),
       progressPercent: Math.round(progressPercent),
+      displayMode: this.displayPref,
+      resolvedRange: this.rangeProfile.resolved,
     });
   }
 
@@ -700,6 +799,7 @@ export class ThreeEngine {
     window.removeEventListener('blur', this.onWindowBlur);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     window.removeEventListener('resize', this.onResize);
+    this.hdrMediaQuery?.removeEventListener?.('change', this.onHdrMediaChange);
 
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('pointerdown', this.onPointerDown);

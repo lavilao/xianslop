@@ -22,6 +22,8 @@ const INITIAL_HUD: HudSnapshot = {
   activeRealmBanner: null,
   muted: false,
   progressPercent: 0,
+  displayMode: 'auto',
+  resolvedRange: 'sdr',
 };
 
 export default function App() {
@@ -110,6 +112,9 @@ export default function App() {
           onStart={() => engineRef.current?.startGame()}
           muted={hud.muted}
           onToggleMute={() => engineRef.current?.toggleMute()}
+          displayMode={hud.displayMode}
+          resolvedRange={hud.resolvedRange}
+          onCycleDisplayMode={() => engineRef.current?.cycleDisplayMode()}
         />
       )}
 
@@ -120,6 +125,7 @@ export default function App() {
           onToggleMute={() => engineRef.current?.toggleMute()}
           onOpenJournal={handleOpenJournal}
           onPulse={() => engineRef.current?.triggerSpiritPulse()}
+          onCycleDisplayMode={() => engineRef.current?.cycleDisplayMode()}
         />
       )}
 
@@ -131,6 +137,7 @@ export default function App() {
           onRestart={() => {}}
           onTitle={() => {}}
           onCloseJournal={handleCloseJournal}
+          onSelectDisplayMode={(m) => engineRef.current?.setDisplayMode(m)}
         />
       )}
 
@@ -148,6 +155,7 @@ export default function App() {
             engineRef.current?.returnToTitle();
           }}
           onCloseJournal={handleCloseJournal}
+          onSelectDisplayMode={(m) => engineRef.current?.setDisplayMode(m)}
         />
       )}
     </main>

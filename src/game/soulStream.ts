@@ -6,7 +6,13 @@ export interface SoulStreamSystem {
   curve: THREE.CatmullRomCurve3;
   spawnBurst: (x: number, y: number, z: number, colorHex: number, count?: number) => void;
   triggerPulseWave: (x: number, y: number, z: number, colorHex: number) => void;
-  update: (dt: number, elapsed: number, playerPos: THREE.Vector3, pulseAge: number) => void;
+  update: (
+    dt: number,
+    elapsed: number,
+    playerPos: THREE.Vector3,
+    pulseAge: number,
+    brightnessScale: number
+  ) => void;
   dispose: () => void;
 }
 
@@ -86,6 +92,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
       uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
       uPulseOrigin: { value: new THREE.Vector3(0, -100, 0) },
       uPulseAge: { value: 10 },
+      uBrightnessScale: { value: 0.8 },
     },
     vertexShader: /* glsl */ `
       attribute float aSize;
@@ -110,6 +117,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uBrightnessScale;
       varying vec3 vColor;
       varying float vAlpha;
       void main() {
@@ -118,8 +126,8 @@ export function createSoulStreamSystem(): SoulStreamSystem {
         if (d > 0.5) discard;
         float core = smoothstep(0.5, 0.0, d);
         float hot = smoothstep(0.22, 0.0, d);
-        vec3 col = vColor * 1.25 + vec3(0.85) * hot;
-        gl_FragColor = vec4(col, core * vAlpha * 0.92);
+        vec3 col = vColor * (0.95 * uBrightnessScale) + vec3(0.45 * uBrightnessScale) * hot;
+        gl_FragColor = vec4(col, core * vAlpha * 0.85);
       }
     `,
   });
@@ -269,9 +277,17 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     spawnBurst(x, y + 0.6, z, colorHex, 20);
   }
 
-  function update(dt: number, elapsed: number, playerPos: THREE.Vector3) {
+  function update(
+    dt: number,
+    elapsed: number,
+    playerPos: THREE.Vector3,
+    _pulseAge: number,
+    brightnessScale: number
+  ) {
     streamMat.uniforms.uTime.value = elapsed;
     streamMat.uniforms.uPulseAge.value += dt;
+    streamMat.uniforms.uBrightnessScale.value = brightnessScale;
+    ribbonMat.opacity = 0.14 * brightnessScale;
 
     // Advance Soul Stream particles along the spline
     const posAttr = streamGeo.attributes.position as THREE.BufferAttribute;

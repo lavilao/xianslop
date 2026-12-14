@@ -1,4 +1,5 @@
 import React from 'react';
+import type { DisplayModePreference } from '../game/displayRange';
 import type { HudSnapshot } from '../game/ThreeEngine';
 import { REALMS, RELIC_SECRETS } from '../game/worldData';
 
@@ -9,6 +10,7 @@ interface StatusModalProps {
   onRestart: () => void;
   onTitle: () => void;
   onCloseJournal: () => void;
+  onSelectDisplayMode: (mode: DisplayModePreference) => void;
 }
 
 function formatTime(totalSeconds: number): string {
@@ -24,6 +26,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
   onRestart,
   onTitle,
   onCloseJournal,
+  onSelectDisplayMode,
 }) => {
   if (mode === 'journal') {
     return (
@@ -132,6 +135,36 @@ export const StatusModal: React.FC<StatusModalProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Display Range (SDR / HDR / Auto) */}
+        {!isVictory && (
+          <div className="mt-5 border border-[#e6c87a]/25 bg-[#121926] p-3">
+            <div className="flex items-center justify-between text-[10px] tracking-[0.16em] text-[#b9c6c4] uppercase">
+              <span>Display Range</span>
+              <span className="text-[#9efbe6]">Active: {hud.resolvedRange.toUpperCase()}</span>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
+              {(['auto', 'sdr', 'hdr'] as DisplayModePreference[]).map((opt) => {
+                const selected = hud.displayMode === opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => onSelectDisplayMode(opt)}
+                    aria-pressed={selected}
+                    className={`border py-1.5 font-display text-xs tracking-[0.16em] uppercase transition-colors ${
+                      selected
+                        ? 'border-[#7ef9e0] bg-[#182c38] text-[#9efbe6]'
+                        : 'border-white/15 bg-transparent text-[#cfc4ae] hover:border-[#e6c87a]/50 hover:text-[#fdf4e3]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Actions */}
         <div className="mt-6 flex flex-col gap-2.5">
