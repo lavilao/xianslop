@@ -13,6 +13,7 @@ export interface SkyDomeRig {
     sunColor: THREE.Color,
     sunDir: THREE.Vector3,
     starVisibility: number,
+    spaceMix: number,
     cloudOpacity: number,
     brightnessScale: number
   ) => void;
@@ -32,6 +33,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       uSunColor: { value: new THREE.Color('#ffd49c') },
       uSunDir: { value: new THREE.Vector3(0.2, 0.3, -0.9).normalize() },
       uStarVisibility: { value: 0.1 },
+      uSpaceMix: { value: 0.0 },
       uBrightnessScale: { value: 0.8 },
     },
     vertexShader: /* glsl */ `
@@ -49,6 +51,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       uniform vec3 uSunColor;
       uniform vec3 uSunDir;
       uniform float uStarVisibility;
+      uniform float uSpaceMix;
       uniform float uBrightnessScale;
       varying vec3 vWorldDir;
 
@@ -69,29 +72,53 @@ export function createSkyAndCloudSea(): SkyDomeRig {
 
       void main() {
         vec3 dir = normalize(vWorldDir);
-        float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
-        float horizonCurve = pow(1.0 - max(0.0, dir.y), 2.4);
+        float horizonCurve = pow(1.0 - max(0.0, dir.y), 2.15);
         vec3 sky = mix(uTopColor, uHorizonColor, horizonCurve);
 
-        // Soft drifting celestial cloud bands
+        // Soft Slopwater-like atmospheric mist ribbon near the horizon
+        float mistBand = exp(-pow((dir.y - 0.04) * 7.5, 2.0)) * (1.0 - uSpaceMix * 0.72);
+        sky = mix(sky, mix(uHorizonColor, uSunColor, 0.35), mistBand * 0.34);
+
+        // In Outer Space (uSpaceMix -> 1.0), replace lower horizon glow with deep void & astral nebula
+        float cloudFade = 1.0 - uSpaceMix * 0.85;
         vec2 cloudUv = dir.xz / (abs(dir.y) + 0.28) * 1.4 + vec2(uTime * 0.008, uTime * 0.004);
         float cloud = noise(cloudUv * 2.2) * 0.6 + noise(cloudUv * 4.8) * 0.4;
-        float cloudBand = smoothstep(0.52, 0.85, cloud) * smoothstep(0.02, 0.35, dir.y) * 0.25;
+        float cloudBand = smoothstep(0.52, 0.85, cloud) * smoothstep(0.02, 0.35, dir.y) * 0.25 * cloudFade;
         sky = mix(sky, mix(uHorizonColor, uSunColor, 0.5), cloudBand);
 
-        // Sun Disc & Mie atmospheric bloom (scaled cleanly for SDR vs HDR)
+        // Cosmic Nebula Ribbon across the full 360-degree sphere in Outer Space
+        if (uSpaceMix > 0.01) {
+          vec2 nebUv = vec2(atan(dir.z, dir.x) * 1.8, dir.y * 3.2) + vec2(uTime * 0.003, 0.0);
+          float neb = noise(nebUv * 2.1) * 0.55 + noise(nebUv * 4.4 + 2.3) * 0.45;
+          float bandMask = exp(-pow((dir.y - 0.15 * sin(dir.x * 2.4)) * 2.5, 2.0));
+          vec3 nebColA = vec3(0.16, 0.34, 0.68);
+          vec3 nebColB = vec3(0.52, 0.18, 0.48);
+          vec3 nebCol = mix(nebColA, nebColB, smoothstep(0.32, 0.78, neb));
+          sky += nebCol * smoothstep(0.32, 0.82, neb) * bandMask * uSpaceMix * 0.85 * uBrightnessScale;
+        }
+
+        // Sun / Astral Star Disc & Mie atmospheric bloom (scaled cleanly for SDR vs HDR)
         float sunDot = max(0.0, dot(dir, normalize(uSunDir)));
-        float sunHalo = (pow(sunDot, 10.0) * 0.38 + pow(sunDot, 72.0) * 0.68) * uBrightnessScale;
+        float sunHalo = (pow(sunDot, 7.0) * 0.32 + pow(sunDot, 64.0) * 0.68) * uBrightnessScale * (1.0 - uSpaceMix * 0.35);
         float sunDisc = smoothstep(0.9965, 0.9992, sunDot) * 1.45 * uBrightnessScale;
         sky += uSunColor * (sunHalo + sunDisc);
 
-        // Stars & subtle nebula in Xuan and Divine skies
-        if (uStarVisibility > 0.01 && dir.y > 0.02) {
-          vec2 starGrid = floor(dir.xz / (dir.y + 0.35) * 95.0);
+        // Stars visible above horizon (and everywhere in 360-degree outer space!)
+        float minY = mix(0.02, -0.95, uSpaceMix);
+        if (uStarVisibility > 0.01 && dir.y > minY) {
+          vec2 sphereUv = vec2(atan(dir.z, dir.x) * 48.0, asin(clamp(dir.y, -0.99, 0.99)) * 48.0);
+          vec2 cell = sphereUv * 3.4;
+          vec2 starGrid = floor(cell);
+          vec2 starLocal = fract(cell) - 0.5;
           float starSeed = hash(starGrid);
-          float twinkle = 0.65 + 0.35 * sin(uTime * 2.5 + starSeed * 40.0);
-          float star = step(0.992, starSeed) * twinkle * smoothstep(0.05, 0.3, dir.y);
-          sky += vec3(0.95, 0.9, 1.0) * star * uStarVisibility * 1.6;
+          float twinkle = 0.68 + 0.32 * sin(uTime * 2.5 + starSeed * 40.0);
+          float density = mix(0.986, 0.962, uSpaceMix);
+          float starExists = step(density, starSeed);
+          vec2 jitter = (vec2(hash(starGrid + 13.7), hash(starGrid + 71.3)) - 0.5) * 0.45;
+          float dStar = length(starLocal - jitter);
+          float pinPoint = smoothstep(0.26, 0.02, dStar) * starExists * twinkle;
+          vec3 starCol = mix(vec3(0.88, 0.94, 1.0), vec3(1.0, 0.86, 0.68), fract(starSeed * 31.7));
+          sky += starCol * pinPoint * uStarVisibility * (1.5 + uSpaceMix * 0.85) * uBrightnessScale;
         }
 
         gl_FragColor = vec4(sky, 1.0);
@@ -102,7 +129,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
 
-  // Endless Sea of Clouds below the Immortal & Divine terraces (y ~ 38)
+  // Endless Sea of Clouds below the Divine Apex & upper mountain transition (y ~ 38)
   const cloudGeo = new THREE.PlaneGeometry(700, 700, 1, 1);
   cloudGeo.rotateX(-Math.PI / 2);
   const cloudMat = new THREE.ShaderMaterial({
@@ -154,7 +181,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
     `,
   });
   const cloudSea = new THREE.Mesh(cloudGeo, cloudMat);
-  cloudSea.position.set(0, 38.5, -155);
+  cloudSea.position.set(0, 38.5, -195);
   cloudSea.renderOrder = 2;
 
   return {
@@ -170,6 +197,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       sunColor,
       sunDir,
       starVisibility,
+      spaceMix,
       cloudOpacity,
       brightnessScale
     ) => {
@@ -180,6 +208,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       skyMat.uniforms.uSunColor.value.copy(sunColor);
       skyMat.uniforms.uSunDir.value.copy(sunDir).normalize();
       skyMat.uniforms.uStarVisibility.value = starVisibility;
+      skyMat.uniforms.uSpaceMix.value = spaceMix;
       skyMat.uniforms.uBrightnessScale.value = brightnessScale;
 
       cloudMat.uniforms.uTime.value = time;

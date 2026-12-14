@@ -103,7 +103,9 @@ export const StatusModal: React.FC<StatusModalProps> = ({
         className="w-full max-w-md border border-[#e6c87a]/60 bg-[#0d131d]/94 p-7 text-center text-[#f4ebd9]"
       >
         <div className="text-xs tracking-[0.26em] text-[#9efbe6] uppercase">
-          {isVictory ? '神庭归位 · Almighty Sovereign' : `${hud.realmName} · ${hud.realmChinese}`}
+          {isVictory
+            ? '神庭至尊 · Almighty Sovereign'
+            : `${hud.realmName} · ${hud.cultivationStageName} (${hud.cultivationChinese})`}
         </div>
         <h2 className="mt-2 font-display text-3xl font-bold tracking-[0.14em] text-[#fdf4e3]">
           {isVictory ? 'Ascension Complete' : 'Pilgrimage Paused'}

@@ -1,5 +1,90 @@
 export type RealmId = 'mortal' | 'spiritual' | 'xuan' | 'immortal' | 'divine';
 
+export interface CultivationStage {
+  index: number;
+  name: string;
+  chinese: string;
+  description: string;
+  speedBonus: number;
+  qiBonus: number;
+}
+
+export const CULTIVATION_STAGES: CultivationStage[] = [
+  {
+    index: 0,
+    name: 'Qi Gathering',
+    chinese: '炼气期',
+    description: 'Drawing first breaths of spiritual qi along the mortal road',
+    speedBonus: 0,
+    qiBonus: 0,
+  },
+  {
+    index: 1,
+    name: 'Foundation Establishment',
+    chinese: '筑基期',
+    description: 'Anchoring a jade dao foundation amidst mountain sect mists',
+    speedBonus: 0.7,
+    qiBonus: 20,
+  },
+  {
+    index: 2,
+    name: 'Golden Core',
+    chinese: '金丹期',
+    description: 'Condensing an unbreakable golden elixir above the Xuan Abyss',
+    speedBonus: 1.4,
+    qiBonus: 45,
+  },
+  {
+    index: 3,
+    name: 'Nascent Soul',
+    chinese: '元婴期',
+    description: 'Shedding mortal gravity to walk among shattered stars and dead gods',
+    speedBonus: 2.1,
+    qiBonus: 75,
+  },
+  {
+    index: 4,
+    name: 'Soul Formation',
+    chinese: '化神期',
+    description: 'Resonating with shattered heavenly laws across the cosmic void',
+    speedBonus: 2.8,
+    qiBonus: 110,
+  },
+  {
+    index: 5,
+    name: 'Dao Integration',
+    chinese: '合道期',
+    description: 'Merging breath and spirit with the eternal Soulstream',
+    speedBonus: 3.4,
+    qiBonus: 150,
+  },
+  {
+    index: 6,
+    name: 'Almighty Sovereign',
+    chinese: '神庭至尊',
+    description: 'Crowned atop the Divine Apex above heavens, abyss, and cosmos',
+    speedBonus: 4.0,
+    qiBonus: 200,
+  },
+];
+
+export function resolveCultivationStage(
+  highestRealmReached: number,
+  discoveredCount: number,
+  currentZ: number,
+  ascendedDivine: boolean
+): CultivationStage {
+  if (ascendedDivine) return CULTIVATION_STAGES[6];
+  if (highestRealmReached >= 4) return CULTIVATION_STAGES[5];
+  if (highestRealmReached >= 3 && (currentZ <= -132 || discoveredCount >= 11)) {
+    return CULTIVATION_STAGES[4];
+  }
+  if (highestRealmReached >= 3 || discoveredCount >= 9) return CULTIVATION_STAGES[3];
+  if (highestRealmReached >= 2 || discoveredCount >= 6) return CULTIVATION_STAGES[2];
+  if (highestRealmReached >= 1 || discoveredCount >= 3) return CULTIVATION_STAGES[1];
+  return CULTIVATION_STAGES[0];
+}
+
 export interface RealmConfig {
   id: RealmId;
   index: number;
@@ -21,6 +106,7 @@ export interface RealmConfig {
   streamColorB: string;
   accentHex: string;
   starVisibility: number;
+  spaceMix: number;
   sunElevation: number;
   subtitle: string;
 }
@@ -63,39 +149,40 @@ export const REALMS: RealmConfig[] = [
     index: 0,
     name: 'Mortal Valley',
     chineseTitle: '凡尘落村',
-    cultivationRank: 'Mortal Wanderer',
+    cultivationRank: 'Qi Gathering · 炼气期',
     zStart: 186,
     zEnd: 95,
     skyTop: '#2b3e58',
     skyHorizon: '#e8a86b',
     fogColor: '#d99e6c',
-    fogDensity: 0.0085,
+    fogDensity: 0.008,
     sunColor: '#ffd49c',
     sunIntensity: 2.3,
     hemiSky: '#8faac9',
     hemiGround: '#594230',
-    hemiIntensity: 0.75,
+    hemiIntensity: 0.78,
     streamColorA: '#7ef9e0',
     streamColorB: '#f7d87c',
     accentHex: '#e8b86d',
     starVisibility: 0.08,
+    spaceMix: 0.0,
     sunElevation: 0.24,
-    subtitle: 'Silent village beneath an amber dusk',
+    subtitle: 'Mortals toil beneath Shendaoist shrines at dusk',
   },
   {
     id: 'spiritual',
     index: 1,
     name: 'Spiritual Mountain',
-    chineseTitle: '灵山旧宗',
-    cultivationRank: 'Spiritual Initiate',
+    chineseTitle: '灵山宗门',
+    cultivationRank: 'Foundation Establishment · 筑基期',
     zStart: 95,
     zEnd: 5,
     skyTop: '#16454a',
     skyHorizon: '#8fd1ba',
     fogColor: '#7ab9a7',
-    fogDensity: 0.0095,
+    fogDensity: 0.0086,
     sunColor: '#e9ffe8',
-    sunIntensity: 2.1,
+    sunIntensity: 2.15,
     hemiSky: '#90e0cb',
     hemiGround: '#2e4a3d',
     hemiIntensity: 0.85,
@@ -103,80 +190,84 @@ export const REALMS: RealmConfig[] = [
     streamColorB: '#74d7ff',
     accentHex: '#5eead4',
     starVisibility: 0.15,
+    spaceMix: 0.0,
     sunElevation: 0.36,
-    subtitle: 'Jade mist and shattered sword formations',
+    subtitle: 'Jade sects drill disciples while Yao prowlers clash at the ridge',
   },
   {
     id: 'xuan',
     index: 2,
-    name: 'Xuan Abyss',
-    chineseTitle: '玄界古战',
-    cultivationRank: 'Xuan Seeker',
+    name: 'Xuan Abyss & Underworld',
+    chineseTitle: '玄渊黄泉',
+    cultivationRank: 'Golden Core · 金丹期',
     zStart: 5,
     zEnd: -85,
-    skyTop: '#0c1026',
-    skyHorizon: '#3c4375',
-    fogColor: '#2d335c',
-    fogDensity: 0.0105,
-    sunColor: '#98aaff',
-    sunIntensity: 1.7,
-    hemiSky: '#636ea8',
-    hemiGround: '#1a1b2b',
-    hemiIntensity: 0.68,
+    skyTop: '#0b0e24',
+    skyHorizon: '#3c3866',
+    fogColor: '#252647',
+    fogDensity: 0.0075,
+    sunColor: '#a3b3ff',
+    sunIntensity: 1.8,
+    hemiSky: '#6a74b5',
+    hemiGround: '#2e1622',
+    hemiIntensity: 0.72,
     streamColorA: '#7b9cff',
-    streamColorB: '#c88cff',
+    streamColorB: '#e08cff',
     accentHex: '#818cf8',
-    starVisibility: 0.65,
+    starVisibility: 0.68,
+    spaceMix: 0.25,
     sunElevation: 0.16,
-    subtitle: 'Ten thousand blades buried in twilight ash',
+    subtitle: 'Xiandao and Modao duel above Yellow Springs and the Abyssal Rift',
   },
   {
     id: 'immortal',
     index: 3,
-    name: 'Immortal Cloud Sea',
-    chineseTitle: '仙域云台',
-    cultivationRank: 'Immortal Ascendant',
+    name: 'Shattered Immortal Cosmos',
+    chineseTitle: '太虚残仙',
+    cultivationRank: 'Nascent Soul · 元婴期',
     zStart: -85,
     zEnd: -175,
-    skyTop: '#2c4c7e',
-    skyHorizon: '#fce1b6',
-    fogColor: '#ebd0ac',
-    fogDensity: 0.0068,
-    sunColor: '#fff2cf',
-    sunIntensity: 2.6,
-    hemiSky: '#cfe4ff',
-    hemiGround: '#997a5b',
-    hemiIntensity: 0.95,
+    skyTop: '#02040d',
+    skyHorizon: '#101936',
+    fogColor: '#090d1f',
+    fogDensity: 0.0024,
+    sunColor: '#cde4ff',
+    sunIntensity: 2.35,
+    hemiSky: '#7d9dff',
+    hemiGround: '#3d2138',
+    hemiIntensity: 0.76,
     streamColorA: '#ffe58f',
     streamColorB: '#7af7ff',
     accentHex: '#fbbf24',
-    starVisibility: 0.25,
-    sunElevation: 0.44,
-    subtitle: 'Jade terraces adrift above the endless clouds',
+    starVisibility: 1.0,
+    spaceMix: 1.0,
+    sunElevation: 0.42,
+    subtitle: 'Ruined palaces adrift in outer space amidst slain Demon Gods',
   },
   {
     id: 'divine',
     index: 4,
     name: 'Divine Apex',
-    chineseTitle: '神庭天阙',
-    cultivationRank: 'Almighty Sovereign',
+    chineseTitle: '九霄神庭',
+    cultivationRank: 'Dao Integration · 合道期',
     zStart: -175,
     zEnd: -256,
-    skyTop: '#161138',
-    skyHorizon: '#ffdca8',
-    fogColor: '#cfb5c9',
-    fogDensity: 0.0055,
+    skyTop: '#0b0824',
+    skyHorizon: '#f6d29c',
+    fogColor: '#564770',
+    fogDensity: 0.0036,
     sunColor: '#fff7de',
-    sunIntensity: 2.9,
+    sunIntensity: 2.85,
     hemiSky: '#e8d4ff',
-    hemiGround: '#7a6380',
-    hemiIntensity: 1.05,
+    hemiGround: '#6a5375',
+    hemiIntensity: 1.0,
     streamColorA: '#fff3b0',
     streamColorB: '#d8a6ff',
     accentHex: '#fde68a',
-    starVisibility: 0.92,
+    starVisibility: 0.96,
+    spaceMix: 0.78,
     sunElevation: 0.56,
-    subtitle: 'Colonnade of starlight at the roof of heaven',
+    subtitle: 'Heavenly colonnade crowning the cosmos, abyss, and mortal dust',
   },
 ];
 
@@ -185,8 +276,8 @@ export const RELIC_SECRETS: RelicSecret[] = [
   {
     id: 'mortal-hearth',
     realmIndex: 0,
-    title: 'Hearthstone of Dust',
-    inscription: 'The lanterns still hold faint warmth, though every villager took to the mountain road centuries ago.',
+    title: 'Shendao Incense Altar',
+    inscription: 'Villagers tend the harvest lanterns and bow to the Shendaoist herald, trading mortal grain for a spark of peaceful longevity.',
     x: -9.5,
     z: 162,
   },
@@ -194,15 +285,15 @@ export const RELIC_SECRETS: RelicSecret[] = [
     id: 'mortal-spear',
     realmIndex: 0,
     title: 'Broken Plough & Spear',
-    inscription: 'When spiritual qi first fractured this valley, iron bowed beside jade and never rose again.',
+    inscription: 'When spiritual qi first surged through this valley, iron ploughs rusted beside ancient spears—reminding farmers of an older war.',
     x: 11.5,
     z: 129,
   },
   {
     id: 'mortal-stele',
     realmIndex: 0,
-    title: 'Boundary Stele of the Fallen',
-    inscription: 'Here ends mortal soil; beyond the mist, only those who shed fear may climb.',
+    title: 'Shendaoist Wayfarer Stele',
+    inscription: 'To step from Qi Gathering to Foundation Establishment, shed earthly haste; every lantern above marks a sect elder who walked before.',
     x: -7.5,
     z: 105,
   },
@@ -210,99 +301,99 @@ export const RELIC_SECRETS: RelicSecret[] = [
   {
     id: 'spiritual-slip',
     realmIndex: 1,
-    title: 'Outer Gate Jade Slip',
-    inscription: 'Three thousand disciples once meditated beneath these bamboo eaves, listening to the mountain breathe.',
+    title: 'Outer Gate Sword Manual',
+    inscription: 'Three thousand Jade Sect disciples drill in unison beneath the bamboo canopy, honing sword-qi before the mountain beasts descend.',
     x: 10,
     z: 74,
   },
   {
     id: 'spiritual-array',
     realmIndex: 1,
-    title: 'Shattered Sword Array',
-    inscription: 'To seal the abyssal fissure, the Sect Elders forged their own spirit blades into a wall of light.',
+    title: 'Yao-Bane Boundary Array',
+    inscription: 'Ancient Yao spirit-beasts surge from the untamed peaks; sect cultivators hold the jade formations day and night to guard the pass.',
     x: -11.5,
     z: 42,
   },
   {
     id: 'spiritual-spring',
     realmIndex: 1,
-    title: 'Spirit Spring Vessel',
-    inscription: 'Pure mountain qi pooled inside this basin until the sky cracked; now only quiet echoes remain.',
+    title: 'Nine-Turn Core Basin',
+    inscription: 'Pure mountain qi condenses here to temper the Golden Core, before the road plunges toward the Xuan Abyss.',
     x: 9.5,
     z: 19,
   },
-  // Realm 2: Xuan
+  // Realm 2: Xuan Abyss & Underworld
   {
     id: 'xuan-hilt',
     realmIndex: 2,
-    title: 'Colossal Sword Hilt',
-    inscription: 'Neither demon nor sage could lift this titan blade after the Sky-Shattering War.',
+    title: 'Sword-Tomb of the Two Paths',
+    inscription: 'For ten millennia Xiandaoists and Modaoists bled across these obsidian ridges; their fallen banners still crackle with rival qi.',
     x: -12.5,
     z: -18,
   },
   {
     id: 'xuan-tome',
     realmIndex: 2,
-    title: 'Ash-Stained Dao Tome',
-    inscription: 'We carved our names in Xuan obsidian so heaven might remember we stood our ground.',
+    title: 'Ledger of the Yellow Springs',
+    inscription: 'Peer past the eastern cliff: the River of Yellow Springs winds beneath Naihe Bridge, ferrying unquiet souls across the Underworld.',
     x: 13.5,
     z: -45,
   },
   {
     id: 'xuan-dial',
     realmIndex: 2,
-    title: 'Fractured Star-Dial',
-    inscription: 'Even in the deepest Xuan night, the Soul Stream bends upward toward an unseen dawn.',
+    title: 'Seal of the Abyssal Maw',
+    inscription: 'Below the western chasm yawns the Demon Abyss—cracked open when a fallen star pierced the world and shattered the sky ladder.',
     x: -8.5,
     z: -71,
   },
-  // Realm 3: Immortal
+  // Realm 3: Shattered Immortal Cosmos (Outer Space)
   {
     id: 'immortal-sandal',
     realmIndex: 3,
-    title: 'Cloud-Stepping Terrace',
-    inscription: 'Those who shed mortal weight walked upon mist as though it were carved white marble.',
+    title: 'Record of the Shattered Heavens',
+    inscription: 'The Immortal Realm was never a gentle cloudscape—it was a continent of jade palaces torn apart in outer space during the Godfall War.',
     x: 10.5,
     z: -102,
   },
   {
     id: 'immortal-bell',
     realmIndex: 3,
-    title: 'Echo of the Jade Bell',
-    inscription: 'One strike of this bell rang across nine provinces; its final resonance still guides lost souls home.',
+    title: 'Eulogy of the Nine Sovereigns',
+    inscription: 'When Outer Demon Gods breached the astral dome, Nine Immortal Emperors shattered their own Nascent Souls to sever the titan corpses in void.',
     x: -11.5,
     z: -132,
   },
   {
     id: 'immortal-lotus',
     realmIndex: 3,
-    title: 'Lotus of Unbroken Qi',
-    inscription: 'Immortals raised these sky terraces not to flee the earth, but to mend the bridge to heaven.',
+    title: 'Spear-Bone of the Void Demon',
+    inscription: 'Look into the starfield: those drifting titan skulls and severed obsidian ribs still leak cold abyssal fire into the broken palaces.',
     x: 10.0,
     z: -158,
   },
-  // Realm 4: Divine
+  // Realm 4: Divine Apex
   {
     id: 'divine-crown',
     realmIndex: 4,
     title: 'Crown of the First Sovereign',
-    inscription: 'No ruler ever kept this crown; every sovereign dissolved into the guiding stream.',
+    inscription: 'Above Mortal Dust, Spirit Sects, Underworld Springs, and Astral Ruins stands the Divine Court—waiting for one who comprehends all five.',
     x: -10.5,
     z: -194,
   },
   {
     id: 'divine-chart',
     realmIndex: 4,
-    title: 'Star-Chart Monolith',
-    inscription: 'Five realms are not a ladder of conquest, but one breath drawn from dust to starlight.',
+    title: 'Astrolabe of the Three Realms',
+    inscription: 'Heaven, Abyss, and Yellow Springs turn upon one wheel; neither Xian nor Mo alone could mend the sky without balance.',
     x: 10.5,
     z: -216,
   },
   {
     id: 'divine-heart',
     realmIndex: 4,
-    title: 'Heart of the Soulstream',
-    inscription: 'Every spark you followed was a pilgrim before you—and now your light joins the eternal stream.',
+    title: 'Heart of the Eternal Soulstream',
+    inscription: 'From Qi Gathering to Dao Integration, every soul that walked this pilgrimage became a star guiding those still climbing below.',
     x: 0,
     z: -231,
   },
@@ -391,6 +482,14 @@ export function groundHeightAt(x: number, z: number): number {
     }
     // Off floating island -> mist cloud abyss below
     return baseY - 14 - (dx - islandWidth) * 0.8;
+  }
+
+  // Xuan Abyss & Underworld (z in [-80, 0]): dramatic flanking chasms down to Yellow Springs & Abyssal Rift!
+  const inXuanChasm = z < 2 && z > -82;
+  if (inXuanChasm && dx > 14.2) {
+    const abyssDrop = Math.min(26, (dx - 14.2) * 1.55);
+    const jag = Math.sin(x * 0.28 + z * 0.19) * 1.4;
+    return baseY - abyssDrop + jag;
   }
 
   // Natural rolling hills & canyon ridges outside the walkable corridor

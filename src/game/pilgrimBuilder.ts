@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OrganicMeshBuilder, applyRimLitOrganicShader } from './organicGeo';
 import type { ProceduralTextureSet } from './textures';
 
 export interface PilgrimVisualRig {
@@ -22,6 +23,7 @@ export interface PilgrimVisualRig {
     qiRatio: number,
     scarfSegments: number,
     realmIndex: number,
+    cultivationStageIndex: number,
     groundYBelow: number,
     brightnessScale: number
   ) => void;
@@ -37,35 +39,56 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
 
   const disposables: { dispose: () => void }[] = [];
 
-  // 1. Flowing Layered Xianxia Robe (LatheGeometry, bottom-center at y=0)
+  // 1. Flowing Layered Xianxia Robe (LatheGeometry, bottom-center at y=0, rim-lit matte cloth)
   const robePts = [
     new THREE.Vector2(0.0, 0.02),
-    new THREE.Vector2(0.56, 0.04),
-    new THREE.Vector2(0.45, 0.55),
-    new THREE.Vector2(0.32, 1.08),
+    new THREE.Vector2(0.6, 0.04),
+    new THREE.Vector2(0.46, 0.55),
+    new THREE.Vector2(0.31, 1.08),
     new THREE.Vector2(0.36, 1.38),
     new THREE.Vector2(0.24, 1.56),
     new THREE.Vector2(0.0, 1.58),
   ];
-  const robeGeo = new THREE.LatheGeometry(robePts, 18);
+  const robeGeo = new THREE.LatheGeometry(robePts, 20);
   const robeMat = new THREE.MeshStandardMaterial({
-    color: 0xa12826,
+    color: 0xa62a28,
     roughness: 0.9,
     metalness: 0.0,
     envMapIntensity: 0.16,
   });
+  applyRimLitOrganicShader(robeMat, 0xffd79e, 0.36);
   const robeMesh = new THREE.Mesh(robeGeo, robeMat);
   robeMesh.castShadow = true;
   bodyGroup.add(robeMesh);
   disposables.push(robeGeo, robeMat);
 
+  // 1b. Curved Flared Xianxia Sleeves
+  const sleevesBuilder = new OrganicMeshBuilder();
+  for (const sx of [-1, 1]) {
+    sleevesBuilder.addTube(
+      [
+        new THREE.Vector3(sx * 0.28, 1.38, 0.0),
+        new THREE.Vector3(sx * 0.48, 1.12, 0.08),
+        new THREE.Vector3(sx * 0.56, 0.85, 0.16),
+      ],
+      (t) => 0.12 + t * 0.1,
+      (_t, _a, out) => out.setHex(0xffffff),
+      8
+    );
+  }
+  const sleevesGeo = sleevesBuilder.build();
+  const sleevesMesh = new THREE.Mesh(sleevesGeo, robeMat);
+  sleevesMesh.castShadow = true;
+  bodyGroup.add(sleevesMesh);
+  disposables.push(sleevesGeo);
+
   // 2. Ivory Inner Surcoat & Gold Trim Sash
-  const sashGeo = new THREE.CylinderGeometry(0.34, 0.36, 0.22, 16);
+  const sashGeo = new THREE.CylinderGeometry(0.33, 0.35, 0.22, 16);
   const sashMat = new THREE.MeshStandardMaterial({
     color: 0xe6c87a,
-    roughness: 0.45,
-    metalness: 0.55,
-    envMapIntensity: 0.55,
+    roughness: 0.52,
+    metalness: 0.45,
+    envMapIntensity: 0.42,
   });
   const sashMesh = new THREE.Mesh(sashGeo, sashMat);
   sashMesh.position.y = 1.08;
@@ -73,14 +96,15 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   disposables.push(sashGeo, sashMat);
 
   // 3. Shoulder Mantle / Cloak Drape
-  const mantleGeo = new THREE.CylinderGeometry(0.26, 0.48, 0.38, 16, 1, true);
+  const mantleGeo = new THREE.CylinderGeometry(0.26, 0.5, 0.4, 18, 1, true);
   const mantleMat = new THREE.MeshStandardMaterial({
-    color: 0xf0e4cf,
+    color: 0xf2e7d3,
     roughness: 0.88,
     metalness: 0.0,
     envMapIntensity: 0.16,
     side: THREE.DoubleSide,
   });
+  applyRimLitOrganicShader(mantleMat, 0x9efbe6, 0.28);
   const mantleMesh = new THREE.Mesh(mantleGeo, mantleMat);
   mantleMesh.position.y = 1.44;
   bodyGroup.add(mantleMesh);
@@ -140,7 +164,7 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   playerLight.position.set(0, 1.6, 0);
   root.add(playerLight);
 
-  // 7. Immortal / Divine Ascending Halo behind shoulders
+  // 7. Cultivation Breakthrough Aura: Orbiting Golden Core (stage >= 2) & Nascent Soul / Dao Halo (stage >= 3)
   const haloGroup = new THREE.Group();
   haloGroup.position.set(0, 1.55, 0.28);
   const haloRingGeo = new THREE.TorusGeometry(0.62, 0.035, 8, 36);
@@ -153,8 +177,19 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   });
   const haloRing = new THREE.Mesh(haloRingGeo, haloMat);
   haloGroup.add(haloRing);
+
+  const goldenCoreGeo = new THREE.OctahedronGeometry(0.14, 1);
+  const goldenCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xffd86b,
+    transparent: true,
+    opacity: 0.0,
+  });
+  const goldenCoreMesh = new THREE.Mesh(goldenCoreGeo, goldenCoreMat);
+  goldenCoreMesh.position.set(-0.46, -0.2, 0.15);
+  haloGroup.add(goldenCoreMesh);
+
   bodyGroup.add(haloGroup);
-  disposables.push(haloRingGeo, haloMat);
+  disposables.push(haloRingGeo, haloMat, goldenCoreGeo, goldenCoreMat);
 
   // 8. Ground Contact Shadow Disc
   const csGeo = new THREE.CircleGeometry(0.85, 20);
@@ -260,6 +295,7 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
     qiRatio: number,
     scarfSegments: number,
     realmIndex: number,
+    cultivationStageIndex: number,
     groundYBelow: number,
     brightnessScale: number
   ) {
@@ -301,11 +337,24 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
     contactShadow.scale.setScalar(shadowScale);
     csMat.opacity = Math.max(0.1, 0.52 - heightAboveGround * 0.05);
 
-    // Waist lantern & halo evolution across realms
+    // Waist lantern & cultivation aura evolution (Golden Core -> Nascent Soul -> Dao Integration)
     lanternMesh.rotation.y = elapsed * 2.4;
-    if (realmIndex >= 3) {
-      haloMat.opacity = realmIndex === 4 ? 0.75 : 0.32;
-      haloRing.rotation.z = elapsed * 0.5;
+    if (cultivationStageIndex >= 2) {
+      goldenCoreMat.opacity = 0.85 * brightnessScale;
+      goldenCoreMesh.position.set(
+        Math.cos(elapsed * 2.2) * 0.52,
+        -0.18 + Math.sin(elapsed * 3.1) * 0.08,
+        Math.sin(elapsed * 2.2) * 0.52
+      );
+      goldenCoreMesh.rotation.y = elapsed * 3.0;
+    } else {
+      goldenCoreMat.opacity = 0;
+    }
+
+    if (cultivationStageIndex >= 3 || realmIndex >= 3) {
+      haloMat.opacity = (cultivationStageIndex >= 5 ? 0.72 : 0.42) * brightnessScale;
+      haloRing.rotation.z = elapsed * 0.55;
+      haloRing.scale.setScalar(0.85 + Math.min(0.35, cultivationStageIndex * 0.06));
     } else {
       haloMat.opacity = 0;
     }

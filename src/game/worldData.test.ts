@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   APEX_ALTAR_Z,
+  CULTIVATION_STAGES,
   RELIC_SECRETS,
   REALMS,
   SPIRIT_UPDRAFTS,
@@ -10,6 +11,7 @@ import {
   getRealmIndexAtZ,
   groundHeightAt,
   pathCenterXAtZ,
+  resolveCultivationStage,
 } from './worldData';
 
 test('world defines all five Xianxia realms in descending Z order', () => {
@@ -21,6 +23,26 @@ test('world defines all five Xianxia realms in descending Z order', () => {
   for (let i = 1; i < REALMS.length; i++) {
     assert.equal(REALMS[i].zStart, REALMS[i - 1].zEnd);
   }
+  assert.equal(REALMS[3].spaceMix, 1.0);
+  assert.equal(REALMS[3].starVisibility, 1.0);
+});
+
+test('cultivation stages progress naturally from Qi Gathering to Almighty Sovereign', () => {
+  assert.equal(CULTIVATION_STAGES[0].name, 'Qi Gathering');
+  assert.equal(CULTIVATION_STAGES[1].name, 'Foundation Establishment');
+  assert.equal(CULTIVATION_STAGES[2].name, 'Golden Core');
+  assert.equal(CULTIVATION_STAGES[3].name, 'Nascent Soul');
+  assert.equal(CULTIVATION_STAGES[4].name, 'Soul Formation');
+  assert.equal(CULTIVATION_STAGES[5].name, 'Dao Integration');
+  assert.equal(CULTIVATION_STAGES[6].name, 'Almighty Sovereign');
+
+  assert.equal(resolveCultivationStage(0, 0, 176, false).name, 'Qi Gathering');
+  assert.equal(resolveCultivationStage(1, 2, 70, false).name, 'Foundation Establishment');
+  assert.equal(resolveCultivationStage(2, 4, -20, false).name, 'Golden Core');
+  assert.equal(resolveCultivationStage(3, 7, -100, false).name, 'Nascent Soul');
+  assert.equal(resolveCultivationStage(3, 11, -145, false).name, 'Soul Formation');
+  assert.equal(resolveCultivationStage(4, 12, -200, false).name, 'Dao Integration');
+  assert.equal(resolveCultivationStage(4, 15, -242, true).name, 'Almighty Sovereign');
 });
 
 test('groundHeightAt climbs monotonically along the main pilgrimage path', () => {

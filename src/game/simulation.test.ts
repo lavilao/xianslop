@@ -77,15 +77,26 @@ test('discovering a relic increases maxQi, lengthens scarf, and triggers relic t
   assert.ok(sim.activeRelicToast !== null);
 });
 
-test('crossing realm boundary updates realmIndex and triggers realm event', () => {
+test('crossing realm boundary updates realmIndex and triggers breakthrough event', () => {
   const sim = createInitialSimulation('playing');
+  assert.equal(sim.cultivationStageName, 'Qi Gathering');
   sim.z = 93;
   sim.x = 0;
   sim.y = groundHeightAt(0, 93);
   const events = stepSimulation(sim, idleInput(), 0.016);
   assert.equal(sim.realmIndex, 1);
+  assert.equal(sim.cultivationStageName, 'Foundation Establishment');
+  assert.ok(sim.maxQi >= 120);
   assert.ok(events.some((e) => e.type === 'realm' && e.realmIndex === 1));
+  assert.ok(events.some((e) => e.type === 'breakthrough' && e.cultivationStageIndex === 1));
   assert.ok(sim.activeRealmBanner?.name === 'Spiritual Mountain');
+});
+
+test('starting directly in Shattered Immortal Cosmos initializes Nascent Soul stage', () => {
+  const sim = createInitialSimulation('playing', 3);
+  assert.equal(sim.realmIndex, 3);
+  assert.equal(sim.cultivationStageName, 'Nascent Soul');
+  assert.ok(sim.maxQi >= 175);
 });
 
 test('reaching the Divine Apex Altar triggers victory and transitions to gameover phase', () => {
@@ -96,6 +107,7 @@ test('reaching the Divine Apex Altar triggers victory and transitions to gameove
   sim.grounded = true;
   const events = stepSimulation(sim, idleInput(), 0.016);
   assert.equal(sim.ascendedDivine, true);
+  assert.equal(sim.cultivationStageName, 'Almighty Sovereign');
   assert.equal(sim.phase, 'gameover');
   assert.ok(events.some((e) => e.type === 'victory'));
 });

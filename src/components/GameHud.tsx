@@ -25,8 +25,8 @@ export const GameHud: React.FC<GameHudProps> = ({
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4 md:p-6">
       {/* Top Perimeter Row */}
       <div className="flex items-start justify-between gap-4">
-        {/* Top-Left: Realm Seal & 5-Realm Progress */}
-        <div className="border-l-2 border-[#e6c87a]/80 bg-[#0d121b]/72 px-4 py-2.5">
+        {/* Top-Left: Realm Seal, Cultivation Stage & 5-Realm Progress */}
+        <div className="border-l border-[#e6c87a]/70 bg-[#0b1019]/52 px-4 py-2.5">
           <div className="flex items-baseline gap-2.5">
             <span className="font-display text-lg font-semibold tracking-wider text-[#f7eedb] hud-text-shadow">
               {hud.realmName}
@@ -35,10 +35,11 @@ export const GameHud: React.FC<GameHudProps> = ({
               {hud.realmChinese}
             </span>
           </div>
-          <div className="mt-0.5 flex items-center gap-3 text-[11px] tracking-[0.15em] text-[#d5cab4] uppercase">
-            <span>{hud.cultivationRank}</span>
-            <span className="text-[#e6c87a]/50">·</span>
-            <span className="tabular-nums text-[#e6c87a]">{hud.progressPercent}% Ascent</span>
+          <div className="mt-0.5 flex items-center gap-2.5 text-[11px] tracking-[0.14em] text-[#ffe39c] uppercase">
+            <span>{hud.cultivationStageName}</span>
+            <span className="text-[#9efbe6]">{hud.cultivationChinese}</span>
+            <span className="text-[#e6c87a]/45">·</span>
+            <span className="tabular-nums text-[#d5cab4]">{hud.progressPercent}% Ascent</span>
           </div>
           {/* 5 Realm Seal Nodes */}
           <div className="mt-2 flex items-center gap-1.5" aria-label="Five Realms Progress">
@@ -48,13 +49,13 @@ export const GameHud: React.FC<GameHudProps> = ({
               return (
                 <div
                   key={r.id}
-                  className="h-1.5 w-7 transition-colors"
+                  className="h-1 w-7 transition-colors"
                   style={{
                     backgroundColor: active
                       ? '#7ef9e0'
                       : cleared
                       ? '#e6c87a'
-                      : 'rgba(255,255,255,0.16)',
+                      : 'rgba(255,255,255,0.18)',
                   }}
                 />
               );
@@ -73,7 +74,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             }}
             aria-label="Spirit Pulse (F)"
             title="Spirit Pulse [F]"
-            className="flex h-10 w-10 items-center justify-center border border-[#7ef9e0]/45 bg-[#0d121b]/78 text-[#9efbe6] transition-colors hover:border-[#7ef9e0] hover:bg-[#172430]"
+            className="flex h-10 w-10 items-center justify-center border border-[#7ef9e0]/40 bg-[#0b1019]/55 text-[#9efbe6] transition-colors hover:border-[#7ef9e0] hover:bg-[#172430]"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
               <circle cx="12" cy="12" r="3" fill="currentColor" />
@@ -91,7 +92,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             }}
             aria-label="Chronicle of Secrets (J)"
             title="Chronicle of Secrets [J]"
-            className="flex h-10 w-10 items-center justify-center border border-[#e6c87a]/45 bg-[#0d121b]/78 text-[#e6c87a] transition-colors hover:border-[#e6c87a] hover:bg-[#1b1f2a]"
+            className="flex h-10 w-10 items-center justify-center border border-[#e6c87a]/40 bg-[#0b1019]/55 text-[#e6c87a] transition-colors hover:border-[#e6c87a] hover:bg-[#1b1f2a]"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
               <path d="M4 5.5A2.5 2.5 0 016.5 3H19v17H6.5A2.5 2.5 0 004 22V5.5z" />
@@ -108,7 +109,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             }}
             aria-label={`Display Range: ${hud.resolvedRange.toUpperCase()} (${hud.displayMode}). Press V to cycle`}
             title={`Display Range [V]: ${hud.displayMode.toUpperCase()} → ${hud.resolvedRange.toUpperCase()}`}
-            className="flex h-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0d121b]/78 px-2.5 font-display text-[11px] font-semibold tracking-[0.14em] text-[#f4ebd9] uppercase transition-colors hover:border-[#7ef9e0] hover:text-[#7ef9e0]"
+            className="flex h-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0b1019]/55 px-2.5 font-display text-[11px] font-semibold tracking-[0.14em] text-[#f4ebd9] uppercase transition-colors hover:border-[#7ef9e0] hover:text-[#7ef9e0]"
           >
             {hud.resolvedRange.toUpperCase()}
           </button>
@@ -122,7 +123,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             }}
             aria-label={hud.muted ? 'Unmute Audio (M)' : 'Mute Audio (M)'}
             title="Toggle Audio [M]"
-            className="flex h-10 w-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0d121b]/78 text-[#f4ebd9] transition-colors hover:border-[#7ef9e0]"
+            className="flex h-10 w-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0b1019]/55 text-[#f4ebd9] transition-colors hover:border-[#7ef9e0]"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7">
               <path d="M11 5L6 9H2v6h4l5 4V5z" />
@@ -143,7 +144,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             }}
             aria-label="Pause Game (Esc)"
             title="Pause [Esc / P]"
-            className="flex h-10 w-10 items-center justify-center border border-[#e6c87a]/45 bg-[#0d121b]/78 text-[#f4ebd9] transition-colors hover:border-[#e6c87a]"
+            className="flex h-10 w-10 items-center justify-center border border-[#e6c87a]/40 bg-[#0b1019]/55 text-[#f4ebd9] transition-colors hover:border-[#e6c87a]"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
               <rect x="6" y="5" width="4" height="14" rx="1" />
@@ -156,7 +157,7 @@ export const GameHud: React.FC<GameHudProps> = ({
       {/* Upper-Center Ephemeral Realm Banner (keeps center pilgrim unobstructed) */}
       <div className="mt-2 mb-auto flex flex-col items-center gap-3">
         {hud.activeRealmBanner && (
-          <div className="border-y border-[#e6c87a]/55 bg-[#0b1019]/76 px-8 py-3 text-center">
+          <div className="border-y border-[#e6c87a]/45 bg-[#0b1019]/58 px-8 py-3 text-center">
             <div className="text-[11px] tracking-[0.28em] text-[#9efbe6] uppercase">
               {hud.activeRealmBanner.rank} · {hud.activeRealmBanner.chineseTitle}
             </div>
@@ -173,7 +174,7 @@ export const GameHud: React.FC<GameHudProps> = ({
       {/* Bottom Perimeter Row */}
       <div className="flex items-end justify-between gap-4">
         {/* Bottom-Left: Spirit Qi Scarf Charge & Discovered Secrets */}
-        <div className="flex items-center gap-5 border border-[#e6c87a]/30 bg-[#0d121b]/76 px-4 py-2.5">
+        <div className="flex items-center gap-5 border-l border-[#e6c87a]/65 bg-[#0b1019]/52 px-4 py-2.5">
           {/* Spirit Qi Meter */}
           <div className="flex items-center gap-2.5">
             <svg viewBox="0 0 24 24" className="h-6 w-6 text-[#7ef9e0]" fill="none" stroke="#0d121b" strokeWidth="1.2">
@@ -187,7 +188,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   {hud.qi}
                 </span>
               </div>
-              <div className="mt-1 h-1.5 w-28 bg-white/15">
+              <div className="mt-1 h-1 w-28 bg-white/15">
                 <div
                   className="h-full bg-[#7ef9e0] transition-all duration-150"
                   style={{ width: `${qiPct}%` }}
@@ -214,7 +215,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* Bottom-Center: Relic Inscription Storytelling Toast */}
         {hud.activeRelicToast && (
-          <div className="max-w-xl border border-[#e6c87a]/50 bg-[#0d121b]/86 px-5 py-3 text-center">
+          <div className="max-w-xl border-y border-[#e6c87a]/45 bg-[#0b1019]/72 px-6 py-3 text-center">
             <div className="font-display text-xs tracking-[0.22em] text-[#ffe39c] uppercase">
               Relic Awakened · {hud.activeRelicToast.title}
             </div>

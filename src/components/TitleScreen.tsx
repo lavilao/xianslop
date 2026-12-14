@@ -35,7 +35,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           }}
           aria-label={`Display Range: ${modeLabel}. Click or press V to switch`}
           title="Cycle Display Range [V] (Auto / SDR / HDR)"
-          className="pointer-events-auto flex h-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0e131c]/75 px-3 font-display text-[11px] font-semibold tracking-[0.16em] text-[#f4ebd9] uppercase transition-colors hover:border-[#7ef9e0]/70 hover:text-[#7ef9e0]"
+          className="pointer-events-auto flex h-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0b1019]/50 px-3 font-display text-[11px] font-semibold tracking-[0.16em] text-[#f4ebd9] uppercase transition-colors hover:border-[#7ef9e0]/70 hover:text-[#7ef9e0]"
         >
           {modeLabel}
         </button>
@@ -47,7 +47,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             onToggleMute();
           }}
           aria-label={muted ? 'Unmute Sound' : 'Mute Sound'}
-          className="pointer-events-auto flex h-10 w-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0e131c]/75 text-[#f4ebd9] transition-colors hover:border-[#7ef9e0]/70 hover:text-[#7ef9e0]"
+          className="pointer-events-auto flex h-10 w-10 items-center justify-center border border-[#e6c87a]/35 bg-[#0b1019]/50 text-[#f4ebd9] transition-colors hover:border-[#7ef9e0]/70 hover:text-[#7ef9e0]"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8">
             <path d="M11 5L6 9H2v6h4l5 4V5z" />
@@ -140,7 +140,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               e.currentTarget.blur();
               onStart();
             }}
-            className="pointer-events-auto inline-flex items-center gap-3 border border-[#e6c87a]/80 bg-[#141a24]/88 px-7 py-3.5 font-display text-sm font-semibold tracking-[0.22em] text-[#fdf4e3] uppercase transition-colors hover:border-[#7ef9e0] hover:bg-[#1a2533] hover:text-[#9efbe6] focus:outline-none focus:ring-2 focus:ring-[#7ef9e0]/70"
+            className="pointer-events-auto inline-flex items-center gap-3 border border-[#e6c87a]/75 bg-[#0b1019]/58 px-7 py-3.5 font-display text-sm font-semibold tracking-[0.22em] text-[#fdf4e3] uppercase transition-colors hover:border-[#7ef9e0] hover:bg-[#142230]/80 hover:text-[#9efbe6] focus:outline-none focus:ring-2 focus:ring-[#7ef9e0]/70"
           >
             <span>Begin Pilgrimage</span>
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">

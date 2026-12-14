@@ -2,6 +2,7 @@ import {
   APEX_ALTAR_RADIUS,
   APEX_ALTAR_X,
   APEX_ALTAR_Z,
+  CULTIVATION_STAGES,
   RELIC_SECRETS,
   REALMS,
   SPIRIT_UPDRAFTS,
@@ -11,6 +12,7 @@ import {
   getRealmIndexAtZ,
   groundHeightAt,
   pathCenterXAtZ,
+  resolveCultivationStage,
 } from './worldData';
 
 export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
@@ -35,9 +37,11 @@ export interface SimulationEvent {
     | 'dash'
     | 'relic'
     | 'realm'
+    | 'breakthrough'
     | 'updraft'
     | 'victory';
   realmIndex?: number;
+  cultivationStageIndex?: number;
   relicId?: string;
   relicTitle?: string;
   relicInscription?: string;
@@ -65,6 +69,9 @@ export interface SimulationState {
   scarfSegments: number;
   realmIndex: number;
   highestRealmReached: number;
+  cultivationStageIndex: number;
+  cultivationStageName: string;
+  cultivationChinese: string;
   discoveredRelicIds: string[];
   activeRelicToast: {
     id: string;
@@ -101,10 +108,17 @@ const JUMP_BUFFER_TIME = 0.12;
 const RELIC_DISCOVERY_RADIUS = 5.4;
 const PULSE_RELIC_RADIUS = 11.0;
 
-export function createInitialSimulation(phase: GamePhase = 'title'): SimulationState {
-  const spawnZ = 176;
+export function createInitialSimulation(
+  phase: GamePhase = 'title',
+  startRealmIndex = 0
+): SimulationState {
+  const clampedRealm = Math.max(0, Math.min(REALMS.length - 1, startRealmIndex));
+  const spawnZs = [176, 86, -6, -96, -182];
+  const spawnZ = spawnZs[clampedRealm] ?? 176;
   const spawnX = pathCenterXAtZ(spawnZ);
   const spawnY = groundHeightAt(spawnX, spawnZ);
+  const startStage = resolveCultivationStage(clampedRealm, clampedRealm * 3, spawnZ, false);
+  const realmCfg = REALMS[clampedRealm];
   return {
     phase,
     x: spawnX,
@@ -122,20 +136,23 @@ export function createInitialSimulation(phase: GamePhase = 'title'): SimulationS
     dashTimer: 0,
     pulseCooldown: 0,
     pulseWaveTimer: 0,
-    qi: 100,
-    maxQi: 100,
-    scarfSegments: 5,
-    realmIndex: 0,
-    highestRealmReached: 0,
+    qi: 100 + startStage.qiBonus,
+    maxQi: 100 + startStage.qiBonus,
+    scarfSegments: 5 + clampedRealm * 2,
+    realmIndex: clampedRealm,
+    highestRealmReached: clampedRealm,
+    cultivationStageIndex: startStage.index,
+    cultivationStageName: startStage.name,
+    cultivationChinese: startStage.chinese,
     discoveredRelicIds: [],
     activeRelicToast: null,
     activeRealmBanner:
       phase === 'playing'
         ? {
-            name: REALMS[0].name,
-            chineseTitle: REALMS[0].chineseTitle,
-            subtitle: REALMS[0].subtitle,
-            rank: REALMS[0].cultivationRank,
+            name: realmCfg.name,
+            chineseTitle: realmCfg.chineseTitle,
+            subtitle: realmCfg.subtitle,
+            rank: `${startStage.name} · ${startStage.chinese}`,
             timer: 4.5,
           }
         : null,
@@ -244,9 +261,10 @@ export function stepSimulation(
     events.push({ type: 'pulse' });
   }
 
-  // Horizontal velocity
+  // Horizontal velocity (scales gently with cultivation mastery)
   if (state.dashTimer <= 0) {
-    const targetSpeed = state.gliding ? GLIDE_SPEED : MOVE_SPEED;
+    const stageBonus = CULTIVATION_STAGES[state.cultivationStageIndex]?.speedBonus ?? 0;
+    const targetSpeed = (state.gliding ? GLIDE_SPEED : MOVE_SPEED) + stageBonus;
     const accel = state.grounded ? 16 : 8.5;
     const targetVx = wishX * targetSpeed;
     const targetVz = wishZ * targetSpeed;
@@ -404,9 +422,6 @@ export function stepSimulation(
         rank: cfg.cultivationRank,
         timer: 5.0,
       };
-      // Empower scarf & Qi upon ascending a realm
-      state.maxQi += 10;
-      state.qi = state.maxQi;
       events.push({ type: 'realm', realmIndex: newRealm });
     }
   }
@@ -419,6 +434,34 @@ export function stepSimulation(
       state.phase = 'gameover';
       events.push({ type: 'victory' });
     }
+  }
+
+  // Cultivation Stage Breakthrough Check (Qi Gathering -> Foundation -> Golden Core -> Nascent Soul -> Soul Formation -> Dao Integration -> Almighty Sovereign)
+  const resolvedStage = resolveCultivationStage(
+    state.highestRealmReached,
+    state.discoveredRelicIds.length,
+    state.z,
+    state.ascendedDivine
+  );
+  if (resolvedStage.index > state.cultivationStageIndex) {
+    const prevBonus = CULTIVATION_STAGES[state.cultivationStageIndex]?.qiBonus ?? 0;
+    const deltaQi = Math.max(0, resolvedStage.qiBonus - prevBonus);
+    state.cultivationStageIndex = resolvedStage.index;
+    state.cultivationStageName = resolvedStage.name;
+    state.cultivationChinese = resolvedStage.chinese;
+    state.maxQi += deltaQi;
+    state.qi = state.maxQi;
+    state.scarfSegments = Math.max(state.scarfSegments, 5 + state.discoveredRelicIds.length + resolvedStage.index);
+    if (!state.activeRealmBanner) {
+      state.activeRealmBanner = {
+        name: `${resolvedStage.name} Breakthrough`,
+        chineseTitle: resolvedStage.chinese,
+        subtitle: resolvedStage.description,
+        rank: 'Cultivation Breakthrough · 境界突破',
+        timer: 4.5,
+      };
+    }
+    events.push({ type: 'breakthrough', cultivationStageIndex: resolvedStage.index });
   }
 
   return events;

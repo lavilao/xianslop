@@ -12,6 +12,9 @@ const INITIAL_HUD: HudSnapshot = {
   realmName: REALMS[0].name,
   realmChinese: REALMS[0].chineseTitle,
   cultivationRank: REALMS[0].cultivationRank,
+  cultivationStageIndex: 0,
+  cultivationStageName: 'Qi Gathering',
+  cultivationChinese: '炼气期',
   qi: 100,
   maxQi: 100,
   discoveredCount: 0,
@@ -33,6 +36,14 @@ export default function App() {
   const autostart =
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
+
+  const startRealmParam =
+    typeof window !== 'undefined'
+      ? Number(new URLSearchParams(window.location.search).get('realm') || '0')
+      : 0;
+  const initialRealmIndex = Number.isFinite(startRealmParam)
+    ? Math.max(0, Math.min(4, Math.floor(startRealmParam)))
+    : 0;
 
   const [phase, setPhase] = useState<GamePhase>(autostart ? 'playing' : 'title');
   const [hud, setHud] = useState<HudSnapshot>({
@@ -62,7 +73,8 @@ export default function App() {
         onHudUpdate: (snap) => callbacksRef.current.onHudUpdate(snap),
         onPhaseChange: (next) => callbacksRef.current.onPhaseChange(next),
       },
-      initialPhase
+      initialPhase,
+      initialRealmIndex
     );
     engineRef.current = engine;
 
@@ -70,7 +82,7 @@ export default function App() {
       engine.dispose();
       engineRef.current = null;
     };
-  }, [autostart]);
+  }, [autostart, initialRealmIndex]);
 
   // Chronicle Journal shortcut [J]
   useEffect(() => {

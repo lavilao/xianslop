@@ -33,6 +33,9 @@ export interface HudSnapshot {
   realmName: string;
   realmChinese: string;
   cultivationRank: string;
+  cultivationStageIndex: number;
+  cultivationStageName: string;
+  cultivationChinese: string;
   qi: number;
   maxQi: number;
   discoveredCount: number;
@@ -132,11 +135,16 @@ export class ThreeEngine {
   private _desiredCamPos = new THREE.Vector3();
   private _desiredLook = new THREE.Vector3();
 
-  constructor(container: HTMLElement, callbacks: ThreeEngineCallbacks, initialPhase: GamePhase) {
+  constructor(
+    container: HTMLElement,
+    callbacks: ThreeEngineCallbacks,
+    initialPhase: GamePhase,
+    initialRealmIndex = 0
+  ) {
     this.container = container;
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareWebGL();
-    this.sim = createInitialSimulation(initialPhase);
+    this.sim = createInitialSimulation(initialPhase, initialRealmIndex);
     document.body.dataset.state = initialPhase;
 
     const width = container.clientWidth || window.innerWidth;
@@ -180,7 +188,18 @@ export class ThreeEngine {
     pmrem.dispose();
 
     this.camera = new THREE.PerspectiveCamera(58, width / height, 0.25, 700);
+    if (initialPhase === 'playing') {
+      const horizDist = Math.cos(this.cameraPitch) * this.cameraDist;
+      const vertOffset = Math.sin(this.cameraPitch) * this.cameraDist + 2.2;
+      this.camPosCurrent.set(
+        this.sim.x + Math.sin(this.cameraYaw) * horizDist,
+        this.sim.y + vertOffset,
+        this.sim.z + Math.cos(this.cameraYaw) * horizDist
+      );
+      this.camLookCurrent.set(this.sim.x, this.sim.y + 1.85, this.sim.z - 2.5);
+    }
     this.camera.position.copy(this.camPosCurrent);
+    this.camera.lookAt(this.camLookCurrent);
 
     // 3-point warm/cool outdoor lighting rig (single shadow caster)
     this.hemiLight = new THREE.HemisphereLight('#8faac9', '#594230', 0.78);
@@ -239,6 +258,7 @@ export class ThreeEngine {
 
     this.bindEvents();
     this.emitHud(true);
+    this.renderStep(0.016);
     this.scheduleNextTick();
   }
 
@@ -517,6 +537,18 @@ export class ThreeEngine {
     const rawDt = (nowMs - this.lastTimeMs) / 1000;
     this.lastTimeMs = nowMs;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+
+    this.renderStep(dt);
+
+    // Throttle React HUD updates to <= 10 Hz
+    if (nowMs - this.lastHudEmitMs > 110) {
+      this.emitHud(false);
+    }
+
+    this.scheduleNextTick();
+  };
+
+  private renderStep(dt: number): void {
     this.elapsed += dt;
 
     // Camera keyboard orbit fallback (Q/E or J/L)
@@ -565,6 +597,10 @@ export class ThreeEngine {
       } else if (ev.type === 'realm' && ev.realmIndex !== undefined) {
         this.audio.playRealmAscension(ev.realmIndex);
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.5, this.sim.z, 0xffd875, 28);
+      } else if (ev.type === 'breakthrough' && ev.cultivationStageIndex !== undefined) {
+        this.audio.playRelicAwaken();
+        this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0xffe08a);
+        this.trauma = Math.min(1, this.trauma + 0.18);
       } else if (ev.type === 'victory') {
         this.audio.playRealmAscension(4);
         this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0xffe49e);
@@ -602,12 +638,17 @@ export class ThreeEngine {
       this.sim.qi / this.sim.maxQi,
       this.sim.scarfSegments,
       this.sim.realmIndex,
+      this.sim.cultivationStageIndex,
       floorBelow,
       this.rangeProfile.shaderBrightness
     );
 
-    // Update World & Soul Stream particles
-    this.worldRig.update(this.elapsed, this.sim.discoveredRelicIds);
+    // Update World, Living Inhabitants & Soul Stream particles
+    this.worldRig.update(
+      this.elapsed,
+      this.sim.discoveredRelicIds,
+      this.rangeProfile.shaderBrightness
+    );
     this._playerPos.set(this.sim.x, this.sim.y, this.sim.z);
     this.soulStream.update(
       dt,
@@ -653,6 +694,7 @@ export class ThreeEngine {
 
     const sunElev = rA.sunElevation + (rB.sunElevation - rA.sunElevation) * bt;
     const starVis = rA.starVisibility + (rB.starVisibility - rA.starVisibility) * bt;
+    const spaceMix = rA.spaceMix + (rB.spaceMix - rA.spaceMix) * bt;
     this._sunDir.set(0.26, sunElev, -0.92).normalize();
 
     this.sunLight.color.copy(this._colSunA);
@@ -672,7 +714,8 @@ export class ThreeEngine {
       (rA.hemiIntensity + (rB.hemiIntensity - rA.hemiIntensity) * bt) *
       this.rangeProfile.hemiMultiplier;
 
-    const cloudOpacity = camZ < -45 ? Math.min(0.78, (-45 - camZ) / 45) : 0.12;
+    // Show cloud sea beneath Divine Apex, and keep Outer Space void clear below Shattered Immortal islands
+    const cloudOpacity = camZ < -160 ? Math.min(0.75, (-160 - camZ) / 30) : 0.0;
     this.skyRig.update(
       this.elapsed,
       this.camera.position,
@@ -681,13 +724,13 @@ export class ThreeEngine {
       this._colSunA,
       this._sunDir,
       starVis,
+      spaceMix,
       cloudOpacity,
       this.rangeProfile.shaderBrightness
     );
 
     // Camera Framing
     if (this.sim.phase === 'title') {
-      // Sweeping atmospheric live-world flyover framing dusk sky on the left and Mortal Village + Soul Stream on the right
       const swayX = 5.5 + Math.sin(this.elapsed * 0.16) * 4.5;
       const swayY = 7.4 + Math.cos(this.elapsed * 0.22) * 0.9;
       const swayZ = 182.5 + Math.sin(this.elapsed * 0.12) * 3.5;
@@ -699,7 +742,6 @@ export class ThreeEngine {
       this.camera.position.copy(this.camPosCurrent);
       this.camera.lookAt(this.camLookCurrent);
     } else {
-      // Exponentially damped 3rd-person Journey-style camera framing
       const horizDist = Math.cos(this.cameraPitch) * this.cameraDist;
       const vertOffset = Math.sin(this.cameraPitch) * this.cameraDist + 2.2;
       const camX = this.sim.x + Math.sin(this.cameraYaw) * horizDist;
@@ -721,7 +763,6 @@ export class ThreeEngine {
       this.camera.position.copy(this.camPosCurrent);
       this.camera.lookAt(this.camLookCurrent);
 
-      // Trauma-based rotational shake
       if (this.trauma > 0.001) {
         const shake = this.trauma * this.trauma * 0.03;
         this.camera.rotation.z += (Math.random() - 0.5) * shake;
@@ -736,14 +777,7 @@ export class ThreeEngine {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
-
-    // Throttle React HUD updates to <= 10 Hz
-    if (nowMs - this.lastHudEmitMs > 110) {
-      this.emitHud(false);
-    }
-
-    this.scheduleNextTick();
-  };
+  }
 
   private emitHud(force: boolean): void {
     const now = performance.now();
@@ -758,7 +792,10 @@ export class ThreeEngine {
       realmIndex: this.sim.realmIndex,
       realmName: realm.name,
       realmChinese: realm.chineseTitle,
-      cultivationRank: realm.cultivationRank,
+      cultivationRank: `${this.sim.cultivationStageName} · ${this.sim.cultivationChinese}`,
+      cultivationStageIndex: this.sim.cultivationStageIndex,
+      cultivationStageName: this.sim.cultivationStageName,
+      cultivationChinese: this.sim.cultivationChinese,
       qi: Math.round(this.sim.qi),
       maxQi: Math.round(this.sim.maxQi),
       discoveredCount: this.sim.discoveredRelicIds.length,
