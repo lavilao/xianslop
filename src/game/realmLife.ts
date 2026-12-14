@@ -318,7 +318,7 @@ export function buildRealmLife(): RealmLifeRig {
 
     const base: CrowdSpec['base'] = [];
     for (let i = 0; i < 4; i++) {
-      base.push({ x: s.x - dir * (1.2 + i * 2.4), y: s.y + 0.2, z: s.z + (i % 2 ? 1.3 : -1.1), ry: dir > 0 ? -1.6 : 1.6 });
+      base.push({ x: s.x + (i % 2 ? 1.1 : -0.7), y: s.y + 0.2, z: s.z - 2.0 + i * 1.4, ry: dir > 0 ? -1.6 : 1.6 });
     }
     addCrowd(figure(0x4a3626, 0xd6c5a2, { basket: true }), { base, kind: 'chop', speed: 1.5, amp: 0.22, phaseOffset: 0 });
     addMotes(s.x, s.y + 0.6, s.z + 2.0, 4, 0xffd9a0, 0.28, 1.2, 1.8);
@@ -329,27 +329,27 @@ export function buildRealmLife(): RealmLifeRig {
     // A standing bell-frame: 11 m of exposed timber and a cracked bronze bell,
     // readable as a war-bell from the road.
     const parts: Part[] = [
-      { geo: boxGeo, color: 0x8c8778, y: 0.2, sx: 9.0, sy: 0.4, sz: 7.0 },
+      { geo: boxGeo, color: 0x8c8778, y: 0.2, sx: 6.0, sy: 0.4, sz: 4.0 },
       { geo: boxGeo, color: 0x8c8778, y: 0.6, z: 2.2, sx: 3.0, sy: 1.2, sz: 1.2, rz: 0.16 },
       { geo: boxGeo, color: 0x6b6455, y: 0.4, z: -2.4, sx: 2.4, sy: 0.8, sz: 1.0, rz: -0.28 },
       // four posts and the head beam of the frame
-      { geo: boxGeo, color: 0x9c2b28, y: 5.0, x: -3.4, z: -2.2, sx: 0.7, sy: 10.0, sz: 0.7 },
-      { geo: boxGeo, color: 0x9c2b28, y: 5.0, x: 3.4, z: -2.2, sx: 0.7, sy: 10.0, sz: 0.7 },
-      { geo: boxGeo, color: 0x9c2b28, y: 4.4, x: -3.4, z: 2.2, sx: 0.6, sy: 8.8, sz: 0.6 },
-      { geo: boxGeo, color: 0xb8322a, y: 9.6, z: -2.2, sx: 8.2, sy: 0.9, sz: 0.9 },
-      { geo: boxGeo, color: 0x2f3b3a, y: 10.5, z: -2.2, sx: 9.4, sy: 0.5, sz: 1.8 },
+      { geo: boxGeo, color: 0x9c2b28, y: 4.2, x: -3.4, z: -2.2, sx: 0.7, sy: 8.4, sz: 0.7 },
+      { geo: boxGeo, color: 0x9c2b28, y: 4.2, x: 3.4, z: -2.2, sx: 0.7, sy: 8.4, sz: 0.7 },
+      { geo: boxGeo, color: 0x9c2b28, y: 3.6, x: -3.4, z: 2.2, sx: 0.6, sy: 7.2, sz: 0.6 },
+      { geo: boxGeo, color: 0xb8322a, y: 8.0, z: -2.2, sx: 8.2, sy: 0.9, sz: 0.9 },
+      { geo: boxGeo, color: 0x2f3b3a, y: 8.9, z: -2.2, sx: 9.4, sy: 0.5, sz: 1.8 },
       // bronze bell, hung and tilted
-      { geo: cylGeo, color: 0xc39a5e, y: 6.6, z: -2.2, sx: 3.0, sy: 4.2, sz: 3.0, rz: 0.12 },
-      { geo: cylGeo, color: 0x9a7b4f, y: 4.7, z: -2.0, sx: 3.5, sy: 0.6, sz: 3.5, rz: 0.12 },
-      { geo: boxGeo, color: 0x6b6455, y: 9.0, z: -2.2, sx: 0.3, sy: 1.4, sz: 0.3 },
+      { geo: cylGeo, color: 0xc39a5e, y: 5.6, z: -2.2, sx: 3.0, sy: 4.0, sz: 3.0, rz: 0.12 },
+      { geo: cylGeo, color: 0x9a7b4f, y: 3.8, z: -2.0, sx: 3.5, sy: 0.6, sz: 3.5, rz: 0.12 },
+      { geo: boxGeo, color: 0x6b6455, y: 7.8, z: -2.2, sx: 0.3, sy: 1.4, sz: 0.3 },
       // cracked stone fragments and the fallen beam
       { geo: boxGeo, color: 0x8c8778, y: 1.2, x: 4.4, z: 1.0, sx: 2.4, sy: 2.4, sz: 2.0, rz: 0.5 },
       { geo: swordGeo, color: 0x6d655c, x: 2.4, y: 0.9, rz: 0.9 },
     ];
     addProp(parts, s.x, s.y, s.z, 0.4, 1.2);
     addGlow([
-      { geo: torusGeo, color: 0xffb066, y: 6.0, z: -2.2, sx: 3.6, sy: 3.6, sz: 0.6, rx: Math.PI / 2 },
-      { geo: boxGeo, color: 0xffc98a, y: 10.5, z: -2.2, sx: 9.4, sy: 0.12, sz: 1.86 },
+      { geo: torusGeo, color: 0xffb066, y: 5.0, z: -2.2, sx: 3.6, sy: 3.6, sz: 0.6, rx: Math.PI / 2 },
+      { geo: boxGeo, color: 0xffc98a, y: 8.9, z: -2.2, sx: 9.4, sy: 0.12, sz: 1.86 },
     ], s.x, s.y, s.z, 0.4, 1.2);
   }
 
@@ -600,17 +600,17 @@ export function buildRealmLife(): RealmLifeRig {
   {
     const s = spot('xuan-gate-ruin');
     const parts: Part[] = [
-      { geo: cylGeo, color: 0x2b2438, y: 3.2, x: -4.2, sx: 1.6, sy: 6.4, sz: 1.6 },
-      { geo: cylGeo, color: 0x2b2438, y: 2.2, x: 4.2, sx: 1.6, sy: 4.4, sz: 1.6 },
-      { geo: boxGeo, color: 0x221c30, y: 1.1, x: 1.2, z: 5.2, sx: 1.8, sy: 2.2, sz: 11, rz: 0.3 },
-      { geo: boxGeo, color: 0x3b3450, y: 0.9, z: -1.0, sx: 9.6, sy: 0.6, sz: 1.4, rz: 0.12 },
+      { geo: cylGeo, color: 0x6a6280, y: 3.2, x: -4.2, sx: 1.6, sy: 6.4, sz: 1.6 },
+      { geo: cylGeo, color: 0x6a6280, y: 2.2, x: 4.2, sx: 1.6, sy: 4.4, sz: 1.6 },
+      { geo: boxGeo, color: 0x504a66, y: 1.1, x: 1.2, z: 5.2, sx: 1.8, sy: 2.2, sz: 11, rz: 0.3 },
+      { geo: boxGeo, color: 0x746c8c, y: 0.9, z: -1.0, sx: 9.6, sy: 0.6, sz: 1.4, rz: 0.12 },
       { geo: torusGeo, color: 0x6f46c8, y: 3.0, x: -4.2, sx: 1.9, sy: 1.9, sz: 1.9, rx: Math.PI / 2 },
       { geo: swordGeo, color: 0x6a6572, x: 2.0, y: 1.4, rz: 1.35 },
     ];
     addProp(parts, s.x, s.y, s.z, -0.3, 1.35);
     addGlow([
-      { geo: boxGeo, color: 0xc0a0ff, y: 6.5, x: -4.2, sx: 0.45, sy: 12.8, sz: 0.45 },
-      { geo: boxGeo, color: 0x8f6bff, y: 4.5, x: 4.2, sx: 0.45, sy: 8.8, sz: 0.45 },
+      { geo: boxGeo, color: 0xdcc8ff, y: 6.5, x: -4.2, sx: 0.7, sy: 12.8, sz: 0.7 },
+      { geo: boxGeo, color: 0xb08cff, y: 4.5, x: 4.2, sx: 0.7, sy: 8.8, sz: 0.7 },
       { geo: boxGeo, color: 0xc0a0ff, y: 1.5, z: -1.0, sx: 9.7, sy: 0.16, sz: 1.5, rz: 0.12 },
       { geo: torusGeo, color: 0xd8c4ff, y: 3.0, x: -4.2, sx: 2.0, sy: 2.0, sz: 2.0, rx: Math.PI / 2 },
     ], s.x, s.y, s.z, -0.3, 1.35);
@@ -780,9 +780,10 @@ export function buildRealmLife(): RealmLifeRig {
         const b = spec.base[i];
         const t = elapsed * spec.speed + spec.phaseOffset + i * 0.42;
         const jitter = 0.94 + (((i * 37) % 11) / 100);
+        const bodyScale = 1.45;
         dummy.position.set(b.x, b.y, b.z);
         dummy.rotation.set((((i * 17) % 5) - 2) * 0.02, b.ry, 0);
-        dummy.scale.setScalar(1.3 * jitter);
+        dummy.scale.setScalar(bodyScale * jitter);
         if (spec.kind === 'bow' || spec.kind === 'kneel') {
           dummy.rotation.x = Math.sin(t) * spec.amp;
         } else if (spec.kind === 'chop') {
