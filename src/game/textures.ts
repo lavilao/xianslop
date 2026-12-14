@@ -1,135 +1,190 @@
 import * as THREE from 'three';
 
-export interface ProceduralTextureSet {
-  stoneMap: THREE.CanvasTexture;
-  stoneBump: THREE.CanvasTexture;
-  woodMap: THREE.CanvasTexture;
-  jadeRuneMap: THREE.CanvasTexture;
-  contactShadowMap: THREE.CanvasTexture;
-  dispose: () => void;
+/**
+ * Procedural canvas textures shared across the world.
+ * All textures are deterministic so the world looks identical every run.
+ */
+
+export interface TextureBundle {
+  softSprite: THREE.Texture;
+  hardSprite: THREE.Texture;
+  noiseDetail: THREE.Texture;
+  strawWeave: THREE.Texture;
+  tilePattern: THREE.Texture;
+  woodMap: THREE.Texture;
+  contactShadowMap: THREE.Texture;
+  dispose(): void;
 }
 
-function makeCanvas(size = 256): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function makeCanvas(size: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  return [canvas, ctx];
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D canvas unavailable');
+  return { canvas, ctx };
 }
 
-function configureRepeatTexture(
-  canvas: HTMLCanvasElement,
-  repeatX: number,
-  repeatY: number,
-  anisotropy: number,
-  isColor: boolean
-): THREE.CanvasTexture {
+function finalize(canvas: HTMLCanvasElement): THREE.Texture {
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(repeatX, repeatY);
-  tex.anisotropy = anisotropy;
-  if (isColor) {
-    tex.colorSpace = THREE.SRGBColorSpace;
-  }
-  tex.needsUpdate = true;
+  tex.anisotropy = 4;
   return tex;
 }
 
-export function createProceduralTextures(maxAnisotropy: number): ProceduralTextureSet {
-  const aniso = Math.max(1, Math.min(8, maxAnisotropy));
+/** Soft radial glow sprite for particles / soul fires / bokeh. */
+function buildSoftSprite(): THREE.Texture {
+  const { canvas, ctx } = makeCanvas(128);
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.28)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  return finalize(canvas);
+}
 
-  // 1. Stone / Masonry Albedo & Bump
-  const [stoneCanvas, sCtx] = makeCanvas(256);
-  const [bumpCanvas, bCtx] = makeCanvas(256);
-  sCtx.fillStyle = '#c8c3b8';
-  sCtx.fillRect(0, 0, 256, 256);
-  bCtx.fillStyle = '#808080';
-  bCtx.fillRect(0, 0, 256, 256);
+/** Small hot core with tight falloff - lantern flames, clash sparks. */
+function buildHardSprite(): THREE.Texture {
+  const { canvas, ctx } = makeCanvas(64);
+  const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0.9)');
+  g.addColorStop(0.75, 'rgba(255,255,255,0.22)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return finalize(canvas);
+}
 
-  // Draw staggered ashlar stone blocks + mineral speckles
-  const rows = 4;
-  const rowH = 256 / rows;
-  for (let r = 0; r < rows; r++) {
-    const offset = (r % 2) * 32;
-    for (let c = -1; c < 4; c++) {
-      const bx = c * 64 + offset;
-      const by = r * rowH;
-      const shade = 185 + ((r * 17 + c * 31) % 32);
-      sCtx.fillStyle = `rgb(${shade}, ${shade - 4}, ${shade - 10})`;
-      sCtx.fillRect(bx + 2, by + 2, 60, rowH - 4);
+/** Fine grayscale noise for terrain micro detail (albedo + roughness). */
+function buildNoiseDetail(): THREE.Texture {
+  const { canvas, ctx } = makeCanvas(256);
+  const img = ctx.createImageData(256, 256);
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 256 * 256; i++) {
+    const n = 226 + rand() * 29;
+    img.data[i * 4] = n;
+    img.data[i * 4 + 1] = n;
+    img.data[i * 4 + 2] = n;
+    img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
 
-      const bShade = 128 + ((r * 23 + c * 19) % 45);
-      bCtx.fillStyle = `rgb(${bShade}, ${bShade}, ${bShade})`;
-      bCtx.fillRect(bx + 2, by + 2, 60, rowH - 4);
+/** Woven straw texture used on village roofs and hats. */
+function buildStrawWeave(): THREE.Texture {
+  const { canvas, ctx } = makeCanvas(128);
+  ctx.fillStyle = '#a8895a';
+  ctx.fillRect(0, 0, 128, 128);
+  let seed = 9021;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let y = 0; y < 128; y += 4) {
+    for (let x = 0; x < 128; x += 8) {
+      const l = 0.82 + rand() * 0.3;
+      ctx.fillStyle = `rgb(${Math.min(255, 168 * l + 20)},${Math.min(255, 137 * l + 18)},${Math.min(255, 90 * l + 14)})`;
+      ctx.fillRect(x + ((y / 4) % 2) * 4, y, 7, 3);
     }
   }
-  // Fine grain speckles
-  for (let i = 0; i < 1600; i++) {
-    const x = (i * 73) % 256;
-    const y = (i * 137) % 256;
-    const v = 130 + (i % 90);
-    sCtx.fillStyle = `rgba(${v},${v - 5},${v - 10},0.16)`;
-    sCtx.fillRect(x, y, 2, 2);
-    bCtx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.15)';
-    bCtx.fillRect(x, y, 2, 2);
+  return finalize(canvas);
+}
+
+/** Roof tile stripes for pagodas and village houses. */
+function buildTilePattern(): THREE.Texture {
+  const { canvas, ctx } = makeCanvas(128);
+  ctx.fillStyle = '#39322c';
+  ctx.fillRect(0, 0, 128, 128);
+  let seed = 5150;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let y = 0; y < 128; y += 10) {
+    for (let x = 0; x < 128; x += 10) {
+      const l = 0.85 + rand() * 0.28;
+      ctx.fillStyle = `rgb(${Math.min(255, 62 * l + 12)},${Math.min(255, 55 * l + 12)},${Math.min(255, 48 * l + 12)})`;
+      ctx.beginPath();
+      ctx.arc(x + 5, y + 5, 5, Math.PI, 0);
+      ctx.fill();
+    }
   }
+  return finalize(canvas);
+}
 
-  const stoneMap = configureRepeatTexture(stoneCanvas, 2, 2, aniso, true);
-  const stoneBump = configureRepeatTexture(bumpCanvas, 2, 2, aniso, false);
-
-  // 2. Weathered Timber / Lacquered Wood
-  const [woodCanvas, wCtx] = makeCanvas(256);
-  wCtx.fillStyle = '#6c422c';
-  wCtx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 3) {
-    const v = 85 + Math.floor(Math.sin(y * 0.25) * 16 + ((y * 13) % 18));
-    wCtx.fillStyle = `rgb(${v + 24}, ${v - 8}, ${v - 26})`;
-    wCtx.fillRect(0, y, 256, 2);
+/** Wood grain for the pilgrim's staff and beams. */
+function buildWoodMap(): THREE.Texture {
+  const { canvas, ctx } = makeCanvas(128);
+  ctx.fillStyle = '#6e4f33';
+  ctx.fillRect(0, 0, 128, 128);
+  let seed = 7712;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let y = 0; y < 128; y++) {
+    const wobble = Math.sin(y * 0.22) * 3 + Math.sin(y * 0.071) * 2;
+    const l = 0.85 + rand() * 0.3;
+    ctx.strokeStyle = `rgba(${Math.min(255, 110 * l)},${Math.min(255, 79 * l)},${Math.min(255, 51 * l)},0.55)`;
+    ctx.lineWidth = 0.8 + rand() * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= 128; x += 16) {
+      ctx.lineTo(x, y + Math.sin(x * 0.15 + y) * 1.5 + wobble * 0.2);
+    }
+    ctx.stroke();
   }
-  const woodMap = configureRepeatTexture(woodCanvas, 1, 2, aniso, true);
+  return finalize(canvas);
+}
 
-  // 3. Carved Jade Rune Texture
-  const [jadeCanvas, jCtx] = makeCanvas(256);
-  jCtx.fillStyle = '#256c62';
-  jCtx.fillRect(0, 0, 256, 256);
-  jCtx.strokeStyle = '#9bf6df';
-  jCtx.lineWidth = 4;
-  jCtx.strokeRect(18, 18, 220, 220);
-  jCtx.strokeRect(38, 38, 180, 180);
-  jCtx.beginPath();
-  jCtx.arc(128, 128, 52, 0, Math.PI * 2);
-  jCtx.moveTo(128, 52);
-  jCtx.lineTo(128, 204);
-  jCtx.moveTo(52, 128);
-  jCtx.lineTo(204, 128);
-  jCtx.stroke();
-  const jadeRuneMap = configureRepeatTexture(jadeCanvas, 1, 1, aniso, true);
+/** Soft dark blob (alpha falloff) used as the player's contact shadow. */
+function buildContactShadowMap(): THREE.Texture {
+  const { canvas, ctx } = makeCanvas(128);
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, 'rgba(0,0,0,0.62)');
+  g.addColorStop(0.5, 'rgba(0,0,0,0.28)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
 
-  // 4. Radial Contact Shadow
-  const [shadowCanvas, shCtx] = makeCanvas(128);
-  const grad = shCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
-  grad.addColorStop(0, 'rgba(10, 8, 16, 0.72)');
-  grad.addColorStop(0.55, 'rgba(10, 8, 16, 0.32)');
-  grad.addColorStop(1, 'rgba(10, 8, 16, 0.0)');
-  shCtx.fillStyle = grad;
-  shCtx.fillRect(0, 0, 128, 128);
-  const contactShadowMap = new THREE.CanvasTexture(shadowCanvas);
-  contactShadowMap.colorSpace = THREE.SRGBColorSpace;
-  contactShadowMap.needsUpdate = true;
-
-  return {
-    stoneMap,
-    stoneBump,
-    woodMap,
-    jadeRuneMap,
-    contactShadowMap,
-    dispose: () => {
-      stoneMap.dispose();
-      stoneBump.dispose();
-      woodMap.dispose();
-      jadeRuneMap.dispose();
-      contactShadowMap.dispose();
+export function createProceduralTextures(): TextureBundle {
+  const bundle: TextureBundle = {
+    softSprite: buildSoftSprite(),
+    hardSprite: buildHardSprite(),
+    noiseDetail: buildNoiseDetail(),
+    strawWeave: buildStrawWeave(),
+    tilePattern: buildTilePattern(),
+    woodMap: buildWoodMap(),
+    contactShadowMap: buildContactShadowMap(),
+    dispose(): void {
+      bundle.softSprite.dispose();
+      bundle.hardSprite.dispose();
+      bundle.noiseDetail.dispose();
+      bundle.strawWeave.dispose();
+      bundle.tilePattern.dispose();
+      bundle.woodMap.dispose();
+      bundle.contactShadowMap.dispose();
     },
   };
+  return bundle;
 }
