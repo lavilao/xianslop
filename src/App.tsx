@@ -51,6 +51,22 @@ export default function App() {
       : NaN;
   const initialSpawnZ = Number.isFinite(spawnZParam) ? spawnZParam : undefined;
 
+  const poseParam = (name: string, fallback: number) => {
+    if (typeof window === 'undefined') return fallback;
+    const raw = Number(new URLSearchParams(window.location.search).get(name));
+    return Number.isFinite(raw) ? raw : fallback;
+  };
+  const yawParam = poseParam('yaw', NaN);
+  const pitchParam = poseParam('pitch', NaN);
+  const distParam = poseParam('dist', NaN);
+  const initialCamera = Number.isFinite(yawParam) || Number.isFinite(pitchParam)
+    ? {
+        yaw: Number.isFinite(yawParam) ? yawParam : 0,
+        pitch: Number.isFinite(pitchParam) ? pitchParam : 0.24,
+        dist: Number.isFinite(distParam) ? distParam : 9.5,
+      }
+    : undefined;
+
   const [phase, setPhase] = useState<GamePhase>(autostart ? 'playing' : 'title');
   const [hud, setHud] = useState<HudSnapshot>({
     ...INITIAL_HUD,
@@ -81,7 +97,8 @@ export default function App() {
       },
       initialPhase,
       initialRealmIndex,
-      initialSpawnZ
+      initialSpawnZ,
+      initialCamera
     );
     engineRef.current = engine;
 

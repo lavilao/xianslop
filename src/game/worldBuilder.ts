@@ -43,7 +43,7 @@ function batchStaticGeometry(root: THREE.Group, excluded: THREE.Object3D[]): voi
     if (mat.transparent) return;
     mesh.updateWorldMatrix(true, false);
     const p = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld);
-    const chunk = Math.floor(p.z / 120);
+    const chunk = Math.floor(p.z / 200);
     const attrs = Object.keys(mesh.geometry.attributes).sort().join(',');
     const key = `${mat.uuid}|${attrs}|${mesh.geometry.index ? 1 : 0}|${chunk}`;
     const list = buckets.get(key);

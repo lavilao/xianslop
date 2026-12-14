@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VIGNETTE_SPOTS, groundHeightAt, pathCenterXAtZ } from './worldData';
+import { VIGNETTE_SPOTS, groundHeightAt, pathCenterXAtZ, vignetteAnchorX } from './worldData';
 
 /**
  * Realm life — staged vignettes of the people who live in each realm, plus one
@@ -194,7 +194,7 @@ export function buildRealmLife(): RealmLifeRig {
 
   function spot(id: string) {
     const s = VIGNETTE_SPOTS.find((v) => v.id === id)!;
-    const cx = pathCenterXAtZ(s.z) + s.side * s.offset;
+    const cx = vignetteAnchorX(s.id, s.z) + s.side * s.offset;
     const y = groundHeightAt(cx, s.z);
     return { x: cx, y, z: s.z, side: s.side };
   }
@@ -333,23 +333,23 @@ export function buildRealmLife(): RealmLifeRig {
       { geo: boxGeo, color: 0x8c8778, y: 0.6, z: 2.2, sx: 3.0, sy: 1.2, sz: 1.2, rz: 0.16 },
       { geo: boxGeo, color: 0x6b6455, y: 0.4, z: -2.4, sx: 2.4, sy: 0.8, sz: 1.0, rz: -0.28 },
       // four posts and the head beam of the frame
-      { geo: boxGeo, color: 0x9c2b28, y: 4.2, x: -3.4, z: -2.2, sx: 0.7, sy: 8.4, sz: 0.7 },
-      { geo: boxGeo, color: 0x9c2b28, y: 4.2, x: 3.4, z: -2.2, sx: 0.7, sy: 8.4, sz: 0.7 },
-      { geo: boxGeo, color: 0x9c2b28, y: 3.6, x: -3.4, z: 2.2, sx: 0.6, sy: 7.2, sz: 0.6 },
-      { geo: boxGeo, color: 0xb8322a, y: 8.0, z: -2.2, sx: 8.2, sy: 0.9, sz: 0.9 },
-      { geo: boxGeo, color: 0x2f3b3a, y: 8.9, z: -2.2, sx: 9.4, sy: 0.5, sz: 1.8 },
+      { geo: boxGeo, color: 0x9c2b28, y: 3.0, x: -3.4, z: -2.2, sx: 0.7, sy: 6.0, sz: 0.7 },
+      { geo: boxGeo, color: 0x9c2b28, y: 3.0, x: 3.4, z: -2.2, sx: 0.7, sy: 6.0, sz: 0.7 },
+      { geo: boxGeo, color: 0x9c2b28, y: 2.6, x: -3.4, z: 2.2, sx: 0.6, sy: 5.2, sz: 0.6 },
+      { geo: boxGeo, color: 0xb8322a, y: 5.8, z: -2.2, sx: 8.2, sy: 0.9, sz: 0.9 },
+      { geo: boxGeo, color: 0x2f3b3a, y: 6.5, z: -2.2, sx: 9.4, sy: 0.5, sz: 1.8 },
       // bronze bell, hung and tilted
-      { geo: cylGeo, color: 0xc39a5e, y: 5.6, z: -2.2, sx: 3.0, sy: 4.0, sz: 3.0, rz: 0.12 },
-      { geo: cylGeo, color: 0x9a7b4f, y: 3.8, z: -2.0, sx: 3.5, sy: 0.6, sz: 3.5, rz: 0.12 },
-      { geo: boxGeo, color: 0x6b6455, y: 7.8, z: -2.2, sx: 0.3, sy: 1.4, sz: 0.3 },
+      { geo: cylGeo, color: 0xc39a5e, y: 4.0, z: -2.2, sx: 3.0, sy: 3.4, sz: 3.0, rz: 0.12 },
+      { geo: cylGeo, color: 0x9a7b4f, y: 2.6, z: -2.0, sx: 3.5, sy: 0.6, sz: 3.5, rz: 0.12 },
+      { geo: boxGeo, color: 0x6b6455, y: 5.6, z: -2.2, sx: 0.3, sy: 1.4, sz: 0.3 },
       // cracked stone fragments and the fallen beam
       { geo: boxGeo, color: 0x8c8778, y: 1.2, x: 4.4, z: 1.0, sx: 2.4, sy: 2.4, sz: 2.0, rz: 0.5 },
       { geo: swordGeo, color: 0x6d655c, x: 2.4, y: 0.9, rz: 0.9 },
     ];
     addProp(parts, s.x, s.y, s.z, 0.4, 1.2);
     addGlow([
-      { geo: torusGeo, color: 0xffb066, y: 5.0, z: -2.2, sx: 3.6, sy: 3.6, sz: 0.6, rx: Math.PI / 2 },
-      { geo: boxGeo, color: 0xffc98a, y: 8.9, z: -2.2, sx: 9.4, sy: 0.12, sz: 1.86 },
+      { geo: torusGeo, color: 0xffb066, y: 3.4, z: -2.2, sx: 3.6, sy: 3.6, sz: 0.6, rx: Math.PI / 2 },
+      { geo: boxGeo, color: 0xffc98a, y: 6.5, z: -2.2, sx: 9.4, sy: 0.12, sz: 1.86 },
     ], s.x, s.y, s.z, 0.4, 1.2);
   }
 
@@ -558,7 +558,7 @@ export function buildRealmLife(): RealmLifeRig {
       side: THREE.DoubleSide,
     });
     disposables.push(coreMat);
-    const bx = pathCenterXAtZ(vs.z) + vs.side * vs.offset;
+    const bx = vignetteAnchorX(vs.id, vs.z) + vs.side * vs.offset;
     const by = groundHeightAt(bx, vs.z);
     // Thin light shaft set behind the ruin so it marks the place without
     // covering the broken stonework itself.

@@ -347,29 +347,47 @@ export const VIGNETTE_SPOTS: VignetteSpot[] = [
   // (the ruin z + 16) the ruin sits 8.5 m off the shoulder and 16 m ahead,
   // and the two living stages flank the road at 22 m and 26 m ahead. All
   // three land inside 16-23 degrees of the camera axis, so one frame holds them.
-  { id: 'mortal-fields', z: 490, side: 1, offset: 13, radius: 11 },
-  { id: 'mortal-sermon', z: 486, side: -1, offset: 10, radius: 11 },
-  { id: 'mortal-bell-ruin', z: 496, side: 1, offset: 8.5, radius: 16 },
-  { id: 'spirit-drill', z: 234, side: 1, offset: 13, radius: 11 },
-  { id: 'spirit-yao', z: 230, side: -1, offset: 10, radius: 11 },
-  { id: 'spirit-gate-ruin', z: 240, side: 1, offset: 8.5, radius: 16 },
-  { id: 'xuan-standoff', z: -134, side: 1, offset: 13, radius: 11 },
-  { id: 'xuan-ferry', z: -138, side: -1, offset: 10, radius: 11 },
-  { id: 'xuan-gate-ruin', z: -128, side: 1, offset: 8.5, radius: 16 },
-  { id: 'immortal-kneel', z: -354, side: 1, offset: 13, radius: 11 },
-  { id: 'immortal-scholar', z: -358, side: -1, offset: 10, radius: 11 },
-  { id: 'immortal-gate-ruin', z: -348, side: 1, offset: 8.5, radius: 16 },
-  { id: 'divine-sermon', z: -668, side: 1, offset: 13, radius: 11 },
-  { id: 'divine-procession', z: -672, side: -1, offset: 10, radius: 11 },
-  { id: 'divine-throne-ruin', z: -662, side: 1, offset: 8.5, radius: 16 },
+  { id: 'mortal-fields', z: 502, side: 1, offset: 10, radius: 14 },
+  { id: 'mortal-sermon', z: 504, side: -1, offset: 7, radius: 14 },
+  { id: 'mortal-bell-ruin', z: 508, side: 1, offset: 8, radius: 16 },
+  { id: 'spirit-drill', z: 238, side: 1, offset: 10, radius: 14 },
+  { id: 'spirit-yao', z: 240, side: -1, offset: 7, radius: 14 },
+  { id: 'spirit-gate-ruin', z: 244, side: 1, offset: 8, radius: 16 },
+  { id: 'xuan-standoff', z: -126, side: 1, offset: 10, radius: 14 },
+  { id: 'xuan-ferry', z: -124, side: -1, offset: 7, radius: 14 },
+  { id: 'xuan-gate-ruin', z: -120, side: 1, offset: 8, radius: 16 },
+  { id: 'immortal-kneel', z: -358, side: 1, offset: 10, radius: 14 },
+  { id: 'immortal-scholar', z: -356, side: -1, offset: 7, radius: 14 },
+  { id: 'immortal-gate-ruin', z: -352, side: 1, offset: 8, radius: 16 },
+  { id: 'divine-sermon', z: -666, side: 1, offset: 10, radius: 14 },
+  { id: 'divine-procession', z: -664, side: -1, offset: 7, radius: 14 },
+  { id: 'divine-throne-ruin', z: -660, side: 1, offset: 8, radius: 16 },
 ];
+
+/**
+ * Every stage of a realm is placed from the same road point, so the trio stays
+ * locked to the camera instead of drifting with the meandering spline.
+ */
+export const VIGNETTE_ANCHOR_Z: Record<string, number> = {
+  mortal: 508,
+  spirit: 244,
+  xuan: -120,
+  immortal: -352,
+  divine: -660,
+};
+
+export function vignetteAnchorX(spotId: string, fallbackZ: number): number {
+  const prefix = spotId.split('-')[0];
+  const anchorZ = VIGNETTE_ANCHOR_Z[prefix];
+  return pathCenterXAtZ(anchorZ === undefined ? fallbackZ : anchorZ);
+}
 
 /** True when a point is inside a cleared vignette stage. */
 export function isVignetteClear(x: number, z: number): boolean {
   for (let i = 0; i < VIGNETTE_SPOTS.length; i++) {
     const spot = VIGNETTE_SPOTS[i];
     if (Math.abs(z - spot.z) > spot.radius + 2) continue;
-    const cx = pathCenterXAtZ(spot.z) + spot.side * spot.offset;
+    const cx = vignetteAnchorX(spot.id, spot.z) + spot.side * spot.offset;
     const dx = x - cx;
     const dz = z - spot.z;
     if (dx * dx + dz * dz < spot.radius * spot.radius) return true;

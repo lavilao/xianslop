@@ -19,7 +19,7 @@ import {
 import { createSoulStreamSystem } from './soulStream';
 import { createProceduralTextures } from './textures';
 import { buildFiveRealmsWorld } from './worldBuilder';
-import { REALMS, getRealmBlendAtZ, groundHeightAt } from './worldData';
+import { REALMS, VIGNETTE_SPOTS, getRealmBlendAtZ, groundHeightAt, vignetteAnchorX } from './worldData';
 import {
   detectHdrDisplay,
   getDynamicRangeProfile,
@@ -148,7 +148,8 @@ export class ThreeEngine {
     callbacks: ThreeEngineCallbacks,
     initialPhase: GamePhase,
     initialRealmIndex = 0,
-    initialSpawnZ?: number
+    initialSpawnZ?: number,
+    initialCamera?: { yaw: number; pitch: number; dist: number }
   ) {
     this.container = container;
     this.callbacks = callbacks;
@@ -209,8 +210,42 @@ export class ThreeEngine {
       );
       this.camLookCurrent.set(this.sim.x, this.sim.y + 1.85, this.sim.z - 2.5);
     }
+    if (initialCamera) {
+      this.cameraYaw = initialCamera.yaw;
+      this.cameraPitch = initialCamera.pitch;
+      this.cameraDist = initialCamera.dist;
+      const hd = Math.cos(this.cameraPitch) * this.cameraDist;
+      const vo = Math.sin(this.cameraPitch) * this.cameraDist + 2.2;
+      this.camPosCurrent.set(
+        this.sim.x + Math.sin(this.cameraYaw) * hd,
+        this.sim.y + vo,
+        this.sim.z + Math.cos(this.cameraYaw) * hd
+      );
+      this.camLookCurrent.set(
+        this.sim.x - Math.sin(this.cameraYaw) * 2.5,
+        this.sim.y + 1.85,
+        this.sim.z - Math.cos(this.cameraYaw) * 2.5
+      );
+    }
     this.camera.position.copy(this.camPosCurrent);
     this.camera.lookAt(this.camLookCurrent);
+
+    // Dev-only hook used by the screenshot framing check: it exposes the
+    // camera and the world position of every vignette stage so a capture can
+    // measure whether the trio is really inside the frame.
+    if (import.meta.env.DEV) {
+      (window as unknown as { __soulstreamStage?: unknown }).__soulstreamStage = {
+        camera: this.camera,
+        spots: VIGNETTE_SPOTS.map((v) => {
+          const x = vignetteAnchorX(v.id, v.z) + v.side * v.offset;
+          return { id: v.id, x, y: groundHeightAt(x, v.z) + 1.6, z: v.z };
+        }),
+        setPose: (yaw: number, pitch: number) => {
+          this.cameraYaw = yaw;
+          this.cameraPitch = pitch;
+        },
+      };
+    }
 
     // 3-point warm/cool outdoor lighting rig (single shadow caster)
     this.hemiLight = new THREE.HemisphereLight('#8faac9', '#594230', 0.78);
@@ -569,6 +604,9 @@ export class ThreeEngine {
     if (this.sim.phase === 'playing') {
       if (this.keysHeld.has('KeyQ') || this.keysHeld.has('KeyJ')) this.cameraYaw += 1.8 * dt;
       if (this.keysHeld.has('KeyR') || this.keysHeld.has('KeyL')) this.cameraYaw -= 1.8 * dt;
+      // Camera pitch: T lifts the view, G lowers it (for tall ruins and gates).
+      if (this.keysHeld.has('KeyT')) this.cameraPitch = Math.max(-0.15, this.cameraPitch - 1.0 * dt);
+      if (this.keysHeld.has('KeyG')) this.cameraPitch = Math.min(1.0, this.cameraPitch + 1.0 * dt);
     }
 
     const input: PlayerInputState = {
