@@ -336,45 +336,61 @@ export interface VignetteSpot {
   radius: number;
 }
 
-export const VIGNETTE_SPOTS: VignetteSpot[] = [
-  // Staged in clusters so one road-side viewpoint catches both living
-  // vignettes and the story ruin of the realm.
-  // Clusters sit 28-34 m ahead of the realm's road vantage point so both
-  // vignettes and the story ruin fit inside the camera cone at once.
-  // One-side clusters: two living stages and the story ruin sit in a single
-  // arc on the right of the road, so one glance shows all three.
-  // Fixed camera-relative band. From the road at the realm's vantage point
-  // (the ruin z + 16) the ruin sits 8.5 m off the shoulder and 16 m ahead,
-  // and the two living stages flank the road at 22 m and 26 m ahead. All
-  // three land inside 16-23 degrees of the camera axis, so one frame holds them.
-  { id: 'mortal-fields', z: 510, side: 1, offset: 11, radius: 20 },
-  { id: 'mortal-sermon', z: 513, side: 1, offset: 14, radius: 20 },
-  { id: 'mortal-bell-ruin', z: 508, side: 1, offset: 7.5, radius: 16 },
-  { id: 'spirit-drill', z: 248, side: 1, offset: 9.5, radius: 20 },
-  { id: 'spirit-yao', z: 252, side: 1, offset: 8, radius: 20 },
-  { id: 'spirit-gate-ruin', z: 244, side: 1, offset: 7.5, radius: 20 },
-  { id: 'xuan-standoff', z: -116, side: 1, offset: 9.5, radius: 30 },
-  { id: 'xuan-ferry', z: -112, side: 1, offset: 8, radius: 30 },
-  { id: 'xuan-gate-ruin', z: -120, side: 1, offset: 7.5, radius: 30 },
-  { id: 'immortal-kneel', z: -348, side: 1, offset: 9.5, radius: 30 },
-  { id: 'immortal-scholar', z: -344, side: 1, offset: 8, radius: 30 },
-  { id: 'immortal-gate-ruin', z: -352, side: 1, offset: 7.5, radius: 30 },
-  { id: 'divine-sermon', z: -660, side: 1, offset: 9.5, radius: 20 },
-  { id: 'divine-procession', z: -656, side: 1, offset: 8, radius: 20 },
-  { id: 'divine-throne-ruin', z: -664, side: 1, offset: 10, radius: 20 },
+/**
+ * Stage placement is solved in screen space, not hand-placed in metres.
+ *
+ * Every stage is described by the angle it should sit at from the camera axis
+ * and the distance ahead of the camera. The world position is derived from the
+ * road point where the player stands (VIGNETTE_ANCHOR_Z), so the trio spreads
+ * sideways at close depth instead of stacking along the view axis, and it
+ * re-solves when that road point moves.
+ */
+export const VIGNETTE_ANCHOR_Z: Record<string, number> = {
+  mortal: 520,
+  spirit: 272,
+  xuan: -108,
+  immortal: -300,
+  divine: -652,
+};
+
+export const CAMERA_DIST = 9.5;
+
+const STAGE_PLAN: [id: string, angleDeg: number, depth: number, clear: number][] = [
+  // id, screen angle from the camera axis, distance ahead of the camera, clear radius
+  ['mortal-fields', 20, 20, 20],
+  ['mortal-sermon', -20, 20, 20],
+  ['mortal-bell-ruin', 7, 20, 20],
+  ['spirit-drill', 20, 20, 40],
+  ['spirit-yao', -20, 20, 40],
+  ['spirit-gate-ruin', 7, 20, 40],
+  ['xuan-standoff', 20, 20, 40],
+  ['xuan-ferry', -20, 20, 40],
+  ['xuan-gate-ruin', 7, 20, 40],
+  ['immortal-kneel', -20, 20, 40],
+  ['immortal-scholar', 20, 20, 40],
+  ['immortal-gate-ruin', -7, 20, 40],
+  ['divine-sermon', 20, 20, 40],
+  ['divine-procession', -20, 20, 40],
+  ['divine-throne-ruin', 7, 20, 40],
 ];
+
+export const VIGNETTE_SPOTS: VignetteSpot[] = STAGE_PLAN.map(([id, angleDeg, depth, clear]) => {
+  const anchorZ = VIGNETTE_ANCHOR_Z[id.split('-')[0]] ?? 0;
+  const angle = (angleDeg * Math.PI) / 180;
+  return {
+    id,
+    z: anchorZ + CAMERA_DIST - depth,
+    side: angle >= 0 ? 1 : -1,
+    offset: Math.abs(Math.tan(angle) * depth),
+    radius: clear,
+  };
+});
 
 /**
  * Every stage of a realm is placed from the same road point, so the trio stays
  * locked to the camera instead of drifting with the meandering spline.
  */
-export const VIGNETTE_ANCHOR_Z: Record<string, number> = {
-  mortal: 508,
-  spirit: 244,
-  xuan: -120,
-  immortal: -352,
-  divine: -660,
-};
+
 
 export function vignetteAnchorX(spotId: string, fallbackZ: number): number {
   const prefix = spotId.split('-')[0];

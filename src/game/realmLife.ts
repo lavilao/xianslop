@@ -763,13 +763,13 @@ export function buildRealmLife(): RealmLifeRig {
       { geo: torusGeo, color: 0xd8b268, y: 3.4, x: -4.4, z: 2.2, sx: 2.4, sy: 2.4, sz: 2.4, rx: 1.0, rz: 0.3 },
       { geo: boxGeo, color: 0xe2dbcc, y: 1.0, x: 4.6, z: 3.2, sx: 2.2, sy: 1.8, sz: 1.6, rz: 0.5 },
     ];
-    addProp(parts, s.x, s.y, s.z, 0.35, 1.05);
+    addProp(parts, s.x, s.y, s.z, 0.35, 0.55);
     addGlow([
       { geo: boxGeo, color: 0xffe8b0, y: 7.0, z: -2.62, sx: 6.0, sy: 0.18, sz: 1.5 },
       { geo: boxGeo, color: 0xffe8b0, y: 1.65, z: 4.2, sx: 8.2, sy: 0.14, sz: 0.5 },
       { geo: hatGeo, color: 0xffe8b0, y: 8.5, z: -2.6, sx: 2.1, sy: 3.4, sz: 2.1 },
-    ], s.x, s.y, s.z, 0.35, 1.05);
-    addMotes(s.x, s.y + 2.0, s.z, 6, 0xffd9a0, 0.28, 1.1, 3.0);
+    ], s.x, s.y, s.z, 0.35, 0.55);
+    addMotes(s.x, s.y + 1.2, s.z, 6, 0xffd9a0, 0.28, 1.1, 2.2);
   }
 
   // --- animation ------------------------------------------------------------

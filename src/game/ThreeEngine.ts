@@ -216,15 +216,17 @@ export class ThreeEngine {
       this.cameraDist = initialCamera.dist;
       const hd = Math.cos(this.cameraPitch) * this.cameraDist;
       const vo = Math.sin(this.cameraPitch) * this.cameraDist + 2.2;
+      const lookLift = Math.sin(Math.max(0, this.cameraPitch)) * this.cameraDist * 0.82;
+      const lookAhead = 2.5 + Math.sin(Math.max(0, this.cameraPitch)) * this.cameraDist * 0.55;
       this.camPosCurrent.set(
         this.sim.x + Math.sin(this.cameraYaw) * hd,
         this.sim.y + vo,
         this.sim.z + Math.cos(this.cameraYaw) * hd
       );
       this.camLookCurrent.set(
-        this.sim.x - Math.sin(this.cameraYaw) * 2.5,
-        this.sim.y + 1.85,
-        this.sim.z - Math.cos(this.cameraYaw) * 2.5
+        this.sim.x - Math.sin(this.cameraYaw) * lookAhead,
+        this.sim.y + 1.85 + lookLift,
+        this.sim.z - Math.cos(this.cameraYaw) * lookAhead
       );
     }
     this.camera.position.copy(this.camPosCurrent);
@@ -890,11 +892,17 @@ export class ThreeEngine {
       const floorAtCam = groundHeightAt(camX, camZPos);
       const camY = Math.max(floorAtCam + 1.4, this.sim.y + vertOffset);
 
+      // Raising the camera also raises and pushes out the look target, so a
+      // high tilt looks over the road ahead instead of steeply down at the
+      // player's hat. Without this the near road fills the lower half of frame.
+      const lookLift = Math.sin(Math.max(0, this.cameraPitch)) * this.cameraDist * 0.82;
+      const lookAhead = 2.5 + Math.sin(Math.max(0, this.cameraPitch)) * this.cameraDist * 0.55;
+
       this._desiredCamPos.set(camX, camY, camZPos);
       this._desiredLook.set(
-        this.sim.x - Math.sin(this.cameraYaw) * 2.5,
-        this.sim.y + 1.85,
-        this.sim.z - Math.cos(this.cameraYaw) * 2.5
+        this.sim.x - Math.sin(this.cameraYaw) * lookAhead,
+        this.sim.y + 1.85 + lookLift,
+        this.sim.z - Math.cos(this.cameraYaw) * lookAhead
       );
 
       const camDamp = 1 - Math.exp(-9.5 * dt);
