@@ -244,6 +244,59 @@ export class ThreeEngine {
           this.cameraYaw = yaw;
           this.cameraPitch = pitch;
         },
+        // Honest frame check: cast rays at a stage and report how many are
+        // blocked by nearer world geometry, plus its on-screen height.
+        probeStages: (ids: string[]) => {
+          const ray = new THREE.Raycaster();
+          const cam = this.camera;
+          cam.updateMatrixWorld(true);
+          cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+          const occluders: THREE.Object3D[] = [];
+          this.scene.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            const isMeshLike = (mesh as unknown as { isMesh?: boolean }).isMesh;
+            if (!isMeshLike || !mesh.visible) return;
+            const mat = mesh.material as THREE.Material;
+            if (!mat || mat.transparent) return;
+            if ((obj as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
+            occluders.push(obj);
+          });
+          return ids.map((id) => {
+            const v = VIGNETTE_SPOTS.find((s) => s.id === id)!;
+            const bx = vignetteAnchorX(v.id, v.z) + v.side * v.offset;
+            const by = groundHeightAt(bx, v.z);
+            let blocked = 0;
+            let total = 0;
+            let occluder = '';
+            for (const dy of [2.0]) {
+              for (const dx of [0]) {
+                const target = new THREE.Vector3(bx + dx, by + dy, v.z);
+                const dir = target.clone().sub(cam.position);
+                const dist = dir.length();
+                ray.set(cam.position, dir.normalize());
+                ray.near = 0.2;
+                ray.far = Math.max(0.3, dist - 6);
+                const hit = ray.intersectObjects(occluders, false)[0];
+                total++;
+                if (hit) {
+                  blocked++;
+                  if (!occluder) occluder = hit.object.name || hit.object.type;
+                }
+              }
+            }
+            const mid = new THREE.Vector3(bx, by + 1.5, v.z).project(cam);
+            const top = new THREE.Vector3(bx, by + 3.1, v.z).project(cam);
+            return {
+              id,
+              blocked,
+              total,
+              occluder,
+              nx: +mid.x.toFixed(2),
+              ny: +mid.y.toFixed(2),
+              heightPx: Math.round(Math.abs(top.y - mid.y) * 0.5 * 720),
+            };
+          });
+        },
       };
     }
 
