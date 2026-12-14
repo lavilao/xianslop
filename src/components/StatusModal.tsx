@@ -105,7 +105,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
         <div className="text-xs tracking-[0.26em] text-[#9efbe6] uppercase">
           {isVictory
             ? '神庭至尊 · Almighty Sovereign'
-            : `${hud.cultivationStageName} · ${hud.cultivationChinese}`}
+            : `${hud.realmName} · ${hud.cultivationStageName} (${hud.cultivationChinese})`}
         </div>
         <h2 className="mt-2 font-display text-3xl font-bold tracking-[0.14em] text-[#fdf4e3]">
           {isVictory ? 'Ascension Complete' : 'Pilgrimage Paused'}
@@ -131,9 +131,9 @@ export const StatusModal: React.FC<StatusModalProps> = ({
             </div>
           </div>
           <div className="border border-[#e6c87a]/25 bg-[#141c2b] p-3">
-            <div className="text-[10px] tracking-[0.16em] text-[#b9c6c4] uppercase">Dao Stage</div>
+            <div className="text-[10px] tracking-[0.16em] text-[#b9c6c4] uppercase">Ascent</div>
             <div className="tabular-nums mt-1 font-display text-lg font-semibold text-[#7ef9e0]">
-              {hud.cultivationChinese}
+              {isVictory ? '5/5' : `${hud.realmIndex + 1}/5`}
             </div>
           </div>
         </div>

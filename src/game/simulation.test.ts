@@ -77,19 +77,19 @@ test('discovering a relic increases maxQi, lengthens scarf, and triggers relic t
   assert.ok(sim.activeRelicToast !== null);
 });
 
-test('crossing realm boundary updates realmIndex without emitting intrusive realm banner', () => {
+test('crossing realm boundary updates realmIndex and triggers breakthrough event', () => {
   const sim = createInitialSimulation('playing');
   assert.equal(sim.cultivationStageName, 'Qi Gathering');
-  sim.z = 275;
+  sim.z = 93;
   sim.x = 0;
-  sim.y = groundHeightAt(0, 275);
+  sim.y = groundHeightAt(0, 93);
   const events = stepSimulation(sim, idleInput(), 0.016);
   assert.equal(sim.realmIndex, 1);
   assert.equal(sim.cultivationStageName, 'Foundation Establishment');
   assert.ok(sim.maxQi >= 120);
   assert.ok(events.some((e) => e.type === 'realm' && e.realmIndex === 1));
   assert.ok(events.some((e) => e.type === 'breakthrough' && e.cultivationStageIndex === 1));
-  assert.equal(sim.activeRealmBanner, null);
+  assert.ok(sim.activeRealmBanner?.name === 'Spiritual Mountain');
 });
 
 test('starting directly in Shattered Immortal Cosmos initializes Nascent Soul stage', () => {
