@@ -244,56 +244,73 @@ export class ThreeEngine {
           this.cameraYaw = yaw;
           this.cameraPitch = pitch;
         },
-        // Honest frame check: cast rays at a stage and report how many are
-        // blocked by nearer world geometry, plus its on-screen height.
-        probeStages: (ids: string[]) => {
-          const ray = new THREE.Raycaster();
+        // Honest frame check: render a small depth pass with the scene
+        // override material, read it back, and measure the share of each
+        // stage's screen box that is not covered by nearer geometry.
+        measureStages: (ids: string[], res = 320) => {
           const cam = this.camera;
           cam.updateMatrixWorld(true);
           cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
-          const occluders: THREE.Object3D[] = [];
-          this.scene.traverse((obj) => {
-            const mesh = obj as THREE.Mesh;
-            const isMeshLike = (mesh as unknown as { isMesh?: boolean }).isMesh;
-            if (!isMeshLike || !mesh.visible) return;
-            const mat = mesh.material as THREE.Material;
-            if (!mat || mat.transparent) return;
-            if ((obj as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
-            occluders.push(obj);
-          });
+          const w = res;
+          const h = Math.round((res * 9) / 16);
+          const rt = new THREE.WebGLRenderTarget(w, h);
+          const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+          const prevOverride = this.scene.overrideMaterial;
+          const prevTarget = this.renderer.getRenderTarget();
+          this.scene.overrideMaterial = depthMat;
+          this.renderer.setRenderTarget(rt);
+          this.renderer.render(this.scene, cam);
+          const buf = new Uint8Array(w * h * 4);
+          this.renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+          this.renderer.setRenderTarget(prevTarget);
+          this.scene.overrideMaterial = prevOverride;
+          rt.dispose();
+          depthMat.dispose();
+          const depthAt = (px: number, py: number) => {
+            const i = (py * w + px) * 4;
+            return buf[i] / 255 + buf[i + 1] / 65025 + buf[i + 2] / 16581375 + buf[i + 3] / 4228250625;
+          };
+          const project = (v: THREE.Vector3) => {
+            const p = v.clone().project(cam);
+            return { x: (p.x * 0.5 + 0.5) * w, y: (p.y * 0.5 + 0.5) * h, d: p.z * 0.5 + 0.5, nx: p.x, ny: p.y };
+          };
           return ids.map((id) => {
-            const v = VIGNETTE_SPOTS.find((s) => s.id === id)!;
-            const bx = vignetteAnchorX(v.id, v.z) + v.side * v.offset;
-            const by = groundHeightAt(bx, v.z);
-            let blocked = 0;
-            let total = 0;
-            let occluder = '';
-            for (const dy of [2.0]) {
-              for (const dx of [0]) {
-                const target = new THREE.Vector3(bx + dx, by + dy, v.z);
-                const dir = target.clone().sub(cam.position);
-                const dist = dir.length();
-                ray.set(cam.position, dir.normalize());
-                ray.near = 0.2;
-                ray.far = Math.max(0.3, dist - 6);
-                const hit = ray.intersectObjects(occluders, false)[0];
-                total++;
-                if (hit) {
-                  blocked++;
-                  if (!occluder) occluder = hit.object.name || hit.object.type;
+            const spot = VIGNETTE_SPOTS.find((s) => s.id === id)!;
+            const bx = vignetteAnchorX(spot.id, spot.z) + spot.side * spot.offset;
+            const by = groundHeightAt(bx, spot.z);
+            let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minD = 1e9, maxD = -1e9;
+            for (const dy of [0.4, 1.4, 2.4, 3.4]) {
+              for (const dx of [-2.2, 0, 2.2]) {
+                for (const dz of [-2.2, 0, 2.2]) {
+                  const q = project(new THREE.Vector3(bx + dx, by + dy, spot.z + dz));
+                  minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x);
+                  minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y);
+                  minD = Math.min(minD, q.d); maxD = Math.max(maxD, q.d);
                 }
               }
             }
-            const mid = new THREE.Vector3(bx, by + 1.5, v.z).project(cam);
-            const top = new THREE.Vector3(bx, by + 3.1, v.z).project(cam);
+            const x0 = Math.max(0, Math.floor(minX)), x1 = Math.min(w - 1, Math.ceil(maxX));
+            const y0 = Math.max(0, Math.floor(minY)), y1 = Math.min(h - 1, Math.ceil(maxY));
+            let inside = 0, unoccluded = 0;
+            if (x1 > x0 && y1 > y0) {
+              for (let y = y0; y <= y1; y += 2) {
+                for (let x = x0; x <= x1; x += 2) {
+                  inside++;
+                  if (depthAt(x, y) >= minD - 0.0015) unoccluded++;
+                }
+              }
+            }
+            const boxH = (maxY - minY) * (720 / h);
+            const boxW = (maxX - minX) * (1280 / w);
+            const onScreen = maxX > 0 && minX < w && maxY > 0 && minY < h;
             return {
               id,
-              blocked,
-              total,
-              occluder,
-              nx: +mid.x.toFixed(2),
-              ny: +mid.y.toFixed(2),
-              heightPx: Math.round(Math.abs(top.y - mid.y) * 0.5 * 720),
+              share: inside > 0 ? +(unoccluded / inside).toFixed(2) : 0,
+              boxH: Math.round(boxH),
+              boxW: Math.round(boxW),
+              nx: +(((minX + maxX) / 2 / w) * 2 - 1).toFixed(2),
+              ny: +(((minY + maxY) / 2 / h) * 2 - 1).toFixed(2),
+              onScreen,
             };
           });
         },

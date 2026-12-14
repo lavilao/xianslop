@@ -609,8 +609,8 @@ export function buildRealmLife(): RealmLifeRig {
     ];
     addProp(parts, s.x, s.y, s.z, -0.3, 1.35);
     addGlow([
-      { geo: boxGeo, color: 0xdcc8ff, y: 6.5, x: -4.2, sx: 0.7, sy: 12.8, sz: 0.7 },
-      { geo: boxGeo, color: 0xb08cff, y: 4.5, x: 4.2, sx: 0.7, sy: 8.8, sz: 0.7 },
+      { geo: boxGeo, color: 0xf2e6ff, y: 6.5, x: -4.2, sx: 0.95, sy: 12.8, sz: 0.95 },
+      { geo: boxGeo, color: 0xd6bcff, y: 4.5, x: 4.2, sx: 0.95, sy: 8.8, sz: 0.95 },
       { geo: boxGeo, color: 0xc0a0ff, y: 1.5, z: -1.0, sx: 9.7, sy: 0.16, sz: 1.5, rz: 0.12 },
       { geo: torusGeo, color: 0xd8c4ff, y: 3.0, x: -4.2, sx: 2.0, sy: 2.0, sz: 2.0, rx: Math.PI / 2 },
     ], s.x, s.y, s.z, -0.3, 1.35);
@@ -624,8 +624,8 @@ export function buildRealmLife(): RealmLifeRig {
     const s = spot('immortal-kneel');
     const parts: Part[] = [
       { geo: boxGeo, color: 0x2a2f48, y: 0.14, sx: 12, sy: 0.24, sz: 10 },
-      { geo: cylGeo, color: 0xb9b3a4, y: 2.4, z: -2.0, sx: 2.2, sy: 4.8, sz: 2.2 },
-      { geo: boxGeo, color: 0xd6d0c2, y: 5.2, z: -1.9, sx: 2.6, sy: 0.9, sz: 2.4, rz: 0.18 },
+      { geo: cylGeo, color: 0xb9b3a4, y: 2.4, z: -4.0, sx: 1.5, sy: 4.8, sz: 1.5 },
+      { geo: boxGeo, color: 0xd6d0c2, y: 5.2, z: -3.9, sx: 1.8, sy: 0.9, sz: 1.6, rz: 0.18 },
       { geo: headGeo, color: 0xcfc8ba, y: 3.8, x: 4.2, z: 1.4, sx: 2.2, sy: 2.2, sz: 2.2 },
       { geo: torusGeo, color: 0xd8b268, y: 4.6, z: -2.0, sx: 2.4, sy: 2.4, sz: 2.4, rx: 1.2 },
       { geo: boxGeo, color: 0x8a8f9f, y: 1.0, x: -3.6, z: 2.2, sx: 1.4, sy: 1.6, sz: 1.4, rz: 0.4 },
@@ -763,12 +763,12 @@ export function buildRealmLife(): RealmLifeRig {
       { geo: torusGeo, color: 0xd8b268, y: 3.4, x: -4.4, z: 2.2, sx: 2.4, sy: 2.4, sz: 2.4, rx: 1.0, rz: 0.3 },
       { geo: boxGeo, color: 0xe2dbcc, y: 1.0, x: 4.6, z: 3.2, sx: 2.2, sy: 1.8, sz: 1.6, rz: 0.5 },
     ];
-    addProp(parts, s.x, s.y, s.z, 0.35, 1.5);
+    addProp(parts, s.x, s.y, s.z, 0.35, 1.05);
     addGlow([
       { geo: boxGeo, color: 0xffe8b0, y: 7.0, z: -2.62, sx: 6.0, sy: 0.18, sz: 1.5 },
       { geo: boxGeo, color: 0xffe8b0, y: 1.65, z: 4.2, sx: 8.2, sy: 0.14, sz: 0.5 },
       { geo: hatGeo, color: 0xffe8b0, y: 8.5, z: -2.6, sx: 2.1, sy: 3.4, sz: 2.1 },
-    ], s.x, s.y, s.z, 0.35, 1.5);
+    ], s.x, s.y, s.z, 0.35, 1.05);
     addMotes(s.x, s.y + 2.0, s.z, 6, 0xffd9a0, 0.28, 1.1, 3.0);
   }
 
