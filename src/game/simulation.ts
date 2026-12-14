@@ -315,7 +315,7 @@ export function stepSimulation(
 
   // Natural corridor boundary soft push-back (keep pilgrim inside scenic bounds)
   const pathCx = pathCenterXAtZ(state.z);
-  const maxCorridorOffset = 34;
+  const maxCorridorOffset = 44;
   if (state.x < pathCx - maxCorridorOffset) {
     state.x = pathCx - maxCorridorOffset;
     if (state.vx < 0) state.vx = 0;

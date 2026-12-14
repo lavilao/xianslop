@@ -111,17 +111,150 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   disposables.push(mantleGeo, mantleMat);
 
   // 4. Head & Veiled Collar
-  const headGeo = new THREE.SphereGeometry(0.22, 14, 12);
+  const headGeo = new THREE.SphereGeometry(0.2, 18, 14);
   const headMat = new THREE.MeshStandardMaterial({
-    color: 0x221e2b,
-    roughness: 0.82,
+    color: 0xe8c3a0,
+    roughness: 0.72,
     metalness: 0.0,
-    envMapIntensity: 0.15,
+    envMapIntensity: 0.22,
   });
   const headMesh = new THREE.Mesh(headGeo, headMat);
-  headMesh.position.y = 1.72;
+  headMesh.position.y = 1.7;
+  headMesh.scale.set(0.94, 1.06, 1.0);
   bodyGroup.add(headMesh);
   disposables.push(headGeo, headMat);
+
+  // 4b. Ink-black hair: swept cap under the hat brim + long traveller's tail
+  const hairMat = new THREE.MeshStandardMaterial({
+    color: 0x191621,
+    roughness: 0.48,
+    metalness: 0.06,
+    envMapIntensity: 0.3,
+  });
+  const hairCapGeo = new THREE.SphereGeometry(0.212, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  const hairCap = new THREE.Mesh(hairCapGeo, hairMat);
+  hairCap.position.set(0, 1.72, -0.012);
+  hairCap.scale.set(0.98, 1.02, 1.02);
+  bodyGroup.add(hairCap);
+  disposables.push(hairCapGeo, hairMat);
+
+  const bunGeo = new THREE.SphereGeometry(0.085, 12, 10);
+  const bun = new THREE.Mesh(bunGeo, hairMat);
+  bun.position.set(0, 1.9, -0.06);
+  bodyGroup.add(bun);
+  disposables.push(bunGeo);
+
+  const hairTailBuilder = new OrganicMeshBuilder();
+  hairTailBuilder.addTube(
+    [
+      new THREE.Vector3(0, 1.74, -0.17),
+      new THREE.Vector3(0.02, 1.5, -0.26),
+      new THREE.Vector3(0.06, 1.24, -0.24),
+      new THREE.Vector3(0.1, 1.06, -0.18),
+    ],
+    (t) => 0.075 * (1 - t * 0.55),
+    (_t, _a, out) => out.setHex(0x171420),
+    6
+  );
+  const hairTailGeo = hairTailBuilder.build();
+  const hairTail = new THREE.Mesh(hairTailGeo, hairMat);
+  bodyGroup.add(hairTail);
+  disposables.push(hairTailGeo);
+
+  // 4c. Ivory crossed collar
+  const collarGeo = new THREE.CylinderGeometry(0.17, 0.235, 0.16, 14, 1, true);
+  const collarMat = new THREE.MeshStandardMaterial({
+    color: 0xf6efe1,
+    roughness: 0.86,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+    side: THREE.DoubleSide,
+  });
+  const collar = new THREE.Mesh(collarGeo, collarMat);
+  collar.position.y = 1.5;
+  bodyGroup.add(collar);
+  disposables.push(collarGeo, collarMat);
+
+  // 4d. Sword carried across the back — the mark of a cultivator
+  const swordG = new THREE.Group();
+  swordG.position.set(0, 0, -0.26);
+  swordG.rotation.z = 0.42;
+  swordG.rotation.x = 0.1;
+  const sheathBuilder = new OrganicMeshBuilder();
+  sheathBuilder.addTube(
+    [new THREE.Vector3(0, 0.42, 0), new THREE.Vector3(0, 1.36, 0.02)],
+    () => 0.045,
+    (_t, _a, out) => out.setHex(0x211c26),
+    6
+  );
+  const sheathGeo = sheathBuilder.build();
+  swordG.add(new THREE.Mesh(sheathGeo, hairMat));
+  disposables.push(sheathGeo);
+
+  const guardGeo = new THREE.BoxGeometry(0.26, 0.035, 0.07);
+  const guardMat = new THREE.MeshStandardMaterial({
+    color: 0xc9a24e,
+    roughness: 0.42,
+    metalness: 0.7,
+    envMapIntensity: 0.6,
+  });
+  const guard = new THREE.Mesh(guardGeo, guardMat);
+  guard.position.y = 1.38;
+  swordG.add(guard);
+  disposables.push(guardGeo, guardMat);
+
+  const hiltGeo = new THREE.CylinderGeometry(0.038, 0.045, 0.24, 8);
+  const hilt = new THREE.Mesh(hiltGeo, hairMat);
+  hilt.position.y = 1.52;
+  swordG.add(hilt);
+  disposables.push(hiltGeo);
+
+  const pommelGeo = new THREE.SphereGeometry(0.055, 10, 8);
+  const pommel = new THREE.Mesh(pommelGeo, guardMat);
+  pommel.position.y = 1.65;
+  swordG.add(pommel);
+  disposables.push(pommelGeo);
+  bodyGroup.add(swordG);
+
+  // 4e. Two waist ribbons that trail in the wind
+  const ribbonMat = new THREE.MeshStandardMaterial({
+    color: 0xd8c9a6,
+    roughness: 0.9,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.14,
+  });
+  disposables.push(ribbonMat);
+  const ribbonGeo = new THREE.BoxGeometry(0.075, 0.82, 0.015);
+  ribbonGeo.translate(0, -0.41, 0);
+  disposables.push(ribbonGeo);
+  const ribbonPivots: THREE.Group[] = [];
+  for (let i = 0; i < 2; i++) {
+    const pivot = new THREE.Group();
+    pivot.position.set(i === 0 ? -0.14 : 0.14, 1.06, -0.16);
+    const ribbon = new THREE.Mesh(ribbonGeo, ribbonMat);
+    pivot.add(ribbon);
+    pivot.rotation.z = i === 0 ? 0.08 : -0.08;
+    bodyGroup.add(pivot);
+    ribbonPivots.push(pivot);
+  }
+
+  // 4f. Sandals peeking from under the robe hem
+  const bootMat = new THREE.MeshStandardMaterial({
+    color: 0x2b2420,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.16,
+  });
+  const bootGeo = new THREE.BoxGeometry(0.16, 0.1, 0.3);
+  disposables.push(bootMat, bootGeo);
+  const feet: THREE.Mesh[] = [];
+  for (let i = 0; i < 2; i++) {
+    const foot = new THREE.Mesh(bootGeo, bootMat);
+    foot.position.set(i === 0 ? -0.14 : 0.14, 0.05, 0.06);
+    bodyGroup.add(foot);
+    feet.push(foot);
+  }
 
   // 5. Iconic Conical Xianxia Traveler Hat (Douli)
   const hatPts = [
@@ -329,6 +462,21 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
     // Subtle forward lean when running or gliding
     const leanTarget = gliding ? -0.26 : Math.min(0.18, speed * 0.015);
     bodyGroup.rotation.x += (leanTarget - bodyGroup.rotation.x) * damp;
+
+    // Ribbon cloth + sandal stride
+    for (let i = 0; i < ribbonPivots.length; i++) {
+      const side = i === 0 ? 1 : -1;
+      const flutter = Math.sin(elapsed * 4.4 + i * 1.7) * 0.16;
+      const drag = Math.min(0.7, speed * 0.045);
+      ribbonPivots[i].rotation.x = 0.18 + drag + flutter * 0.6;
+      ribbonPivots[i].rotation.z = side * (0.1 + Math.sin(elapsed * 3.1 + i) * 0.06);
+    }
+    for (let i = 0; i < feet.length; i++) {
+      const phase = strideAccum + i * Math.PI;
+      const swing = grounded && speed > 0.5 ? Math.sin(phase) : 0;
+      feet[i].position.z = 0.06 + swing * 0.16;
+      feet[i].position.y = 0.05 + Math.max(0, swing) * 0.06;
+    }
 
     // Contact shadow stays pinned to floor height beneath pilgrim
     const heightAboveGround = Math.max(0, y - groundYBelow);

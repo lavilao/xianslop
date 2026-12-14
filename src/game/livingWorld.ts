@@ -170,12 +170,15 @@ export function buildLivingWorld(): LivingWorldRig {
   // Giant Demon God & Outer Space organic vertex-colored materials
   const demonOrganicMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.88,
+    roughness: 0.86,
     metalness: 0.06,
     envMapIntensity: 0.2,
+    // Faint self-light so the colossal corpses stay readable against the void
+    emissive: new THREE.Color(0x241634),
+    emissiveIntensity: 0.55,
   });
   applyStratifiedRockShader(demonOrganicMat, 0.55, 0x29132b, 0.18);
-  applyRimLitOrganicShader(demonOrganicMat, 0x7e8cff, 0.44);
+  applyRimLitOrganicShader(demonOrganicMat, 0x9aa8ff, 0.62);
 
   const demonCoreMat = new THREE.MeshBasicMaterial({ color: 0xff4560 });
   const divineSpearMat = new THREE.MeshStandardMaterial({
@@ -922,12 +925,14 @@ export function buildLivingWorld(): LivingWorldRig {
     });
   }
 
-  createDeadDemonGodTitan(pathCenterXAtZ(-314) - 21, groundHeightAt(pathCenterXAtZ(-314), -314) + 6.0, -314, 2.2, 0.22, 0.72, -0.16, 'skull_ribs');
-  createDeadDemonGodTitan(pathCenterXAtZ(-358) + 20, groundHeightAt(pathCenterXAtZ(-358), -358) + 5.5, -358, 2.1, -0.32, -0.65, 0.38, 'severed_claw');
-  createDeadDemonGodTitan(pathCenterXAtZ(-404) - 22, groundHeightAt(pathCenterXAtZ(-404), -404) + 9.0, -404, 2.45, 0.16, 0.52, 0.2, 'impaled_sovereign');
-  createDeadDemonGodTitan(pathCenterXAtZ(-452) + 23, groundHeightAt(pathCenterXAtZ(-452), -452) + 10.0, -452, 2.05, 0.35, -0.85, -0.28, 'void_wyrm');
-  createDeadDemonGodTitan(pathCenterXAtZ(-496) - 21, groundHeightAt(pathCenterXAtZ(-496), -496) + 7.5, -496, 2.15, -0.2, 0.62, 0.18, 'skull_ribs');
-  createDeadDemonGodTitan(pathCenterXAtZ(-536) + 22, groundHeightAt(pathCenterXAtZ(-536), -536) + 10.5, -536, 2.25, 0.14, -0.58, -0.22, 'impaled_sovereign');
+  // Titans drift off the island rim so they read as colossal corpses hanging in
+  // the void beside the pilgrimage, not as dark walls across the path.
+  createDeadDemonGodTitan(pathCenterXAtZ(-314) - 38, groundHeightAt(pathCenterXAtZ(-314), -314) + 1.5, -314, 2.2, 0.22, 0.72, -0.16, 'skull_ribs');
+  createDeadDemonGodTitan(pathCenterXAtZ(-358) + 37, groundHeightAt(pathCenterXAtZ(-358), -358) + 0.5, -358, 2.1, -0.32, -0.65, 0.38, 'severed_claw');
+  createDeadDemonGodTitan(pathCenterXAtZ(-404) - 42, groundHeightAt(pathCenterXAtZ(-404), -404) + 4.0, -404, 2.45, 0.16, 0.52, 0.2, 'impaled_sovereign');
+  createDeadDemonGodTitan(pathCenterXAtZ(-452) + 44, groundHeightAt(pathCenterXAtZ(-452), -452) + 5.0, -452, 2.05, 0.35, -0.85, -0.28, 'void_wyrm');
+  createDeadDemonGodTitan(pathCenterXAtZ(-496) - 40, groundHeightAt(pathCenterXAtZ(-496), -496) + 2.5, -496, 2.15, -0.2, 0.62, 0.18, 'skull_ribs');
+  createDeadDemonGodTitan(pathCenterXAtZ(-536) + 41, groundHeightAt(pathCenterXAtZ(-536), -536) + 5.5, -536, 2.25, 0.14, -0.58, -0.22, 'impaled_sovereign');
 
   // =========================================================================
   // 5. SLOPWATER-STYLE FLOCKING SPIRIT CRANES & ASTRAL MANTAS (InstancedMesh Boids)

@@ -40,6 +40,11 @@ export class XianxiaAudioEngine {
     try {
       const ctx = new AudioCtx();
       this.ctx = ctx;
+      // Verification hook: the HUD/tests can read the live AudioContext state.
+      document.body.dataset.audioState = ctx.state;
+      ctx.onstatechange = () => {
+        document.body.dataset.audioState = ctx.state;
+      };
 
       const master = ctx.createGain();
       master.gain.value = this.muted ? 0 : 0.48;

@@ -155,7 +155,7 @@ export const REALMS: RealmConfig[] = [
     skyTop: '#2b3e58',
     skyHorizon: '#e8a86b',
     fogColor: '#d99e6c',
-    fogDensity: 0.0052,
+    fogDensity: 0.0042,
     sunColor: '#ffd49c',
     sunIntensity: 2.3,
     hemiSky: '#8faac9',
@@ -180,7 +180,7 @@ export const REALMS: RealmConfig[] = [
     skyTop: '#16454a',
     skyHorizon: '#8fd1ba',
     fogColor: '#7ab9a7',
-    fogDensity: 0.0056,
+    fogDensity: 0.0042,
     sunColor: '#e9ffe8',
     sunIntensity: 2.15,
     hemiSky: '#90e0cb',
@@ -202,15 +202,15 @@ export const REALMS: RealmConfig[] = [
     cultivationRank: 'Golden Core · 金丹期',
     zStart: 0,
     zEnd: -280,
-    skyTop: '#0b0e24',
-    skyHorizon: '#3c3866',
-    fogColor: '#252647',
-    fogDensity: 0.0048,
-    sunColor: '#a3b3ff',
-    sunIntensity: 1.85,
-    hemiSky: '#6a74b5',
-    hemiGround: '#2e1622',
-    hemiIntensity: 0.72,
+    skyTop: '#07091c',
+    skyHorizon: '#4b3f78',
+    fogColor: '#1b1c38',
+    fogDensity: 0.0034,
+    sunColor: '#b9c6ff',
+    sunIntensity: 2.0,
+    hemiSky: '#7f86d8',
+    hemiGround: '#2e1226',
+    hemiIntensity: 0.8,
     streamColorA: '#7b9cff',
     streamColorB: '#e08cff',
     accentHex: '#818cf8',
@@ -227,15 +227,15 @@ export const REALMS: RealmConfig[] = [
     cultivationRank: 'Nascent Soul · 元婴期',
     zStart: -280,
     zEnd: -560,
-    skyTop: '#02040d',
-    skyHorizon: '#101936',
-    fogColor: '#090d1f',
-    fogDensity: 0.0018,
-    sunColor: '#cde4ff',
-    sunIntensity: 2.35,
-    hemiSky: '#7d9dff',
-    hemiGround: '#3d2138',
-    hemiIntensity: 0.76,
+    skyTop: '#01020a',
+    skyHorizon: '#0c1730',
+    fogColor: '#03040b',
+    fogDensity: 0.00035,
+    sunColor: '#cfdcff',
+    sunIntensity: 1.2,
+    hemiSky: '#7e9bff',
+    hemiGround: '#241230',
+    hemiIntensity: 0.38,
     streamColorA: '#ffe58f',
     streamColorB: '#7af7ff',
     accentHex: '#fbbf24',
@@ -254,13 +254,13 @@ export const REALMS: RealmConfig[] = [
     zEnd: -860,
     skyTop: '#0b0824',
     skyHorizon: '#f6d29c',
-    fogColor: '#564770',
-    fogDensity: 0.0024,
+    fogColor: '#6f5f8a',
+    fogDensity: 0.0012,
     sunColor: '#fff7de',
-    sunIntensity: 2.85,
+    sunIntensity: 2.35,
     hemiSky: '#e8d4ff',
-    hemiGround: '#6a5375',
-    hemiIntensity: 1.0,
+    hemiGround: '#5d4a68',
+    hemiIntensity: 0.8,
     streamColorA: '#fff3b0',
     streamColorB: '#d8a6ff',
     accentHex: '#fde68a',
@@ -285,12 +285,71 @@ export function pathCenterXAtZ(z: number): number {
     const t = Math.max(0, Math.min(1, (z + 860) / 68));
     return Math.sin(t * Math.PI * 0.5) * 1.2 * t;
   }
-  // Sweeping organic winding trail across sprawling valleys, canyons, and cosmic islands
-  const wave1 = Math.sin(z * 0.022) * 7.2;
-  const wave2 = Math.cos(z * 0.011) * 3.4;
+  // Grand meanders: the road sweeps 40+ metres across each valley in long
+  // S-curves, so the pilgrimage bends through the land instead of running
+  // straight down the middle of it.
+  const wave1 = Math.sin(z * 0.0105 + 0.6) * 31;
+  const wave2 = Math.cos(z * 0.0242 - 1.1) * 13;
+  const wave3 = Math.sin(z * 0.052 + 2.2) * 4.5;
   const endFadeTop = Math.min(1, Math.max(0, (526 - z) / 36));
   const endFadeBot = Math.min(1, Math.max(0, (z + 802) / 40));
-  return (wave1 + wave2) * endFadeTop * endFadeBot;
+  return (wave1 + wave2 + wave3) * endFadeTop * endFadeBot;
+}
+
+/**
+ * Side trails: short paths that leave the main road and end at a wayside
+ * shrine, so the world is a network of places rather than one line.
+ */
+export interface SpurTrail {
+  z: number;
+  side: -1 | 1;
+  length: number;
+  seed: number;
+}
+
+export const SPUR_TRAILS: SpurTrail[] = [
+  { z: 470, side: -1, length: 26, seed: 0.7 },
+  { z: 396, side: 1, length: 30, seed: 1.9 },
+  { z: 236, side: -1, length: 24, seed: 3.1 },
+  { z: 128, side: 1, length: 30, seed: 4.3 },
+  { z: -62, side: 1, length: 26, seed: 5.6 },
+  { z: -198, side: -1, length: 28, seed: 6.9 },
+  { z: -360, side: 1, length: 24, seed: 8.2 },
+  { z: -650, side: -1, length: 26, seed: 9.4 },
+  { z: -742, side: 1, length: 24, seed: 10.8 },
+];
+
+function smooth01(v: number): number {
+  const t = Math.max(0, Math.min(1, v));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * True when a point sits on a side trail, so scatter props can leave the
+ * trail walkable and clear instead of growing through it.
+ */
+export function isOnSpur(x: number, z: number, margin = 4.2): boolean {
+  for (let i = 0; i < SPUR_TRAILS.length; i++) {
+    const spur = SPUR_TRAILS[i];
+    if (Math.abs(z - spur.z) > 10) continue;
+    const cx = pathCenterXAtZ(spur.z);
+    if (Math.sign(x - cx) !== spur.side) continue;
+    const dx = Math.abs(x - cx);
+    if (dx < 7.5 || dx > 8.4 + spur.length + 6) continue;
+    const u = Math.min(1, (dx - 8.4) / spur.length);
+    const centreZ = spur.z + Math.sin(u * 2.6 + spur.seed) * 3.0;
+    if (Math.abs(z - centreZ) < margin) return true;
+  }
+  return false;
+}
+
+/** Centre line of one side trail at parameter u (0 = main road, 1 = end). */
+export function spurPointAt(spur: SpurTrail, u: number): { x: number; y: number; z: number } {
+  const t = Math.max(0, Math.min(1, u));
+  const z = spur.z + Math.sin(t * 2.6 + spur.seed) * 3.0;
+  const x = pathCenterXAtZ(spur.z) + spur.side * (8.4 + t * spur.length);
+  const y = baseElevationAtZ(spur.z) + t * t * 1.2;
+  return { x, y, z };
 }
 
 /**
@@ -327,7 +386,7 @@ export function groundHeightAt(x: number, z: number): number {
 
   // Immortal realm (z in [-556, -286]) has floating island gap drops off-path in outer space!
   const inImmortal = z < -286 && z > -556;
-  const pathClearance = 5.5;
+  const pathClearance = 8.4;
 
   if (inImmortal) {
     const islandWidth = 15.8 + Math.sin(z * 0.085) * 3.5;
@@ -350,20 +409,36 @@ export function groundHeightAt(x: number, z: number): number {
 
   // Natural rolling hills & canyon ridges outside the walkable corridor
   const offPath = Math.max(0, dx - pathClearance);
-  const ridgeBlend = Math.min(1, offPath / 14);
+  const ridgeBlend = Math.min(1, offPath / 20);
   const ridgeHeight =
     (Math.sin(x * 0.07 + z * 0.028) * 5.2 +
       Math.cos(x * 0.13 - z * 0.05) * 3.1 +
       Math.pow(offPath * 0.14, 1.35) * 1.45) *
     ridgeBlend;
 
-  const gentlePocket = Math.min(1, Math.max(0, (dx - 16) / 14));
+  const gentlePocket = Math.min(1, Math.max(0, (dx - 16) / 22));
   const softSide =
     (Math.sin(x * 0.16 + z * 0.09) * 0.75 + offPath * 0.08) *
     Math.min(1, offPath / 5) *
     (1 - gentlePocket);
 
-  return baseY + softSide + ridgeHeight * gentlePocket;
+  let h = baseY + softSide + ridgeHeight * gentlePocket;
+
+  // Carve the side trails into the hillside so each detour is walkable
+  for (let i = 0; i < SPUR_TRAILS.length; i++) {
+    const spur = SPUR_TRAILS[i];
+    if (Math.abs(z - spur.z) > 9) continue;
+    if (dx < pathClearance - 1) continue;
+    if (Math.sign(x - cx) !== spur.side) continue;
+    const u = Math.min(1, (dx - pathClearance) / spur.length);
+    const centreZ = spur.z + Math.sin(u * 2.6 + spur.seed) * 3.0;
+    const w = 1 - smooth01((Math.abs(z - centreZ) - 3.2) / 4.6);
+    if (w <= 0.01) continue;
+    const target = baseElevationAtZ(spur.z) + u * u * 1.2;
+    h = h * (1 - w) + target * w;
+  }
+
+  return h;
 }
 
 export const RELIC_SECRETS: RelicSecret[] = [

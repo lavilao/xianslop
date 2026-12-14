@@ -4,7 +4,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { XianxiaAudioEngine } from './audio';
+import { createGrandScenery } from './grandScenery';
 import { createPilgrimRig } from './pilgrimBuilder';
+import { buildRealmLandmarks } from './realmLandmarks';
 import { createSkyAndCloudSea } from './skyShader';
 import {
   createInitialSimulation,
@@ -83,6 +85,8 @@ export class ThreeEngine {
   private textures: ReturnType<typeof createProceduralTextures>;
   private skyRig: ReturnType<typeof createSkyAndCloudSea>;
   private soulStream: ReturnType<typeof createSoulStreamSystem>;
+  private grandScenery: ReturnType<typeof createGrandScenery>;
+  private landmarks: ReturnType<typeof buildRealmLandmarks>;
   private worldRig: ReturnType<typeof buildFiveRealmsWorld>;
   private pilgrimRig: ReturnType<typeof createPilgrimRig>;
   private sunLight: THREE.DirectionalLight;
@@ -131,6 +135,8 @@ export class ThreeEngine {
   private _colHemiGndA = new THREE.Color();
   private _colHemiGndB = new THREE.Color();
   private _sunDir = new THREE.Vector3();
+  private _ridgeTint = new THREE.Color();
+  private _ridgeHaze = new THREE.Color();
   private _playerPos = new THREE.Vector3();
   private _desiredCamPos = new THREE.Vector3();
   private _desiredLook = new THREE.Vector3();
@@ -231,6 +237,12 @@ export class ThreeEngine {
 
     this.worldRig = buildFiveRealmsWorld(this.textures);
     this.scene.add(this.worldRig.group);
+
+    this.landmarks = buildRealmLandmarks(this.textures);
+    this.scene.add(this.landmarks.group);
+
+    this.grandScenery = createGrandScenery();
+    this.scene.add(this.grandScenery.group);
 
     this.soulStream = createSoulStreamSystem();
     this.scene.add(this.soulStream.group);
@@ -642,6 +654,7 @@ export class ThreeEngine {
       this.sim.discoveredRelicIds,
       this.rangeProfile.shaderBrightness
     );
+    this.landmarks.update(this.elapsed, this.rangeProfile.shaderBrightness);
     this._playerPos.set(this.sim.x, this.sim.y, this.sim.z);
     this.soulStream.update(
       dt,
@@ -706,6 +719,23 @@ export class ThreeEngine {
     this.hemiLight.intensity =
       (rA.hemiIntensity + (rB.hemiIntensity - rA.hemiIntensity) * bt) *
       this.rangeProfile.hemiMultiplier;
+
+    // Far horizon: layered ridge bands, pagoda silhouettes, cranes and sun disc
+    this._ridgeTint.copy(this._colHemiGndA).multiplyScalar(0.62).lerp(this._colFogA, 0.18);
+    this._ridgeHaze.copy(this._colFogA);
+    this.grandScenery.update({
+      elapsed: this.elapsed,
+      camera: this.camera.position,
+      playerX: this.sim.x,
+      playerY: this.sim.y,
+      playerZ: this.sim.z,
+      haze: this._ridgeHaze,
+      ridge: this._ridgeTint,
+      sunColor: this._colSunA,
+      sunDir: this._sunDir,
+      horizonStrength: 1 - spaceMix * 0.98,
+      brightness: 1,
+    });
 
     // Show cloud sea beneath Divine Apex, and keep Outer Space void clear below Shattered Immortal islands
     const cloudOpacity = camZ < -510 ? Math.min(0.75, (-510 - camZ) / 70) : 0.0;
@@ -778,6 +808,9 @@ export class ThreeEngine {
     this.lastHudEmitMs = now;
 
     const realm = REALMS[this.sim.realmIndex];
+    // Verification hook: lets tooling read the live realm and position.
+    document.body.dataset.realm = String(this.sim.realmIndex);
+    document.body.dataset.playerZ = this.sim.z.toFixed(1);
     const progressPercent = Math.max(0, Math.min(100, ((545 - this.sim.z) / (545 - -840)) * 100));
 
     this.callbacks.onHudUpdate({
@@ -841,6 +874,8 @@ export class ThreeEngine {
     this.textures.dispose();
     this.skyRig.dispose();
     this.soulStream.dispose();
+    this.grandScenery.dispose();
+    this.landmarks.dispose();
     this.worldRig.dispose();
     this.pilgrimRig.dispose();
     this.composer?.dispose();

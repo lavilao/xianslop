@@ -11,9 +11,12 @@ import {
   APEX_ALTAR_Z,
   RELIC_SECRETS,
   SPIRIT_UPDRAFTS,
+  SPUR_TRAILS,
   getRealmIndexAtZ,
   groundHeightAt,
+  isOnSpur,
   pathCenterXAtZ,
+  spurPointAt,
 } from './worldData';
 import { buildLivingWorld } from './livingWorld';
 import type { ProceduralTextureSet } from './textures';
@@ -159,9 +162,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   // =========================================================================
   // 1. CONTINUOUS SCULPTED FIVE-REALM TERRAIN (STRATIFIED SHADER)
   // =========================================================================
-  const terrainWidth = 160;
+  const terrainWidth = 240;
   const terrainLength = 1480;
-  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 84, 460);
+  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 112, 460);
   terrainGeo.rotateX(-Math.PI / 2);
   terrainGeo.translate(0, 0, -150);
 
@@ -195,11 +198,11 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       cTmp.setHex(0x1f1d30);
       cPath.setHex(0x474566);
     } else if (rIdx === 3) {
-      cTmp.setHex(0x1f253f);
-      cPath.setHex(0xd2dae8);
+      cTmp.setHex(0x070810);
+      cPath.setHex(0x3c4258);
     } else {
-      cTmp.setHex(0x887ba3);
-      cPath.setHex(0xe8e0f4);
+      cTmp.setHex(0x7a7390);
+      cPath.setHex(0xece5f3);
     }
 
     const rockTint = Math.min(0.25, Math.max(0, (distFromPath - 7) * 0.012));
@@ -653,15 +656,37 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     trunkMesh.castShadow = true;
     g.add(trunkMesh);
 
+    // Airy blossom canopy: many small flattened puffs hung along the limbs
+    // instead of a few large blobs, so the tree reads as branches in bloom.
     const canopyBuilder = new OrganicMeshBuilder();
-    const puffs = [
-      { pos: new THREE.Vector3(lean * 0.4, 4.35, 0.1), rx: 1.85, ry: 0.95, rz: 1.75 },
-      { pos: new THREE.Vector3(lean * 1.95, 3.85, 0.8), rx: 1.45, ry: 0.78, rz: 1.35 },
-      { pos: new THREE.Vector3(-lean * 1.3, 4.05, -0.9), rx: 1.35, ry: 0.75, rz: 1.3 },
+    const crownCenters = [
+      new THREE.Vector3(lean * 0.5, 4.5, 0.15),
+      new THREE.Vector3(lean * 2.0, 3.95, 0.85),
+      new THREE.Vector3(-lean * 1.45, 4.15, -0.95),
     ];
-    puffs.forEach((pf, idx) => {
-      canopyBuilder.addSculptedBoulder(pf.pos, pf.rx, pf.ry, pf.rz, 0.28, leafBotHex, leafTopHex, 2, seed + idx * 3.1);
-    });
+    for (let c = 0; c < crownCenters.length; c++) {
+      const center = crownCenters[c];
+      const puffCount = c === 0 ? 7 : 5;
+      for (let p = 0; p < puffCount; p++) {
+        const a = (p / puffCount) * Math.PI * 2 + seed * 0.7 + c * 1.3;
+        const ringR = 0.55 + ((p * 37 + c * 19) % 60) / 100 * 0.75;
+        const px = center.x + Math.cos(a) * ringR;
+        const pz = center.z + Math.sin(a) * ringR * 0.9;
+        const py = center.y + Math.sin(a * 2.1 + p) * 0.3;
+        const rr = 0.55 + ((p * 23 + c * 11) % 50) / 100 * 0.42;
+        canopyBuilder.addSculptedBoulder(
+          new THREE.Vector3(px, py, pz),
+          rr * 1.12,
+          rr * 0.52,
+          rr * 1.05,
+          0.34,
+          leafBotHex,
+          leafTopHex,
+          1,
+          seed + c * 5.7 + p * 2.3
+        );
+      }
+    }
     const canopyGeo = canopyBuilder.build();
     disposables.push(canopyGeo);
     const canopyMesh = new THREE.Mesh(canopyGeo, organicFoliageMat);
@@ -772,6 +797,13 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     }
     const side = i % 2 === 0 ? -1 : 1;
     const bx = pathCenterXAtZ(bz) + side * (6.2 + ((i * 37) % 16));
+    if (isOnSpur(bx, bz)) {
+      gDummy.position.set(0, -900, bz);
+      gDummy.scale.setScalar(0.001);
+      gDummy.updateMatrix();
+      boulderInst.setMatrixAt(i, gDummy.matrix);
+      continue;
+    }
     const by = groundHeightAt(bx, bz);
     gDummy.position.set(bx, by - 0.15, bz);
     gDummy.rotation.set(0, (i * 2.3) % (Math.PI * 2), 0);
@@ -784,6 +816,106 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   boulderInst.computeBoundingSphere();
   group.add(boulderInst);
   disposables.push(boulderGeo);
+
+  // --- FULL-PILGRIMAGE GROUND DRESSING ---
+  // Foreground detail is what the camera looks at all game: spirit grass,
+  // fallen plum petals and pebbles scattered along all five realms.
+  const farGrassInst = new THREE.InstancedMesh(grassGeo, organicFoliageMat, 1500);
+  for (let i = 0; i < 1500; i++) {
+    const gz = 552 - (i / 1500) * 1390;
+    const rIdx = getRealmIndexAtZ(gz);
+    const side = i % 2 === 0 ? -1 : 1;
+    const gx = pathCenterXAtZ(gz) + side * (3.6 + ((i * 61) % 200) / 10);
+    if (isOnSpur(gx, gz)) {
+      gDummy.position.set(0, -900, gz);
+      gDummy.scale.setScalar(0.001);
+      gDummy.updateMatrix();
+      farGrassInst.setMatrixAt(i, gDummy.matrix);
+      continue;
+    }
+    const gy = groundHeightAt(gx, gz);
+    gDummy.position.set(gx, gy - 0.08, gz);
+    gDummy.rotation.set(0, (i * 2.3) % (Math.PI * 2), 0);
+    const sc = 0.55 + ((i * 37) % 80) / 100;
+    gDummy.scale.set(sc, sc * (0.8 + (i % 4) * 0.22), sc);
+    gDummy.updateMatrix();
+    farGrassInst.setMatrixAt(i, gDummy.matrix);
+
+    if (rIdx === 0) gColor.setHex(0x8d7a4e);
+    else if (rIdx === 1) gColor.setHex(0x4f9b74);
+    else if (rIdx === 2) gColor.setHex(0x453f63);
+    else if (rIdx === 3) gColor.setHex(0x54618f);
+    else gColor.setHex(0xc7b6e0);
+    gColor.offsetHSL(0, 0, ((i % 7) - 3) * 0.03);
+    farGrassInst.setColorAt(i, gColor);
+  }
+  farGrassInst.instanceMatrix.needsUpdate = true;
+  if (farGrassInst.instanceColor) farGrassInst.instanceColor.needsUpdate = true;
+  farGrassInst.computeBoundingSphere();
+  group.add(farGrassInst);
+
+  const petalBuilder = new OrganicMeshBuilder();
+  for (let p = 0; p < 5; p++) {
+    const a = (p / 5) * Math.PI * 2;
+    petalBuilder.addCurvedRibOrBlade(
+      [new THREE.Vector3(0, 0.02, 0), new THREE.Vector3(Math.cos(a) * 0.16, 0.03, Math.sin(a) * 0.16)],
+      (t) => 0.075 * (1 - t * 0.7),
+      () => 0.012,
+      new THREE.Vector3(0, 1, 0),
+      (t, out) => out.setHex(0xd98a8f).lerp(new THREE.Color(0xf6d9c4), t)
+    );
+  }
+  const petalGeo = petalBuilder.build();
+  const petalInst = new THREE.InstancedMesh(petalGeo, organicFoliageMat, 900);
+  for (let i = 0; i < 900; i++) {
+    const pz = 548 - (i / 900) * 1340;
+    const rIdx = getRealmIndexAtZ(pz);
+    const side = i % 2 === 0 ? -1 : 1;
+    const px = pathCenterXAtZ(pz) + side * (2.8 + ((i * 53) % 160) / 10);
+    const py = groundHeightAt(px, pz);
+    gDummy.position.set(px, py + 0.02, pz);
+    gDummy.rotation.set(0, (i * 1.7) % (Math.PI * 2), 0);
+    const sc = 0.7 + ((i * 29) % 70) / 100;
+    gDummy.scale.setScalar(sc);
+    gDummy.updateMatrix();
+    petalInst.setMatrixAt(i, gDummy.matrix);
+    if (rIdx === 0) gColor.setHex(0xf3c8c0);
+    else if (rIdx === 1) gColor.setHex(0xd9e7c4);
+    else if (rIdx === 2) gColor.setHex(0xa08cd6);
+    else if (rIdx === 3) gColor.setHex(0xb9c8f5);
+    else gColor.setHex(0xffeec2);
+    petalInst.setColorAt(i, gColor);
+  }
+  petalInst.instanceMatrix.needsUpdate = true;
+  if (petalInst.instanceColor) petalInst.instanceColor.needsUpdate = true;
+  petalInst.computeBoundingSphere();
+  group.add(petalInst);
+  disposables.push(petalGeo);
+
+  const pebbleBuilder = new OrganicMeshBuilder();
+  pebbleBuilder.addSculptedBoulder(
+    new THREE.Vector3(0, 0.05, 0),
+    0.17, 0.1, 0.15, 0.3,
+    0x4a453f, 0x8d8478, 1, 3.7, true
+  );
+  const pebbleGeo = pebbleBuilder.build();
+  const pebbleInst = new THREE.InstancedMesh(pebbleGeo, organicVertexMat, 1100);
+  for (let i = 0; i < 1100; i++) {
+    const qz = 550 - (i / 1100) * 1370;
+    const side = i % 2 === 0 ? -1 : 1;
+    const qx = pathCenterXAtZ(qz) + side * (2.2 + ((i * 71) % 180) / 10);
+    const qy = groundHeightAt(qx, qz);
+    gDummy.position.set(qx, qy + 0.02, qz);
+    gDummy.rotation.set(0, (i * 2.9) % (Math.PI * 2), 0);
+    const sc = 0.6 + ((i * 41) % 90) / 100;
+    gDummy.scale.set(sc, sc * 0.8, sc);
+    gDummy.updateMatrix();
+    pebbleInst.setMatrixAt(i, gDummy.matrix);
+  }
+  pebbleInst.instanceMatrix.needsUpdate = true;
+  pebbleInst.computeBoundingSphere();
+  group.add(pebbleInst);
+  disposables.push(pebbleGeo);
 
   // Sculpted Stone Lanterns flanking the Mortal Village path
   for (let lz = 546; lz >= 370; lz -= 16) {
@@ -848,12 +980,93 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     slabDummy.scale.set(0.88 + (i % 3) * 0.14, 1, 0.85 + (i % 2) * 0.18);
     slabDummy.updateMatrix();
     slabInst.setMatrixAt(i, slabDummy.matrix);
+
+    // Realm-tinted paving so the road belongs to its realm
+    const rIdx = getRealmIndexAtZ(sz);
+    if (rIdx === 0) gColor.setHex(0xa89a80);
+    else if (rIdx === 1) gColor.setHex(0x7f9d92);
+    else if (rIdx === 2) gColor.setHex(0x4a4666);
+    else if (rIdx === 3) gColor.setHex(0x353b52);
+    else gColor.setHex(0xe6dcc8);
+    gColor.offsetHSL(0, 0, ((i % 5) - 2) * 0.02);
+    slabInst.setColorAt(i, gColor);
   }
   slabInst.instanceMatrix.needsUpdate = true;
+  if (slabInst.instanceColor) slabInst.instanceColor.needsUpdate = true;
   slabInst.computeBoundingSphere();
   slabInst.receiveShadow = true;
   group.add(slabInst);
   disposables.push(slabGeo);
+
+  // --- SIDE TRAILS & WAYSIDE SHRINES ---
+  // Each trail leaves the main road and ends at a small shrine, so the land
+  // reads as a network of places you can choose to explore.
+  const perSpur = 14;
+  const spurSlabInst = new THREE.InstancedMesh(slabGeo, organicVertexMat, SPUR_TRAILS.length * perSpur);
+  let spurIndex = 0;
+  for (const spur of SPUR_TRAILS) {
+    const rIdx = getRealmIndexAtZ(spur.z);
+    for (let i = 0; i < perSpur; i++) {
+      const u = i / (perSpur - 1);
+      const p = spurPointAt(spur, u);
+      const gy = groundHeightAt(p.x, p.z);
+      const ahead = spurPointAt(spur, Math.min(1, u + 0.04));
+      const yaw = Math.atan2(ahead.x - p.x, ahead.z - p.z);
+      slabDummy.position.set(p.x, gy + 0.02, p.z);
+      slabDummy.rotation.set(0, yaw, 0);
+      slabDummy.scale.set(0.82, 1, 0.78);
+      slabDummy.updateMatrix();
+      spurSlabInst.setMatrixAt(spurIndex, slabDummy.matrix);
+      if (rIdx === 0) gColor.setHex(0xa89a80);
+      else if (rIdx === 1) gColor.setHex(0x7f9d92);
+      else if (rIdx === 2) gColor.setHex(0x4a4666);
+      else if (rIdx === 3) gColor.setHex(0x353b52);
+      else gColor.setHex(0xe6dcc8);
+      spurSlabInst.setColorAt(spurIndex, gColor);
+      spurIndex++;
+    }
+
+    // Wayside shrine at the end of the trail
+    const end = spurPointAt(spur, 1);
+    const ey = groundHeightAt(end.x, end.z);
+    const shrine = new THREE.Group();
+    shrine.position.set(end.x, ey - 0.1, end.z);
+    const sb = new OrganicMeshBuilder();
+    sb.addSculptedBoulder(new THREE.Vector3(0, 0.2, 0), 1.7, 0.45, 1.7, 0.16, 0x3b404d, 0x7a808e, 2, spur.seed, true);
+    sb.addTube(
+      [new THREE.Vector3(0, 0.3, 0), new THREE.Vector3(0, 1.7, 0), new THREE.Vector3(0, 2.7, 0)],
+      (t) => 0.55 - t * 0.16,
+      (t, _a, out) => out.setHex(0x283242).lerp(new THREE.Color(0x53657a), t),
+      8
+    );
+    const shrineGeo = sb.build();
+    disposables.push(shrineGeo);
+    const shrineMesh = new THREE.Mesh(shrineGeo, organicVertexMat);
+    shrineMesh.castShadow = true;
+    shrine.add(shrineMesh);
+
+    const stele = new THREE.Mesh(boxGeo, jadeMat);
+    stele.scale.set(0.5, 1.5, 0.36);
+    stele.position.y = 1.8;
+    shrine.add(stele);
+
+    const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), lanternGlowMat);
+    lamp.position.y = 3.2;
+    shrine.add(lamp);
+    disposables.push(lamp.geometry);
+
+    const cap = new THREE.Mesh(sweptRoofGeo, organicVertexMat);
+    cap.scale.set(0.22, 0.3, 0.22);
+    cap.position.y = 2.9;
+    shrine.add(cap);
+
+    group.add(shrine);
+  }
+  spurSlabInst.instanceMatrix.needsUpdate = true;
+  if (spurSlabInst.instanceColor) spurSlabInst.instanceColor.needsUpdate = true;
+  spurSlabInst.computeBoundingSphere();
+  spurSlabInst.receiveShadow = true;
+  group.add(spurSlabInst);
 
   // Village Entry Waygate & Mortal Boundary War Relics
   group.add(createRealmGate(502, false, false));
@@ -988,6 +1201,13 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const side = i % 2 === 0 ? -1 : 1;
     const offset = 7.5 + ((i * 37) % 24);
     const bx = pathCenterXAtZ(bz) + side * offset;
+    if (isOnSpur(bx, bz)) {
+      dummy.position.set(0, -900, bz);
+      dummy.scale.setScalar(0.001);
+      dummy.updateMatrix();
+      bambooInst.setMatrixAt(i, dummy.matrix);
+      continue;
+    }
     const by = groundHeightAt(bx, bz);
     dummy.position.set(bx, by - 0.25, bz);
     dummy.rotation.set(((i % 5) - 2) * 0.03, (i * 1.1) % (Math.PI * 2), ((i % 7) - 3) * 0.03);
@@ -1003,8 +1223,24 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   disposables.push(bambooGeo);
 
   // Soft overhead Bamboo Leaf Canopies
+  // Broken-up leaf clusters instead of one flat disc: reads as a bough of
+  // bamboo leaves overhead rather than a flying saucer.
   const leafClusterBuilder = new OrganicMeshBuilder();
-  leafClusterBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 2.8, 0.72, 2.6, 0.34, 0x265c44, 0x67c294, 2, 9.3);
+  for (let lc = 0; lc < 7; lc++) {
+    const a = (lc / 7) * Math.PI * 2 + 0.4;
+    const rad = 0.6 + ((lc * 31) % 100) / 100 * 1.7;
+    leafClusterBuilder.addSculptedBoulder(
+      new THREE.Vector3(Math.cos(a) * rad, Math.sin(a * 2.3) * 0.35, Math.sin(a) * rad * 0.9),
+      1.05 + ((lc * 17) % 50) / 100 * 0.7,
+      0.3 + ((lc * 23) % 40) / 100 * 0.22,
+      0.95 + ((lc * 13) % 50) / 100 * 0.6,
+      0.36,
+      0x265c44,
+      0x67c294,
+      1,
+      9.3 + lc * 1.7
+    );
+  }
   const leafClusterGeo = leafClusterBuilder.build();
   const canopyCount = 96;
   const bambooCanopyInst = new THREE.InstancedMesh(leafClusterGeo, organicFoliageMat, canopyCount);
@@ -1308,6 +1544,15 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const minDist = rIdx === 2 ? 48 : 30;
     const distOut = minDist + ((i * 53) % 36);
     const sx = pathCenterXAtZ(sz) + side * distOut;
+    if (isOnSpur(sx, sz, 8.5)) {
+      dummy.position.set(0, -900, sz);
+      dummy.scale.setScalar(0.001);
+      dummy.updateMatrix();
+      spireInst.setMatrixAt(i, dummy.matrix);
+      sColor.setHex(0x111322);
+      spireInst.setColorAt(i, sColor);
+      continue;
+    }
     const sy = groundHeightAt(sx, sz) - 6;
     dummy.position.set(sx, sy, sz);
     dummy.rotation.set(0, (i * 0.77) % (Math.PI * 2), ((i % 3) - 1) * 0.06);

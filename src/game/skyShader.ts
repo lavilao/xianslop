@@ -94,7 +94,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
           vec3 nebColA = vec3(0.16, 0.34, 0.68);
           vec3 nebColB = vec3(0.52, 0.18, 0.48);
           vec3 nebCol = mix(nebColA, nebColB, smoothstep(0.32, 0.78, neb));
-          sky += nebCol * smoothstep(0.32, 0.82, neb) * bandMask * uSpaceMix * 0.85 * uBrightnessScale;
+          sky += nebCol * smoothstep(0.32, 0.82, neb) * bandMask * uSpaceMix * 1.35 * uBrightnessScale;
         }
 
         // Sun / Astral Star Disc & Mie atmospheric bloom (scaled cleanly for SDR vs HDR)
@@ -118,7 +118,11 @@ export function createSkyAndCloudSea(): SkyDomeRig {
           float dStar = length(starLocal - jitter);
           float pinPoint = smoothstep(0.26, 0.02, dStar) * starExists * twinkle;
           vec3 starCol = mix(vec3(0.88, 0.94, 1.0), vec3(1.0, 0.86, 0.68), fract(starSeed * 31.7));
-          sky += starCol * pinPoint * uStarVisibility * (1.5 + uSpaceMix * 0.85) * uBrightnessScale;
+          sky += starCol * pinPoint * uStarVisibility * (1.5 + uSpaceMix * 1.7) * uBrightnessScale;
+          // Shattered sky: faint crack light arcing across the astral dome.
+          float crackLine = abs(sin(atan(dir.z, dir.x) * 7.0 + dir.y * 5.0));
+          float crack = smoothstep(0.985, 1.0, crackLine) * smoothstep(0.1, 0.55, dir.y);
+          sky += vec3(0.55, 0.72, 1.0) * crack * uSpaceMix * 0.5 * uBrightnessScale;
         }
 
         gl_FragColor = vec4(sky, 1.0);
