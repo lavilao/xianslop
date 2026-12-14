@@ -3,9 +3,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { XianxiaAudioEngine } from './audio';
 import { createPilgrimRig } from './pilgrimBuilder';
-import { createSkyAndCloudSea } from './skyShader';
+import { createSkyRig } from './sky';
+import { blendedVisualAtZ } from './realmVisuals';
 import {
   createInitialSimulation,
   stepSimulation,
@@ -16,7 +18,7 @@ import {
 import { createSoulStreamSystem } from './soulStream';
 import { createProceduralTextures } from './textures';
 import { buildFiveRealmsWorld } from './worldBuilder';
-import { REALMS, getRealmBlendAtZ, groundHeightAt } from './worldData';
+import { REALMS, getRealmBlendAtZ, groundHeightAt, pathCenterXAtZ } from './worldData';
 import {
   detectHdrDisplay,
   getDynamicRangeProfile,
@@ -81,7 +83,7 @@ export class ThreeEngine {
   private camera: THREE.PerspectiveCamera;
   private audio: XianxiaAudioEngine;
   private textures: ReturnType<typeof createProceduralTextures>;
-  private skyRig: ReturnType<typeof createSkyAndCloudSea>;
+  private skyRig: ReturnType<typeof createSkyRig>;
   private soulStream: ReturnType<typeof createSoulStreamSystem>;
   private worldRig: ReturnType<typeof buildFiveRealmsWorld>;
   private pilgrimRig: ReturnType<typeof createPilgrimRig>;
@@ -101,8 +103,8 @@ export class ThreeEngine {
   private lastPointerX = 0;
   private lastPointerY = 0;
 
-  private camPosCurrent = new THREE.Vector3(0, 5, 558);
-  private camLookCurrent = new THREE.Vector3(0, 2, 540);
+  private camPosCurrent = new THREE.Vector3(0, 5, 185);
+  private camLookCurrent = new THREE.Vector3(0, 2, 170);
 
   private frameId = 0;
   private isTimeoutFrame = false;
@@ -118,10 +120,6 @@ export class ThreeEngine {
   private hdrMediaQuery: MediaQueryList | null = null;
 
   // Pre-allocated scratch math helpers (Zero GC inside loop)
-  private _colTopA = new THREE.Color();
-  private _colTopB = new THREE.Color();
-  private _colHorA = new THREE.Color();
-  private _colHorB = new THREE.Color();
   private _colFogA = new THREE.Color();
   private _colFogB = new THREE.Color();
   private _colSunA = new THREE.Color();
@@ -173,7 +171,9 @@ export class ThreeEngine {
     this.renderer.toneMappingExposure = this.rangeProfile.toneMappingExposure;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height);
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    // Shadows on every device: software GL renders them slowly but correctly,
+    // and grounded contact is the single biggest quality factor.
+    this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
 
@@ -187,7 +187,7 @@ export class ThreeEngine {
     this.scene.environmentIntensity = this.rangeProfile.envIntensity;
     pmrem.dispose();
 
-    this.camera = new THREE.PerspectiveCamera(58, width / height, 0.25, 1150);
+    this.camera = new THREE.PerspectiveCamera(58, width / height, 0.25, 2000);
     if (initialPhase === 'playing') {
       const horizDist = Math.cos(this.cameraPitch) * this.cameraDist;
       const vertOffset = Math.sin(this.cameraPitch) * this.cameraDist + 2.2;
@@ -207,27 +207,24 @@ export class ThreeEngine {
 
     this.sunLight = new THREE.DirectionalLight('#ffd49c', 2.3);
     this.sunLight.position.set(35, 55, -20);
-    if (!this.isSoftwareGl) {
-      this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(1024, 1024);
-      const d = 34;
-      this.sunLight.shadow.camera.left = -d;
-      this.sunLight.shadow.camera.right = d;
-      this.sunLight.shadow.camera.top = d;
-      this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.camera.near = 2;
-      this.sunLight.shadow.camera.far = 150;
-      this.sunLight.shadow.bias = -0.0005;
-      this.sunLight.shadow.normalBias = 0.02;
-    }
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    const d = 38;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 160;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.02;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
     // Build procedural textures & 3D world
-    this.textures = createProceduralTextures(this.renderer.capabilities.getMaxAnisotropy());
-    this.skyRig = createSkyAndCloudSea();
-    this.scene.add(this.skyRig.mesh);
-    this.scene.add(this.skyRig.cloudSea);
+    this.textures = createProceduralTextures();
+    this.skyRig = createSkyRig();
+    this.scene.add(this.skyRig.group);
 
     this.worldRig = buildFiveRealmsWorld(this.textures);
     this.scene.add(this.worldRig.group);
@@ -242,7 +239,8 @@ export class ThreeEngine {
 
     this.audio = new XianxiaAudioEngine();
 
-    // Post-processing UnrealBloomPass on GPU devices (calibrated per SDR/HDR, skipped on software WebGL)
+    // Post-processing: HDR bloom in linear space, graded at the end (OutputPass
+    // applies ACES tone mapping + sRGB; without it the frame would be raw linear).
     if (!this.isSoftwareGl) {
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -253,6 +251,7 @@ export class ThreeEngine {
         this.rangeProfile.bloomThreshold
       );
       this.composer.addPass(this.bloomPass);
+      this.composer.addPass(new OutputPass());
       this.renderer.compile(this.scene, this.camera);
     }
 
@@ -260,6 +259,11 @@ export class ThreeEngine {
     this.emitHud(true);
     this.renderStep(0.016);
     this.scheduleNextTick();
+
+    // Dev-only handle for cinematic QA (teleport between realms).
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>).__engine = this;
+    }
   }
 
   private bindEvents(): void {
@@ -420,7 +424,14 @@ export class ThreeEngine {
       this.sim = createInitialSimulation('playing');
     } else {
       this.sim.phase = 'playing';
-      this.sim.activeRealmBanner = null;
+      const cfg = REALMS[this.sim.realmIndex];
+      this.sim.activeRealmBanner = {
+        name: cfg.name,
+        chineseTitle: cfg.chineseTitle,
+        subtitle: cfg.subtitle,
+        rank: cfg.cultivationRank,
+        timer: 4.5,
+      };
     }
     this.cameraYaw = 0;
     this.cameraPitch = 0.24;
@@ -638,7 +649,9 @@ export class ThreeEngine {
 
     // Update World, Living Inhabitants & Soul Stream particles
     this.worldRig.update(
+      dt,
       this.elapsed,
+      this.sim.z,
       this.sim.discoveredRelicIds,
       this.rangeProfile.shaderBrightness
     );
@@ -651,20 +664,14 @@ export class ThreeEngine {
       this.rangeProfile.shaderBrightness
     );
 
-    // Smoothly interpolate sky, fog, and sun lighting between realms
-    const camZ = this.sim.phase === 'title' ? 535 : this.sim.z;
+    // Cinematography: fog/hemi/sun colour from realm data, while exposure,
+    // bloom and the sun's position come from the blended realm visuals, so
+    // crossing a boundary feels like weather slowly changing.
+    const camZ = this.sim.phase === 'title' ? 164 : this.sim.z;
     const blend = getRealmBlendAtZ(camZ);
     const rA = blend.a;
     const rB = blend.b;
     const bt = blend.t;
-
-    this._colTopA.set(rA.skyTop);
-    this._colTopB.set(rB.skyTop);
-    this._colTopA.lerp(this._colTopB, bt);
-
-    this._colHorA.set(rA.skyHorizon);
-    this._colHorB.set(rB.skyHorizon);
-    this._colHorA.lerp(this._colHorB, bt);
 
     this._colFogA.set(rA.fogColor);
     this._colFogB.set(rB.fogColor);
@@ -685,11 +692,15 @@ export class ThreeEngine {
     this.fog.color.copy(this._colFogA);
     this.fog.density = rA.fogDensity + (rB.fogDensity - rA.fogDensity) * bt;
 
-    const sunElev = rA.sunElevation + (rB.sunElevation - rA.sunElevation) * bt;
-    const starVis = rA.starVisibility + (rB.starVisibility - rA.starVisibility) * bt;
-    const spaceMix = rA.spaceMix + (rB.spaceMix - rA.spaceMix) * bt;
-    this._sunDir.set(0.26, sunElev, -0.92).normalize();
+    const visual = blendedVisualAtZ(camZ, this._sunDir);
 
+    // Per-realm ACES exposure and bloom (HDR pipeline: grade happens in OutputPass).
+    this.renderer.toneMappingExposure = this.rangeProfile.toneMappingExposure * visual.exposure;
+    if (this.bloomPass) {
+      this.bloomPass.strength = this.rangeProfile.bloomStrength * visual.bloomStrength;
+    }
+
+    // Sun follows the player so PCFSoft shadows always cover the action.
     this.sunLight.color.copy(this._colSunA);
     this.sunLight.intensity =
       (rA.sunIntensity + (rB.sunIntensity - rA.sunIntensity) * bt) *
@@ -707,28 +718,24 @@ export class ThreeEngine {
       (rA.hemiIntensity + (rB.hemiIntensity - rA.hemiIntensity) * bt) *
       this.rangeProfile.hemiMultiplier;
 
-    // Show cloud sea beneath Divine Apex, and keep Outer Space void clear below Shattered Immortal islands
-    const cloudOpacity = camZ < -510 ? Math.min(0.75, (-510 - camZ) / 70) : 0.0;
-    this.skyRig.update(
-      this.elapsed,
-      this.camera.position,
-      this._colTopA,
-      this._colHorA,
-      this._colSunA,
-      this._sunDir,
-      starVis,
-      spaceMix,
-      cloudOpacity,
-      this.rangeProfile.shaderBrightness
-    );
+    // Sky dome self-drives from the player's realm blend (sun disc, clouds,
+    // stars, nebula, aurora, moon).
+    this.skyRig.update(camZ, this.elapsed);
 
     // Camera Framing
     if (this.sim.phase === 'title') {
-      const swayX = 5.5 + Math.sin(this.elapsed * 0.16) * 4.5;
-      const swayY = 7.4 + Math.cos(this.elapsed * 0.22) * 0.9;
-      const swayZ = 553.5 + Math.sin(this.elapsed * 0.12) * 3.5;
+      // Frame the shot through the village paifang gate: camera sits just
+      // behind the gate looking down the pilgrim road toward the sect mists.
+      const camBaseX = pathCenterXAtZ(191);
+      const swayX = camBaseX + 4.4 + Math.sin(this.elapsed * 0.16) * 2.4;
+      const swayY = groundHeightAt(camBaseX, 191) + 3.6 + Math.cos(this.elapsed * 0.22) * 0.4;
+      const swayZ = 191.5 + Math.sin(this.elapsed * 0.12) * 1.2;
       this._desiredCamPos.set(swayX, swayY, swayZ);
-      this._desiredLook.set(-1.5 + Math.sin(this.elapsed * 0.1) * 2.0, 9.2, 480);
+      this._desiredLook.set(
+        pathCenterXAtZ(120) - 2 + Math.sin(this.elapsed * 0.1) * 2.0,
+        7.5,
+        120
+      );
       const camDamp = 1 - Math.exp(-3.5 * dt);
       this.camPosCurrent.lerp(this._desiredCamPos, camDamp);
       this.camLookCurrent.lerp(this._desiredLook, camDamp);
@@ -778,7 +785,7 @@ export class ThreeEngine {
     this.lastHudEmitMs = now;
 
     const realm = REALMS[this.sim.realmIndex];
-    const progressPercent = Math.max(0, Math.min(100, ((545 - this.sim.z) / (545 - -840)) * 100));
+    const progressPercent = Math.max(0, Math.min(100, ((176 - this.sim.z) / (176 - -242)) * 100));
 
     this.callbacks.onHudUpdate({
       phase: this.sim.phase,
@@ -839,7 +846,6 @@ export class ThreeEngine {
 
     this.audio.dispose();
     this.textures.dispose();
-    this.skyRig.dispose();
     this.soulStream.dispose();
     this.worldRig.dispose();
     this.pilgrimRig.dispose();
