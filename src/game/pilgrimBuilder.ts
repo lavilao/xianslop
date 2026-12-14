@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrganicMeshBuilder, applyRimLitOrganicShader } from './organicGeo';
-import type { ProceduralTextureSet } from './textures';
+import type { TextureBundle } from './textures';
 
 export interface PilgrimVisualRig {
   root: THREE.Group;
@@ -32,7 +32,7 @@ export interface PilgrimVisualRig {
 
 const MAX_SCARF_NODES = 22;
 
-export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualRig {
+export function createPilgrimRig(textures: TextureBundle): PilgrimVisualRig {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
