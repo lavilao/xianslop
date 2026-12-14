@@ -222,6 +222,19 @@ export function buildRealmLife(): RealmLifeRig {
     banners.push({ mesh, base: ry, speed: 2.1, phase: Math.random() * 6.28 });
   }
 
+  // Self-lit accents (rims, runes, gold trim) so night realms read as geometry
+  // and not as black masses.
+  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  disposables.push(glowMat);
+  function addGlow(parts: Part[], x: number, y: number, z: number, ry = 0, scale = 1): void {
+    const geo = mergeColored(parts);
+    const mesh = new THREE.Mesh(geo, glowMat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = ry;
+    mesh.scale.setScalar(scale);
+    group.add(mesh);
+  }
+
   function addProp(parts: Part[], x: number, y: number, z: number, ry = 0, scale = 1): void {
     const geo = mergeColored(parts);
     const mesh = new THREE.Mesh(geo, bodyMat);
@@ -313,15 +326,31 @@ export function buildRealmLife(): RealmLifeRig {
   {
     // Story ruin: the war bell of the village, cracked and half buried
     const s = spot('mortal-bell-ruin');
+    // A standing bell-frame: 11 m of exposed timber and a cracked bronze bell,
+    // readable as a war-bell from the road.
     const parts: Part[] = [
-      { geo: cylGeo, color: 0x7d6a52, y: 0.5, sx: 3.2, sy: 2.0, sz: 3.2 },
-      { geo: torusGeo, color: 0x5c4e3e, y: 1.4, sx: 3.4, sy: 3.4, sz: 3.4, rx: Math.PI / 2 },
-      { geo: boxGeo, color: 0x8c8778, y: 0.16, sx: 6.4, sy: 0.3, sz: 5.2 },
-      { geo: boxGeo, color: 0x8c8778, y: 0.5, z: 2.4, sx: 2.2, sy: 0.9, sz: 0.9, rz: 0.22 },
-      { geo: boxGeo, color: 0x6b6455, y: 0.35, z: -2.2, sx: 1.6, sy: 0.6, sz: 0.8, rz: -0.3 },
-      { geo: swordGeo, color: 0x6d655c, x: 2.4, y: 0.7, rz: 0.9 },
+      { geo: boxGeo, color: 0x8c8778, y: 0.2, sx: 9.0, sy: 0.4, sz: 7.0 },
+      { geo: boxGeo, color: 0x8c8778, y: 0.6, z: 2.2, sx: 3.0, sy: 1.2, sz: 1.2, rz: 0.16 },
+      { geo: boxGeo, color: 0x6b6455, y: 0.4, z: -2.4, sx: 2.4, sy: 0.8, sz: 1.0, rz: -0.28 },
+      // four posts and the head beam of the frame
+      { geo: boxGeo, color: 0x9c2b28, y: 5.0, x: -3.4, z: -2.2, sx: 0.7, sy: 10.0, sz: 0.7 },
+      { geo: boxGeo, color: 0x9c2b28, y: 5.0, x: 3.4, z: -2.2, sx: 0.7, sy: 10.0, sz: 0.7 },
+      { geo: boxGeo, color: 0x9c2b28, y: 4.4, x: -3.4, z: 2.2, sx: 0.6, sy: 8.8, sz: 0.6 },
+      { geo: boxGeo, color: 0xb8322a, y: 9.6, z: -2.2, sx: 8.2, sy: 0.9, sz: 0.9 },
+      { geo: boxGeo, color: 0x2f3b3a, y: 10.5, z: -2.2, sx: 9.4, sy: 0.5, sz: 1.8 },
+      // bronze bell, hung and tilted
+      { geo: cylGeo, color: 0xc39a5e, y: 6.6, z: -2.2, sx: 3.0, sy: 4.2, sz: 3.0, rz: 0.12 },
+      { geo: cylGeo, color: 0x9a7b4f, y: 4.7, z: -2.0, sx: 3.5, sy: 0.6, sz: 3.5, rz: 0.12 },
+      { geo: boxGeo, color: 0x6b6455, y: 9.0, z: -2.2, sx: 0.3, sy: 1.4, sz: 0.3 },
+      // cracked stone fragments and the fallen beam
+      { geo: boxGeo, color: 0x8c8778, y: 1.2, x: 4.4, z: 1.0, sx: 2.4, sy: 2.4, sz: 2.0, rz: 0.5 },
+      { geo: swordGeo, color: 0x6d655c, x: 2.4, y: 0.9, rz: 0.9 },
     ];
-    addProp(parts, s.x, s.y, s.z, 0.4, 1.35);
+    addProp(parts, s.x, s.y, s.z, 0.4, 1.2);
+    addGlow([
+      { geo: torusGeo, color: 0xffb066, y: 6.0, z: -2.2, sx: 3.6, sy: 3.6, sz: 0.6, rx: Math.PI / 2 },
+      { geo: boxGeo, color: 0xffc98a, y: 10.5, z: -2.2, sx: 9.4, sy: 0.12, sz: 1.86 },
+    ], s.x, s.y, s.z, 0.4, 1.2);
   }
 
   // =========================================================================
@@ -431,16 +460,26 @@ export function buildRealmLife(): RealmLifeRig {
   // =========================================================================
   {
     const s = spot('spirit-gate-ruin');
+    // A broken paifang: red lacquer pillars, jade-green tiled eaves and a
+    // gilded plaque, so it reads as a sect gate against the bamboo.
     const parts: Part[] = [
-      { geo: cylGeo, color: 0x3f6f5c, y: 4.2, x: -3.6, sx: 1.5, sy: 8.4, sz: 1.5 },
-      { geo: cylGeo, color: 0x3f6f5c, y: 1.7, x: 3.6, sx: 1.5, sy: 3.4, sz: 1.5 },
-      { geo: boxGeo, color: 0x2f5548, y: 0.7, x: 2.4, sz: 9.0, sx: 1.7, sy: 1.2, rz: -0.14 },
-      { geo: boxGeo, color: 0x35604f, y: 0.9, z: 3.2, sx: 6.4, sy: 0.7, sz: 1.2, rx: 0.18 },
-      { geo: boxGeo, color: 0x8e8a7a, y: 0.2, sx: 9, sy: 0.4, sz: 8 },
-      { geo: torusGeo, color: 0x54a88c, y: 1.0, z: -2.4, sx: 2.4, sy: 2.4, sz: 2.4, rx: 1.3 },
+      { geo: boxGeo, color: 0x8e8a7a, y: 0.25, sx: 12, sy: 0.5, sz: 9 },
+      { geo: cylGeo, color: 0x9c2b28, y: 5.0, x: -4.0, sx: 1.5, sy: 10.0, sz: 1.5 },
+      { geo: cylGeo, color: 0x9c2b28, y: 2.6, x: 4.0, sx: 1.5, sy: 5.2, sz: 1.5 },
+      { geo: boxGeo, color: 0x2c7a63, y: 0.9, x: 2.6, z: 5.4, sx: 1.9, sy: 1.4, sz: 9.4, rz: -0.16 },
+      { geo: boxGeo, color: 0x2c7a63, y: 0.8, z: -1.2, sx: 12.4, sy: 1.1, sz: 2.2, rz: 0.1 },
+      { geo: boxGeo, color: 0x1e3a33, y: 9.0, z: -1.0, sx: 8.0, sy: 1.6, sz: 1.2 },
+      { geo: boxGeo, color: 0x2c7a63, y: 10.2, z: -1.0, sx: 9.6, sy: 0.7, sz: 2.4 },
+      { geo: boxGeo, color: 0x2c7a63, y: 8.4, x: 0.4, z: -1.0, sx: 5.2, sy: 0.4, sz: 2.6, rz: 0.06 },
+      { geo: torusGeo, color: 0x54a88c, y: 1.2, z: -2.6, sx: 2.6, sy: 2.6, sz: 2.6, rx: 1.3 },
       { geo: swordGeo, color: 0x7d8a8a, x: -1.6, y: 1.1, rz: 1.2 },
     ];
-    addProp(parts, s.x, s.y, s.z, 0.2, 1.35);
+    addProp(parts, s.x, s.y, s.z, 0.2, 1.25);
+    addGlow([
+      { geo: boxGeo, color: 0xffe9a8, y: 9.0, z: -0.35, sx: 7.4, sy: 0.9, sz: 0.12 },
+      { geo: boxGeo, color: 0x8cffd8, y: 10.2, z: -1.0, sx: 9.6, sy: 0.12, sz: 2.44 },
+      { geo: boxGeo, color: 0x8cffd8, y: 0.8, z: -1.2, sx: 12.4, sy: 0.12, sz: 2.26 },
+    ], s.x, s.y, s.z, 0.2, 1.25);
   }
 
   // =========================================================================
@@ -487,8 +526,10 @@ export function buildRealmLife(): RealmLifeRig {
 
   // Soul-flame beacons mark every story ruin: a tall soft column of light that
   // reads from the road even when the broken stonework itself is low.
-  const beaconGeo = new THREE.CylinderGeometry(0.5, 2.4, 20, 10, 1, true);
+  const beaconGeo = new THREE.CylinderGeometry(0.18, 0.55, 24, 8, 1, true);
   disposables.push(beaconGeo);
+  const beaconCoreGeo = new THREE.CylinderGeometry(0.08, 0.16, 20, 6, 1, true);
+  disposables.push(beaconCoreGeo);
   const ruinTint: Record<string, number> = {
     mortal: 0xffb066,
     spirit: 0x9dffd0,
@@ -502,16 +543,31 @@ export function buildRealmLife(): RealmLifeRig {
     const mat = new THREE.MeshBasicMaterial({
       color: tint,
       transparent: true,
-      opacity: 0.15,
+      opacity: 0.32,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
     disposables.push(mat);
-    const beacon = new THREE.Mesh(beaconGeo, mat);
+    const coreMat = new THREE.MeshBasicMaterial({
+      color: tint,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    disposables.push(coreMat);
     const bx = pathCenterXAtZ(vs.z) + vs.side * vs.offset;
-    beacon.position.set(bx, groundHeightAt(bx, vs.z) + 10, vs.z);
+    const by = groundHeightAt(bx, vs.z);
+    // Thin light shaft set behind the ruin so it marks the place without
+    // covering the broken stonework itself.
+    const beacon = new THREE.Mesh(beaconGeo, mat);
+    beacon.position.set(bx + 2.0, by + 12, vs.z - 2.4);
     group.add(beacon);
+    const core = new THREE.Mesh(beaconCoreGeo, coreMat);
+    core.position.set(bx + 2.0, by + 10, vs.z - 2.4);
+    group.add(core);
   }
 
   // =========================================================================
@@ -552,6 +608,12 @@ export function buildRealmLife(): RealmLifeRig {
       { geo: swordGeo, color: 0x6a6572, x: 2.0, y: 1.4, rz: 1.35 },
     ];
     addProp(parts, s.x, s.y, s.z, -0.3, 1.35);
+    addGlow([
+      { geo: boxGeo, color: 0xc0a0ff, y: 6.5, x: -4.2, sx: 0.45, sy: 12.8, sz: 0.45 },
+      { geo: boxGeo, color: 0x8f6bff, y: 4.5, x: 4.2, sx: 0.45, sy: 8.8, sz: 0.45 },
+      { geo: boxGeo, color: 0xc0a0ff, y: 1.5, z: -1.0, sx: 9.7, sy: 0.16, sz: 1.5, rz: 0.12 },
+      { geo: torusGeo, color: 0xd8c4ff, y: 3.0, x: -4.2, sx: 2.0, sy: 2.0, sz: 2.0, rx: Math.PI / 2 },
+    ], s.x, s.y, s.z, -0.3, 1.35);
     addMotes(s.x, s.y + 1.4, s.z, 5, 0x8f6bff, 0.3, 1.0, 2.2);
   }
 
@@ -615,6 +677,12 @@ export function buildRealmLife(): RealmLifeRig {
       { geo: boxGeo, color: 0xb9b3a4, y: 1.2, x: 3.0, z: 2.6, sx: 1.2, sy: 1.2, sz: 1.2, rz: 0.5 },
     ];
     addProp(parts, s.x, s.y, s.z, 0.15, 1.35);
+    addGlow([
+      { geo: boxGeo, color: 0xdcecff, y: 8.0, x: -4.2, sx: 0.5, sy: 16.0, sz: 0.5 },
+      { geo: boxGeo, color: 0xbcd4ff, y: 4.0, x: 4.2, sx: 0.5, sy: 8.0, sz: 0.5 },
+      { geo: boxGeo, color: 0xffe6a8, y: 5.4, x: -4.2, sx: 2.0, sy: 0.2, sz: 2.0 },
+      { geo: torusGeo, color: 0xffe9a8, y: 3.2, x: 4.2, sx: 2.1, sy: 2.1, sz: 2.1, rx: 1.1 },
+    ], s.x, s.y, s.z, 0.15, 1.35);
     addBanner(s.x - 4.2, s.y + 5.6, s.z, 0xffe08a);
     addMotes(s.x, s.y + 1.2, s.z, 6, 0xa8c8ff, 0.4, 1.0, 3.2);
   }
@@ -678,16 +746,29 @@ export function buildRealmLife(): RealmLifeRig {
   // =========================================================================
   {
     const s = spot('divine-throne-ruin');
+    // Three stepped terraces, tall wing backrest, crest and armrests: a
+    // sovereign's throne that cannot be mistaken for rubble.
     const parts: Part[] = [
-      { geo: boxGeo, color: 0xd9d2c4, y: 0.4, sx: 10, sy: 0.8, sz: 8 },
-      { geo: boxGeo, color: 0xe8e0d2, y: 2.4, z: -1.6, sx: 5, sy: 4.0, sz: 1.4, rz: 0.1 },
-      { geo: boxGeo, color: 0xe8e0d2, y: 1.6, z: -0.2, sx: 4.2, sy: 0.7, sz: 3.4 },
-      { geo: boxGeo, color: 0xcfc6b6, y: 4.4, x: 2.6, z: -1.4, sx: 2.4, sy: 1.8, sz: 1.2, rz: -0.5 },
-      { geo: torusGeo, color: 0xd8b268, y: 3.2, x: -2.8, z: 1.6, sx: 2.4, sy: 2.4, sz: 2.4, rx: 1.0, rz: 0.3 },
-      { geo: hatGeo, color: 0xd8b268, y: 5.2, z: -1.4, sx: 1.6, sy: 2.4, sz: 1.6 },
-      { geo: boxGeo, color: 0xe2dbcc, y: 1.0, x: 3.4, z: 2.4, sx: 1.8, sy: 1.6, sz: 1.4, rz: 0.5 },
+      { geo: boxGeo, color: 0xd9d2c4, y: 0.3, sx: 13, sy: 0.6, sz: 11 },
+      { geo: boxGeo, color: 0xe8e0d2, y: 0.95, z: 0.6, sx: 10.5, sy: 0.7, sz: 8.6 },
+      { geo: boxGeo, color: 0xf1ebdd, y: 1.6, z: 0.9, sx: 8.2, sy: 0.7, sz: 6.6 },
+      { geo: boxGeo, color: 0xf1ebdd, y: 3.4, z: -3.0, sx: 6.2, sy: 5.4, sz: 1.5, rz: 0.06 },
+      { geo: boxGeo, color: 0xe8e0d2, y: 4.6, x: -3.6, z: -2.6, sx: 1.6, sy: 7.0, sz: 1.4, rz: 0.12 },
+      { geo: boxGeo, color: 0xe8e0d2, y: 4.2, x: 3.6, z: -2.6, sx: 1.6, sy: 6.0, sz: 1.4, rz: -0.1 },
+      { geo: hatGeo, color: 0xd8b268, y: 8.4, z: -2.6, sx: 1.8, sy: 3.2, sz: 1.8 },
+      { geo: boxGeo, color: 0xe8e0d2, y: 2.4, z: 1.3, sx: 3.0, sy: 1.0, sz: 4.0 },
+      { geo: boxGeo, color: 0xcfc6b6, y: 2.2, x: -1.9, z: 1.3, sx: 0.6, sy: 1.2, sz: 3.6 },
+      { geo: boxGeo, color: 0xcfc6b6, y: 2.2, x: 1.9, z: 1.3, sx: 0.6, sy: 1.2, sz: 3.6 },
+      { geo: boxGeo, color: 0xcfc6b6, y: 5.2, x: 3.0, z: -2.2, sx: 2.6, sy: 2.0, sz: 1.2, rz: -0.5 },
+      { geo: torusGeo, color: 0xd8b268, y: 3.4, x: -4.4, z: 2.2, sx: 2.4, sy: 2.4, sz: 2.4, rx: 1.0, rz: 0.3 },
+      { geo: boxGeo, color: 0xe2dbcc, y: 1.0, x: 4.6, z: 3.2, sx: 2.2, sy: 1.8, sz: 1.6, rz: 0.5 },
     ];
-    addProp(parts, s.x, s.y, s.z, 0.35, 1.35);
+    addProp(parts, s.x, s.y, s.z, 0.35, 1.5);
+    addGlow([
+      { geo: boxGeo, color: 0xffe8b0, y: 7.0, z: -2.62, sx: 6.0, sy: 0.18, sz: 1.5 },
+      { geo: boxGeo, color: 0xffe8b0, y: 1.65, z: 4.2, sx: 8.2, sy: 0.14, sz: 0.5 },
+      { geo: hatGeo, color: 0xffe8b0, y: 8.5, z: -2.6, sx: 2.1, sy: 3.4, sz: 2.1 },
+    ], s.x, s.y, s.z, 0.35, 1.5);
     addMotes(s.x, s.y + 2.0, s.z, 6, 0xffd9a0, 0.28, 1.1, 3.0);
   }
 

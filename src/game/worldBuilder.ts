@@ -19,7 +19,58 @@ import {
   pathCenterXAtZ,
   spurPointAt,
 } from './worldData';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildLivingWorld } from './livingWorld';
+
+/**
+ * Batch static props that share a material into one mesh per 120 m road chunk.
+ * Culling stays useful (a chunk is short), while draw calls drop by an order
+ * of magnitude. Animated subtrees are passed in `excluded` and left untouched.
+ */
+function batchStaticGeometry(root: THREE.Group, excluded: THREE.Object3D[]): void {
+  const skip = new Set<THREE.Object3D>();
+  for (const ex of excluded) ex.traverse((o) => skip.add(o));
+
+  const buckets = new Map<string, THREE.Mesh[]>();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    const flags = mesh as unknown as { isMesh?: boolean; isInstancedMesh?: boolean };
+    if (!flags.isMesh || flags.isInstancedMesh) return;
+    if (skip.has(mesh)) return;
+    const mat = mesh.material as THREE.Material;
+    if (!mat || Array.isArray(mat)) return;
+    if ((mat as unknown as { isShaderMaterial?: boolean }).isShaderMaterial) return;
+    if (mat.transparent) return;
+    mesh.updateWorldMatrix(true, false);
+    const p = new THREE.Vector3().setFromMatrixPosition(mesh.matrixWorld);
+    const chunk = Math.floor(p.z / 120);
+    const attrs = Object.keys(mesh.geometry.attributes).sort().join(',');
+    const key = `${mat.uuid}|${attrs}|${mesh.geometry.index ? 1 : 0}|${chunk}`;
+    const list = buckets.get(key);
+    if (list) list.push(mesh);
+    else buckets.set(key, [mesh]);
+  });
+
+  buckets.forEach((meshes) => {
+    if (meshes.length < 4) return;
+    const material = meshes[0].material as THREE.Material;
+    const geos: THREE.BufferGeometry[] = [];
+    for (const mesh of meshes) {
+      const g = mesh.geometry.clone();
+      g.applyMatrix4(mesh.matrixWorld);
+      geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    if (!merged) return;
+    const batched = new THREE.Mesh(merged, material);
+    batched.matrixAutoUpdate = false;
+    batched.castShadow = meshes.some((m) => m.castShadow);
+    batched.receiveShadow = meshes.some((m) => m.receiveShadow);
+    for (const mesh of meshes) mesh.parent?.remove(mesh);
+    root.add(batched);
+  });
+}
 import type { ProceduralTextureSet } from './textures';
 
 export interface WorldVisualRig {
@@ -921,31 +972,47 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   group.add(pebbleInst);
   disposables.push(pebbleGeo);
 
-  // Sculpted Stone Lanterns flanking the Mortal Village path
-  for (let lz = 546; lz >= 370; lz -= 16) {
-    for (const side of [-4.2, 4.2]) {
-      const lx = pathCenterXAtZ(lz) + side;
-      const ly = groundHeightAt(lx, lz);
-      const lg = new THREE.Group();
-      lg.position.set(lx, ly - 0.1, lz);
-      const lb = new OrganicMeshBuilder();
-      lb.addSculptedBoulder(new THREE.Vector3(0, 0.22, 0), 0.48, 0.3, 0.48, 0.15, 0x4b4744, 0x7a736b, 1, lz + side, true);
-      lb.addTube([new THREE.Vector3(0, 0.3, 0), new THREE.Vector3(0, 1.85, 0)], (t) => 0.17 - t * 0.04, (_t, _a, out) => out.setHex(0x7c766e), 7);
-      const lGeo = lb.build();
-      disposables.push(lGeo);
-      lg.add(new THREE.Mesh(lGeo, organicVertexMat));
-
-      const lCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), lanternGlowMat);
-      lCore.position.y = 2.05;
-      disposables.push(lCore.geometry);
-      lg.add(lCore);
-
-      const lCap = new THREE.Mesh(sweptRoofGeo, organicVertexMat);
-      lCap.scale.set(0.18, 0.28, 0.18);
-      lCap.position.y = 2.25;
-      lg.add(lCap);
-      group.add(lg);
+  // Sculpted Stone Lanterns flanking the Mortal Village path — the bodies are
+  // merged into one geometry and the cores and caps drawn as instanced meshes,
+  // so 24 lanterns cost 3 draw calls instead of 72.
+  {
+    const lanternSpots: { x: number; y: number; z: number; seed: number }[] = [];
+    for (let lz = 546; lz >= 370; lz -= 16) {
+      for (const side of [-4.2, 4.2]) {
+        const lx = pathCenterXAtZ(lz) + side;
+        lanternSpots.push({ x: lx, y: groundHeightAt(lx, lz) - 0.1, z: lz, seed: lz + side });
+      }
     }
+    const lb = new OrganicMeshBuilder();
+    for (const ls of lanternSpots) {
+      lb.addSculptedBoulder(new THREE.Vector3(ls.x, ls.y + 0.22, ls.z), 0.48, 0.3, 0.48, 0.15, 0x4b4744, 0x7a736b, 1, ls.seed, true);
+      lb.addTube([new THREE.Vector3(ls.x, ls.y + 0.3, ls.z), new THREE.Vector3(ls.x, ls.y + 1.85, ls.z)], (t) => 0.17 - t * 0.04, (_t, _a, out) => out.setHex(0x7c766e), 7);
+    }
+    const lGeo = lb.build();
+    disposables.push(lGeo);
+    group.add(new THREE.Mesh(lGeo, organicVertexMat));
+
+    const coreGeo = new THREE.OctahedronGeometry(0.28, 0);
+    disposables.push(coreGeo);
+    const coreInst = new THREE.InstancedMesh(coreGeo, lanternGlowMat, lanternSpots.length);
+    const capInst = new THREE.InstancedMesh(sweptRoofGeo, organicVertexMat, lanternSpots.length);
+    const lDummy = new THREE.Object3D();
+    lanternSpots.forEach((ls, i) => {
+      lDummy.position.set(ls.x, ls.y + 2.05, ls.z);
+      lDummy.rotation.set(0, 0, 0);
+      lDummy.scale.setScalar(1);
+      lDummy.updateMatrix();
+      coreInst.setMatrixAt(i, lDummy.matrix);
+      lDummy.position.set(ls.x, ls.y + 2.25, ls.z);
+      lDummy.scale.set(0.18, 0.28, 0.18);
+      lDummy.updateMatrix();
+      capInst.setMatrixAt(i, lDummy.matrix);
+    });
+    coreInst.instanceMatrix.needsUpdate = true;
+    capInst.instanceMatrix.needsUpdate = true;
+    coreInst.computeBoundingSphere();
+    capInst.computeBoundingSphere();
+    group.add(coreInst, capInst);
   }
 
   // Gnarled Mortal Valley Plum Blossom Trees
@@ -1613,6 +1680,16 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   // --- LIVING WORLD ---
   const livingWorld = buildLivingWorld();
   group.add(livingWorld.group);
+
+  // Batch every static prop that shares a material, chunked along the road so
+  // frustum culling still works. Animated rigs are left alone.
+  batchStaticGeometry(group, [
+    livingWorld.group,
+    ...updraftGroups,
+    ...floatingSwords,
+    ...astrolabeRings,
+    ...Array.from(relicMeshes.values()).map((e) => e.group),
+  ]);
 
   function update(elapsed: number, discoveredIds: string[], brightnessScale: number) {
     livingWorld.update(elapsed, brightnessScale);

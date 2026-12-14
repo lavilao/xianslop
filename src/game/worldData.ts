@@ -343,21 +343,21 @@ export const VIGNETTE_SPOTS: VignetteSpot[] = [
   // vignettes and the story ruin fit inside the camera cone at once.
   // One-side clusters: two living stages and the story ruin sit in a single
   // arc on the right of the road, so one glance shows all three.
-  { id: 'mortal-fields', z: 496, side: 1, offset: 11, radius: 7 },
-  { id: 'mortal-sermon', z: 489, side: 1, offset: 14, radius: 7 },
-  { id: 'mortal-bell-ruin', z: 489, side: 1, offset: 9.8, radius: 7 },
-  { id: 'spirit-drill', z: 242, side: 1, offset: 11, radius: 7 },
-  { id: 'spirit-yao', z: 235, side: 1, offset: 14, radius: 7 },
-  { id: 'spirit-gate-ruin', z: 235, side: 1, offset: 9.8, radius: 7 },
-  { id: 'xuan-standoff', z: -124, side: 1, offset: 11, radius: 7 },
-  { id: 'xuan-ferry', z: -131, side: 1, offset: 14, radius: 7 },
-  { id: 'xuan-gate-ruin', z: -131, side: 1, offset: 9.8, radius: 7 },
-  { id: 'immortal-kneel', z: -344, side: 1, offset: 11, radius: 7 },
-  { id: 'immortal-scholar', z: -351, side: 1, offset: 14, radius: 6 },
-  { id: 'immortal-gate-ruin', z: -351, side: 1, offset: 9.8, radius: 7 },
-  { id: 'divine-sermon', z: -654, side: 1, offset: 11, radius: 7 },
-  { id: 'divine-procession', z: -661, side: 1, offset: 14, radius: 7 },
-  { id: 'divine-throne-ruin', z: -661, side: 1, offset: 9.8, radius: 7 },
+  { id: 'mortal-fields', z: 490, side: 1, offset: 11.5, radius: 7 },
+  { id: 'mortal-sermon', z: 482, side: 1, offset: 14, radius: 7 },
+  { id: 'mortal-bell-ruin', z: 498, side: 1, offset: 9.5, radius: 7 },
+  { id: 'spirit-drill', z: 236, side: 1, offset: 11.5, radius: 7 },
+  { id: 'spirit-yao', z: 228, side: 1, offset: 14, radius: 7 },
+  { id: 'spirit-gate-ruin', z: 244, side: 1, offset: 9.5, radius: 7 },
+  { id: 'xuan-standoff', z: -134, side: 1, offset: 11.5, radius: 7 },
+  { id: 'xuan-ferry', z: -142, side: 1, offset: 14, radius: 7 },
+  { id: 'xuan-gate-ruin', z: -126, side: 1, offset: 9.5, radius: 7 },
+  { id: 'immortal-kneel', z: -358, side: 1, offset: 11.5, radius: 7 },
+  { id: 'immortal-scholar', z: -366, side: 1, offset: 14, radius: 6 },
+  { id: 'immortal-gate-ruin', z: -350, side: 1, offset: 9.5, radius: 7 },
+  { id: 'divine-sermon', z: -670, side: 1, offset: 11.5, radius: 7 },
+  { id: 'divine-procession', z: -678, side: 1, offset: 14, radius: 7 },
+  { id: 'divine-throne-ruin', z: -662, side: 1, offset: 9.5, radius: 7 },
 ];
 
 /** True when a point is inside a cleared vignette stage. */
