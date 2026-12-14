@@ -1,0 +1,166 @@
+import React from 'react';
+import type { HudSnapshot } from '../game/ThreeEngine';
+import { REALMS, RELIC_SECRETS } from '../game/worldData';
+
+interface StatusModalProps {
+  mode: 'paused' | 'gameover' | 'journal';
+  hud: HudSnapshot;
+  onResume: () => void;
+  onRestart: () => void;
+  onTitle: () => void;
+  onCloseJournal: () => void;
+}
+
+function formatTime(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+export const StatusModal: React.FC<StatusModalProps> = ({
+  mode,
+  hud,
+  onResume,
+  onRestart,
+  onTitle,
+  onCloseJournal,
+}) => {
+  if (mode === 'journal') {
+    return (
+      <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#070a12]/72 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Chronicle of the Five Realms"
+          className="flex max-h-[84vh] w-full max-w-2xl flex-col border border-[#e6c87a]/55 bg-[#0e141f]/95 p-6 text-[#f4ebd9]"
+        >
+          <div className="flex items-center justify-between border-b border-[#e6c87a]/25 pb-4">
+            <div>
+              <div className="text-xs tracking-[0.24em] text-[#9efbe6] uppercase">
+                Chronicle of Secrets
+              </div>
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-wider text-[#fdf4e3]">
+                Inscriptions of the Five Realms ({hud.discoveredCount}/{hud.totalRelics})
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onCloseJournal}
+              className="border border-[#e6c87a]/45 px-4 py-1.5 text-xs tracking-[0.18em] text-[#f4ebd9] uppercase hover:border-[#7ef9e0] hover:text-[#7ef9e0]"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-4 overflow-y-auto pr-2">
+            {REALMS.map((realm) => {
+              const realmRelics = RELIC_SECRETS.filter((r) => r.realmIndex === realm.index);
+              return (
+                <div key={realm.id} className="border border-white/10 bg-[#131b29]/80 p-4">
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-display text-sm font-semibold tracking-wider text-[#ffe39c]">
+                      {realm.name} · {realm.chineseTitle}
+                    </span>
+                    <span className="text-xs text-[#9efbe6]">{realm.cultivationRank}</span>
+                  </div>
+                  <div className="mt-2.5 space-y-2">
+                    {realmRelics.map((relic) => {
+                      const found = hud.discoveredRelicIds.includes(relic.id);
+                      return (
+                        <div key={relic.id} className="border-l-2 border-[#e6c87a]/40 pl-3">
+                          <div className="text-xs font-semibold tracking-wide text-[#f4ebd9]">
+                            {found ? relic.title : 'Unawakened Stele'}
+                          </div>
+                          <div className="font-serif-lore text-sm italic text-[#cfc4ae]">
+                            {found
+                              ? `“${relic.inscription}”`
+                              : 'Seek the glowing jade shrine within this realm to awaken its memory.'}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isVictory = mode === 'gameover';
+
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#070a12]/68 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isVictory ? 'Divine Ascension Complete' : 'Pilgrimage Paused'}
+        className="w-full max-w-md border border-[#e6c87a]/60 bg-[#0d131d]/94 p-7 text-center text-[#f4ebd9]"
+      >
+        <div className="text-xs tracking-[0.26em] text-[#9efbe6] uppercase">
+          {isVictory ? '神庭归位 · Almighty Sovereign' : `${hud.realmName} · ${hud.realmChinese}`}
+        </div>
+        <h2 className="mt-2 font-display text-3xl font-bold tracking-[0.14em] text-[#fdf4e3]">
+          {isVictory ? 'Ascension Complete' : 'Pilgrimage Paused'}
+        </h2>
+        <p className="mt-2 font-serif-lore text-base italic text-[#d8ccb6]">
+          {isVictory
+            ? 'You traversed the five realms and joined the eternal Soulstream at the roof of heaven.'
+            : 'Rest beside the drifting soulstream before resuming your ascent.'}
+        </p>
+
+        {/* Mastery Stat Tiles */}
+        <div className="mt-6 grid grid-cols-3 gap-2.5">
+          <div className="border border-[#e6c87a]/25 bg-[#141c2b] p-3">
+            <div className="text-[10px] tracking-[0.16em] text-[#b9c6c4] uppercase">Time</div>
+            <div className="tabular-nums mt-1 font-display text-lg font-semibold text-[#fdf4e3]">
+              {formatTime(hud.elapsedSeconds)}
+            </div>
+          </div>
+          <div className="border border-[#e6c87a]/25 bg-[#141c2b] p-3">
+            <div className="text-[10px] tracking-[0.16em] text-[#b9c6c4] uppercase">Secrets</div>
+            <div className="tabular-nums mt-1 font-display text-lg font-semibold text-[#ffe39c]">
+              {hud.discoveredCount}/{hud.totalRelics}
+            </div>
+          </div>
+          <div className="border border-[#e6c87a]/25 bg-[#141c2b] p-3">
+            <div className="text-[10px] tracking-[0.16em] text-[#b9c6c4] uppercase">Ascent</div>
+            <div className="tabular-nums mt-1 font-display text-lg font-semibold text-[#7ef9e0]">
+              {isVictory ? '5/5' : `${hud.realmIndex + 1}/5`}
+            </div>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="mt-6 flex flex-col gap-2.5">
+          {!isVictory && (
+            <button
+              type="button"
+              onClick={onResume}
+              className="w-full border border-[#7ef9e0]/80 bg-[#152430] py-3 font-display text-sm font-semibold tracking-[0.2em] text-[#9efbe6] uppercase transition-colors hover:bg-[#1c3040]"
+            >
+              Resume Ascent
+            </button>
+          )}
+          <button
+            type="button"
+            data-start={isVictory ? 'true' : undefined}
+            onClick={onRestart}
+            className="w-full border border-[#e6c87a]/70 bg-[#18202c] py-3 font-display text-sm font-semibold tracking-[0.2em] text-[#fdf4e3] uppercase transition-colors hover:border-[#ffe39c] hover:bg-[#222c3c]"
+          >
+            {isVictory ? 'Begin New Pilgrimage' : 'Restart Journey'}
+          </button>
+          <button
+            type="button"
+            onClick={onTitle}
+            className="w-full border border-white/15 bg-transparent py-2.5 font-display text-xs tracking-[0.2em] text-[#cfc4ae] uppercase transition-colors hover:border-[#e6c87a]/50 hover:text-[#fdf4e3]"
+          >
+            Return to Title
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

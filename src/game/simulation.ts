@@ -1,0 +1,429 @@
+import {
+  APEX_ALTAR_RADIUS,
+  APEX_ALTAR_X,
+  APEX_ALTAR_Z,
+  RELIC_SECRETS,
+  REALMS,
+  SPIRIT_UPDRAFTS,
+  WORLD_Z_MAX,
+  WORLD_Z_MIN,
+  distanceToSoulStreamPath,
+  getRealmIndexAtZ,
+  groundHeightAt,
+  pathCenterXAtZ,
+} from './worldData';
+
+export type GamePhase = 'title' | 'playing' | 'paused' | 'gameover';
+
+export interface PlayerInputState {
+  forward: boolean;
+  backward: boolean;
+  left: boolean;
+  right: boolean;
+  jumpHeld: boolean;
+  jumpJustPressed: boolean;
+  dashJustPressed: boolean;
+  pulseJustPressed: boolean;
+  cameraYaw: number;
+}
+
+export interface SimulationEvent {
+  type:
+    | 'jump'
+    | 'land'
+    | 'pulse'
+    | 'dash'
+    | 'relic'
+    | 'realm'
+    | 'updraft'
+    | 'victory';
+  realmIndex?: number;
+  relicId?: string;
+  relicTitle?: string;
+  relicInscription?: string;
+}
+
+export interface SimulationState {
+  phase: GamePhase;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  facingYaw: number;
+  grounded: boolean;
+  gliding: boolean;
+  coyoteTimer: number;
+  jumpBufferTimer: number;
+  dashCooldown: number;
+  dashTimer: number;
+  pulseCooldown: number;
+  pulseWaveTimer: number;
+  qi: number;
+  maxQi: number;
+  scarfSegments: number;
+  realmIndex: number;
+  highestRealmReached: number;
+  discoveredRelicIds: string[];
+  activeRelicToast: {
+    id: string;
+    title: string;
+    inscription: string;
+    timer: number;
+  } | null;
+  activeRealmBanner: {
+    name: string;
+    chineseTitle: string;
+    subtitle: string;
+    rank: string;
+    timer: number;
+  } | null;
+  elapsedSeconds: number;
+  strideDistance: number;
+  lastStepStride: number;
+  inUpdraft: boolean;
+  ascendedDivine: boolean;
+}
+
+const GRAVITY = 23.0;
+const GLIDE_GRAVITY = 4.2;
+const GLIDE_MAX_FALL = -2.4;
+const JUMP_VELOCITY = 11.4;
+const MOVE_SPEED = 11.5;
+const GLIDE_SPEED = 14.0;
+const DASH_SPEED = 24.0;
+const DASH_DURATION = 0.24;
+const DASH_COOLDOWN = 0.9;
+const PULSE_COOLDOWN = 0.75;
+const COYOTE_TIME = 0.12;
+const JUMP_BUFFER_TIME = 0.12;
+const RELIC_DISCOVERY_RADIUS = 5.4;
+const PULSE_RELIC_RADIUS = 11.0;
+
+export function createInitialSimulation(phase: GamePhase = 'title'): SimulationState {
+  const spawnZ = 176;
+  const spawnX = pathCenterXAtZ(spawnZ);
+  const spawnY = groundHeightAt(spawnX, spawnZ);
+  return {
+    phase,
+    x: spawnX,
+    y: spawnY,
+    z: spawnZ,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    facingYaw: 0, // Facing -Z straight toward Village Archway & Divine Peak
+    grounded: true,
+    gliding: false,
+    coyoteTimer: COYOTE_TIME,
+    jumpBufferTimer: 0,
+    dashCooldown: 0,
+    dashTimer: 0,
+    pulseCooldown: 0,
+    pulseWaveTimer: 0,
+    qi: 100,
+    maxQi: 100,
+    scarfSegments: 5,
+    realmIndex: 0,
+    highestRealmReached: 0,
+    discoveredRelicIds: [],
+    activeRelicToast: null,
+    activeRealmBanner:
+      phase === 'playing'
+        ? {
+            name: REALMS[0].name,
+            chineseTitle: REALMS[0].chineseTitle,
+            subtitle: REALMS[0].subtitle,
+            rank: REALMS[0].cultivationRank,
+            timer: 4.5,
+          }
+        : null,
+    elapsedSeconds: 0,
+    strideDistance: 0,
+    lastStepStride: 0,
+    inUpdraft: false,
+    ascendedDivine: false,
+  };
+}
+
+export function stepSimulation(
+  state: SimulationState,
+  input: PlayerInputState,
+  rawDt: number
+): SimulationEvent[] {
+  const dt = Math.min(Math.max(rawDt, 0), 0.05);
+  const events: SimulationEvent[] = [];
+
+  if (state.phase !== 'playing') {
+    return events;
+  }
+
+  state.elapsedSeconds += dt;
+
+  // Timers
+  if (state.dashCooldown > 0) state.dashCooldown = Math.max(0, state.dashCooldown - dt);
+  if (state.dashTimer > 0) state.dashTimer = Math.max(0, state.dashTimer - dt);
+  if (state.pulseCooldown > 0) state.pulseCooldown = Math.max(0, state.pulseCooldown - dt);
+  if (state.pulseWaveTimer > 0) state.pulseWaveTimer = Math.max(0, state.pulseWaveTimer - dt);
+
+  if (state.activeRelicToast) {
+    state.activeRelicToast.timer -= dt;
+    if (state.activeRelicToast.timer <= 0) {
+      state.activeRelicToast = null;
+    }
+  }
+  if (state.activeRealmBanner) {
+    state.activeRealmBanner.timer -= dt;
+    if (state.activeRealmBanner.timer <= 0) {
+      state.activeRealmBanner = null;
+    }
+  }
+
+  // Input buffering for jump
+  if (input.jumpJustPressed) {
+    state.jumpBufferTimer = JUMP_BUFFER_TIME;
+  } else if (state.jumpBufferTimer > 0) {
+    state.jumpBufferTimer = Math.max(0, state.jumpBufferTimer - dt);
+  }
+
+  if (state.grounded) {
+    state.coyoteTimer = COYOTE_TIME;
+  } else if (state.coyoteTimer > 0) {
+    state.coyoteTimer = Math.max(0, state.coyoteTimer - dt);
+  }
+
+  // Directional movement relative to cameraYaw (cameraYaw=0 looks down -Z)
+  let moveForward = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
+  let moveRight = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  const mag = Math.hypot(moveForward, moveRight);
+  if (mag > 0) {
+    moveForward /= mag;
+    moveRight /= mag;
+  }
+
+  // Forward vector in XZ plane for yaw: (-sin(yaw), -cos(yaw))
+  // Right vector in XZ plane: (cos(yaw), -sin(yaw))
+  const sinY = Math.sin(input.cameraYaw);
+  const cosY = Math.cos(input.cameraYaw);
+  const wishX = -sinY * moveForward + cosY * moveRight;
+  const wishZ = -cosY * moveForward - sinY * moveRight;
+
+  if (mag > 0.05) {
+    const targetFacing = Math.atan2(-wishX, -wishZ);
+    // Shortest angle interpolation
+    let diff = targetFacing - state.facingYaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    state.facingYaw += diff * Math.min(1, dt * 12);
+  }
+
+  // Wind Step Dash (Qinggong)
+  if (input.dashJustPressed && state.dashCooldown <= 0 && state.qi >= 15) {
+    state.dashTimer = DASH_DURATION;
+    state.dashCooldown = DASH_COOLDOWN;
+    state.qi = Math.max(0, state.qi - 15);
+    const dirX = mag > 0.05 ? wishX : -Math.sin(state.facingYaw);
+    const dirZ = mag > 0.05 ? wishZ : -Math.cos(state.facingYaw);
+    state.vx = dirX * DASH_SPEED;
+    state.vz = dirZ * DASH_SPEED;
+    if (!state.grounded && state.vy < 1.5) {
+      state.vy = 2.2;
+    }
+    events.push({ type: 'dash' });
+  }
+
+  // Spirit Pulse (Resonate / Chime)
+  if (input.pulseJustPressed && state.pulseCooldown <= 0) {
+    state.pulseCooldown = PULSE_COOLDOWN;
+    state.pulseWaveTimer = 1.1;
+    // Restore slight Qi when pulsing near the Soul Stream
+    if (distanceToSoulStreamPath(state.x, state.z) < 12) {
+      state.qi = Math.min(state.maxQi, state.qi + 14);
+    }
+    events.push({ type: 'pulse' });
+  }
+
+  // Horizontal velocity
+  if (state.dashTimer <= 0) {
+    const targetSpeed = state.gliding ? GLIDE_SPEED : MOVE_SPEED;
+    const accel = state.grounded ? 16 : 8.5;
+    const targetVx = wishX * targetSpeed;
+    const targetVz = wishZ * targetSpeed;
+    state.vx += (targetVx - state.vx) * Math.min(1, accel * dt);
+    state.vz += (targetVz - state.vz) * Math.min(1, accel * dt);
+  }
+
+  // Jump execution with coyote + buffer
+  if (state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
+    state.vy = JUMP_VELOCITY;
+    state.grounded = false;
+    state.coyoteTimer = 0;
+    state.jumpBufferTimer = 0;
+    events.push({ type: 'jump' });
+  }
+
+  // Variable jump cut if released early while rising
+  if (!input.jumpHeld && state.vy > 4.5 && !state.inUpdraft) {
+    state.vy *= 0.65;
+  }
+
+  // Check Spirit Updrafts
+  let activeUpdraft = null;
+  for (let i = 0; i < SPIRIT_UPDRAFTS.length; i++) {
+    const u = SPIRIT_UPDRAFTS[i];
+    const dist = Math.hypot(state.x - u.x, state.z - u.z);
+    const baseH = groundHeightAt(u.x, u.z);
+    if (dist <= u.radius && state.y >= baseH - 2 && state.y <= baseH + u.height) {
+      activeUpdraft = u;
+      break;
+    }
+  }
+  const wasInUpdraft = state.inUpdraft;
+  state.inUpdraft = activeUpdraft !== null;
+  if (state.inUpdraft && !wasInUpdraft) {
+    events.push({ type: 'updraft' });
+  }
+
+  // Qi Glide & Gravity
+  const canGlide = !state.grounded && input.jumpHeld && state.vy < 1.5 && state.qi > 1;
+  state.gliding = canGlide;
+
+  if (activeUpdraft) {
+    state.vy = Math.min(13.5, state.vy + activeUpdraft.liftAccel * dt);
+    state.qi = Math.min(state.maxQi, state.qi + 36 * dt);
+    state.grounded = false;
+  } else if (state.gliding) {
+    state.vy = Math.max(GLIDE_MAX_FALL, state.vy - GLIDE_GRAVITY * dt);
+    state.qi = Math.max(0, state.qi - 16 * dt);
+  } else if (!state.grounded) {
+    state.vy -= GRAVITY * dt;
+  }
+
+  // Integrate position
+  state.x += state.vx * dt;
+  state.z += state.vz * dt;
+  state.y += state.vy * dt;
+
+  // Natural corridor boundary soft push-back (keep pilgrim inside scenic bounds)
+  const pathCx = pathCenterXAtZ(state.z);
+  const maxCorridorOffset = 34;
+  if (state.x < pathCx - maxCorridorOffset) {
+    state.x = pathCx - maxCorridorOffset;
+    if (state.vx < 0) state.vx = 0;
+  } else if (state.x > pathCx + maxCorridorOffset) {
+    state.x = pathCx + maxCorridorOffset;
+    if (state.vx > 0) state.vx = 0;
+  }
+  if (state.z > WORLD_Z_MAX - 2) {
+    state.z = WORLD_Z_MAX - 2;
+    if (state.vz > 0) state.vz = 0;
+  } else if (state.z < WORLD_Z_MIN + 4) {
+    state.z = WORLD_Z_MIN + 4;
+    if (state.vz < 0) state.vz = 0;
+  }
+
+  // Terrain ground collision
+  const floorY = groundHeightAt(state.x, state.z);
+  const wasGrounded = state.grounded;
+
+  // Safety rescue if pilgrim drops into Immortal Cloud Sea abyss
+  if (state.y < floorY - 12 && zIsAbyss(state.z)) {
+    const safeX = pathCenterXAtZ(state.z);
+    const safeY = groundHeightAt(safeX, state.z) + 3.5;
+    state.x = safeX;
+    state.y = safeY;
+    state.vx = 0;
+    state.vy = 2;
+    state.vz = 0;
+    state.qi = state.maxQi;
+  } else if (state.y <= floorY + 0.05 && state.vy <= 0) {
+    state.y = floorY;
+    if (!wasGrounded && state.vy < -5) {
+      events.push({ type: 'land' });
+    }
+    state.vy = 0;
+    state.grounded = true;
+    state.gliding = false;
+  } else if (state.y > floorY + 0.35) {
+    state.grounded = false;
+  }
+
+  // Qi regeneration when grounded or near Soul Stream
+  if (state.grounded) {
+    const nearStreamBonus = distanceToSoulStreamPath(state.x, state.z) < 8 ? 14 : 0;
+    state.qi = Math.min(state.maxQi, state.qi + (26 + nearStreamBonus) * dt);
+  }
+
+  // Track horizontal stride distance for footstep cadence
+  const horizSpeed = Math.hypot(state.vx, state.vz);
+  if (state.grounded && horizSpeed > 0.6) {
+    state.strideDistance += horizSpeed * dt;
+  }
+
+  // Check Relic Discovery (closer proximity OR Spirit Pulse resonance radius)
+  const pulseActive = state.pulseWaveTimer > 0.4;
+  const discoverRadius = pulseActive ? PULSE_RELIC_RADIUS : RELIC_DISCOVERY_RADIUS;
+
+  for (let i = 0; i < RELIC_SECRETS.length; i++) {
+    const relic = RELIC_SECRETS[i];
+    if (state.discoveredRelicIds.includes(relic.id)) continue;
+    const dist = Math.hypot(state.x - relic.x, state.z - relic.z);
+    if (dist <= discoverRadius) {
+      state.discoveredRelicIds.push(relic.id);
+      state.maxQi += 8;
+      state.qi = state.maxQi;
+      state.scarfSegments = 5 + state.discoveredRelicIds.length;
+      state.activeRelicToast = {
+        id: relic.id,
+        title: relic.title,
+        inscription: relic.inscription,
+        timer: 6.5,
+      };
+      events.push({
+        type: 'relic',
+        relicId: relic.id,
+        relicTitle: relic.title,
+        relicInscription: relic.inscription,
+      });
+      break;
+    }
+  }
+
+  // Realm transition check
+  const newRealm = getRealmIndexAtZ(state.z);
+  if (newRealm !== state.realmIndex) {
+    state.realmIndex = newRealm;
+    if (newRealm > state.highestRealmReached) {
+      state.highestRealmReached = newRealm;
+      const cfg = REALMS[newRealm];
+      state.activeRealmBanner = {
+        name: cfg.name,
+        chineseTitle: cfg.chineseTitle,
+        subtitle: cfg.subtitle,
+        rank: cfg.cultivationRank,
+        timer: 5.0,
+      };
+      // Empower scarf & Qi upon ascending a realm
+      state.maxQi += 10;
+      state.qi = state.maxQi;
+      events.push({ type: 'realm', realmIndex: newRealm });
+    }
+  }
+
+  // Divine Apex Victory Check
+  if (!state.ascendedDivine) {
+    const distToApex = Math.hypot(state.x - APEX_ALTAR_X, state.z - APEX_ALTAR_Z);
+    if (distToApex <= APEX_ALTAR_RADIUS && state.grounded) {
+      state.ascendedDivine = true;
+      state.phase = 'gameover';
+      events.push({ type: 'victory' });
+    }
+  }
+
+  return events;
+}
+
+function zIsAbyss(z: number): boolean {
+  return z < -88 && z > -173;
+}

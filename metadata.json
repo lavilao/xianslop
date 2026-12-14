@@ -1,0 +1,6 @@
+{
+  "name": "Soulstream: Five Realms",
+  "description": "A meditative 3D Xianxia pilgrimage across the Mortal, Spiritual, Xuan, Immortal, and Divine realms guided by a luminous stream of souls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

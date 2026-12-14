@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState } from 'react';
+import { GameHud } from './components/GameHud';
+import { StatusModal } from './components/StatusModal';
+import { TitleScreen } from './components/TitleScreen';
+import { ThreeEngine, type HudSnapshot } from './game/ThreeEngine';
+import type { GamePhase } from './game/simulation';
+import { REALMS } from './game/worldData';
+
+const INITIAL_HUD: HudSnapshot = {
+  phase: 'title',
+  realmIndex: 0,
+  realmName: REALMS[0].name,
+  realmChinese: REALMS[0].chineseTitle,
+  cultivationRank: REALMS[0].cultivationRank,
+  qi: 100,
+  maxQi: 100,
+  discoveredCount: 0,
+  totalRelics: 15,
+  discoveredRelicIds: [],
+  elapsedSeconds: 0,
+  activeRelicToast: null,
+  activeRealmBanner: null,
+  muted: false,
+  progressPercent: 0,
+};
+
+export default function App() {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<ThreeEngine | null>(null);
+
+  const autostart =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('autostart') === '1';
+
+  const [phase, setPhase] = useState<GamePhase>(autostart ? 'playing' : 'title');
+  const [hud, setHud] = useState<HudSnapshot>({
+    ...INITIAL_HUD,
+    phase: autostart ? 'playing' : 'title',
+  });
+  const [journalOpen, setJournalOpen] = useState(false);
+
+  const callbacksRef = useRef({
+    onHudUpdate: (snapshot: HudSnapshot) => setHud(snapshot),
+    onPhaseChange: (nextPhase: GamePhase) => {
+      setPhase(nextPhase);
+      if (nextPhase === 'title' || nextPhase === 'gameover') {
+        setJournalOpen(false);
+      }
+    },
+  });
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const initialPhase: GamePhase = autostart ? 'playing' : 'title';
+    const engine = new ThreeEngine(
+      container,
+      {
+        onHudUpdate: (snap) => callbacksRef.current.onHudUpdate(snap),
+        onPhaseChange: (next) => callbacksRef.current.onPhaseChange(next),
+      },
+      initialPhase
+    );
+    engineRef.current = engine;
+
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, [autostart]);
+
+  // Chronicle Journal shortcut [J]
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'KeyJ' && (phase === 'playing' || journalOpen)) {
+        setJournalOpen((prev) => {
+          const next = !prev;
+          if (next) engineRef.current?.pauseGame();
+          else engineRef.current?.resumeGame();
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, journalOpen]);
+
+  const handleOpenJournal = () => {
+    setJournalOpen(true);
+    engineRef.current?.pauseGame();
+  };
+
+  const handleCloseJournal = () => {
+    setJournalOpen(false);
+    engineRef.current?.resumeGame();
+  };
+
+  return (
+    <main className="relative h-screen w-screen overflow-hidden bg-[#0b0e17]">
+      {/* Isolated WebGL Mount Container */}
+      <div
+        ref={mountRef}
+        data-testid="game-canvas-mount"
+        className="absolute inset-0 h-full w-full"
+      />
+
+      {phase === 'title' && (
+        <TitleScreen
+          onStart={() => engineRef.current?.startGame()}
+          muted={hud.muted}
+          onToggleMute={() => engineRef.current?.toggleMute()}
+        />
+      )}
+
+      {phase === 'playing' && (
+        <GameHud
+          hud={hud}
+          onPause={() => engineRef.current?.pauseGame()}
+          onToggleMute={() => engineRef.current?.toggleMute()}
+          onOpenJournal={handleOpenJournal}
+          onPulse={() => engineRef.current?.triggerSpiritPulse()}
+        />
+      )}
+
+      {journalOpen && (
+        <StatusModal
+          mode="journal"
+          hud={hud}
+          onResume={() => {}}
+          onRestart={() => {}}
+          onTitle={() => {}}
+          onCloseJournal={handleCloseJournal}
+        />
+      )}
+
+      {!journalOpen && (phase === 'paused' || phase === 'gameover') && (
+        <StatusModal
+          mode={phase}
+          hud={hud}
+          onResume={() => engineRef.current?.resumeGame()}
+          onRestart={() => {
+            setJournalOpen(false);
+            engineRef.current?.restartGame();
+          }}
+          onTitle={() => {
+            setJournalOpen(false);
+            engineRef.current?.returnToTitle();
+          }}
+          onCloseJournal={handleCloseJournal}
+        />
+      )}
+    </main>
+  );
+}
