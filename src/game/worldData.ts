@@ -348,7 +348,7 @@ export interface VignetteSpot {
 export const VIGNETTE_ANCHOR_Z: Record<string, number> = {
   mortal: 520,
   spirit: 272,
-  xuan: -108,
+  xuan: -124,
   immortal: -300,
   divine: -652,
 };
@@ -357,21 +357,21 @@ export const CAMERA_DIST = 9.5;
 
 const STAGE_PLAN: [id: string, angleDeg: number, depth: number, clear: number][] = [
   // id, screen angle from the camera axis, distance ahead of the camera, clear radius
-  ['mortal-fields', 20, 20, 20],
-  ['mortal-sermon', -20, 20, 20],
-  ['mortal-bell-ruin', 7, 20, 20],
-  ['spirit-drill', 20, 20, 40],
-  ['spirit-yao', -20, 20, 40],
-  ['spirit-gate-ruin', 7, 20, 40],
-  ['xuan-standoff', 20, 20, 40],
-  ['xuan-ferry', -20, 20, 40],
-  ['xuan-gate-ruin', 7, 20, 40],
-  ['immortal-kneel', -20, 20, 40],
-  ['immortal-scholar', 20, 20, 40],
-  ['immortal-gate-ruin', -7, 20, 40],
-  ['divine-sermon', 20, 20, 40],
-  ['divine-procession', -20, 20, 40],
-  ['divine-throne-ruin', 7, 20, 40],
+  ['mortal-bell-ruin', 8, 22, 40],
+  ['mortal-fields', 26, 22, 40],
+  ['mortal-sermon', 38, 22, 40],
+  ['spirit-gate-ruin', 8, 22, 40],
+  ['spirit-drill', 26, 22, 40],
+  ['spirit-yao', 38, 22, 40],
+  ['xuan-gate-ruin', 38, 22, 40],
+  ['xuan-standoff', 8, 22, 40],
+  ['xuan-ferry', 26, 22, 40],
+  ['immortal-gate-ruin', 8, 22, 40],
+  ['immortal-kneel', 26, 22, 40],
+  ['immortal-scholar', 38, 22, 40],
+  ['divine-throne-ruin', 8, 22, 40],
+  ['divine-sermon', 26, 22, 40],
+  ['divine-procession', 38, 22, 40],
 ];
 
 export const VIGNETTE_SPOTS: VignetteSpot[] = STAGE_PLAN.map(([id, angleDeg, depth, clear]) => {
@@ -466,6 +466,37 @@ export function baseElevationAtZ(z: number): number {
  * Keeps the winding main pilgrimage path smooth & flat across +-5.5m,
  * while raising dramatic ridges, bamboo hills, and canyon walls on the flanks.
  */
+/**
+ * Level ground pads under and in front of every vignette stage. A ridge of
+ * hill between the road and a stage used to hide the figures completely, and
+ * sloped ground sank them; the pad makes the stage and its approach flat.
+ */
+const STAGE_PADS = VIGNETTE_SPOTS.map((s) => ({
+  x: vignetteAnchorX(s.id, s.z) + s.side * s.offset,
+  z: s.z,
+  y: baseElevationAtZ(VIGNETTE_ANCHOR_Z[s.id.split('-')[0]] ?? s.z) + 0.05,
+}));
+
+function applyStagePad(x: number, z: number, h: number): number {
+  let bestY = 0;
+  let bestT = 0;
+  for (let i = 0; i < STAGE_PADS.length; i++) {
+    const pad = STAGE_PADS[i];
+    const dx = x - pad.x;
+    const dz = z - pad.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d > 15) continue;
+    const t = d <= 11 ? 1 : 1 - (d - 11) / 4;
+    if (t > bestT) {
+      bestT = t;
+      bestY = pad.y;
+    }
+  }
+  if (bestT <= 0) return h;
+  const eased = bestT * bestT * (3 - 2 * bestT);
+  return h * (1 - eased) + bestY * eased;
+}
+
 export function groundHeightAt(x: number, z: number): number {
   const cx = pathCenterXAtZ(z);
   const dx = Math.abs(x - cx);
@@ -481,9 +512,9 @@ export function groundHeightAt(x: number, z: number): number {
       const edgeDrop = Math.max(0, dx - 9.2) * 0.12;
       const micro =
         Math.sin(x * 0.22) * Math.cos(z * 0.22) * 0.28 * Math.min(1, Math.max(0, (dx - 4) / 6));
-      return baseY - edgeDrop + micro;
+      return applyStagePad(x, z, baseY - edgeDrop + micro);
     }
-    return baseY - 16 - (dx - islandWidth) * 0.85;
+    return applyStagePad(x, z, baseY - 16 - (dx - islandWidth) * 0.85);
   }
 
   // Xuan Abyss & Underworld (z in [-276, -4]): dramatic flanking chasms down to Yellow Springs & Abyssal Rift!
@@ -491,7 +522,7 @@ export function groundHeightAt(x: number, z: number): number {
   if (inXuanChasm && dx > 14.5) {
     const abyssDrop = Math.min(28, (dx - 14.5) * 1.55);
     const jag = Math.sin(x * 0.24 + z * 0.14) * 1.6;
-    return baseY - abyssDrop + jag;
+    return applyStagePad(x, z, baseY - abyssDrop + jag);
   }
 
   // Natural rolling hills & canyon ridges outside the walkable corridor
@@ -525,7 +556,7 @@ export function groundHeightAt(x: number, z: number): number {
     h = h * (1 - w) + target * w;
   }
 
-  return h;
+  return applyStagePad(x, z, h);
 }
 
 export const RELIC_SECRETS: RelicSecret[] = [

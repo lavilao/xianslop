@@ -53,7 +53,9 @@ export default function App() {
 
   const poseParam = (name: string, fallback: number) => {
     if (typeof window === 'undefined') return fallback;
-    const raw = Number(new URLSearchParams(window.location.search).get(name));
+    const text = new URLSearchParams(window.location.search).get(name);
+    if (text === null || text.trim() === '') return fallback;
+    const raw = Number(text);
     return Number.isFinite(raw) ? raw : fallback;
   };
   const yawParam = poseParam('yaw', NaN);

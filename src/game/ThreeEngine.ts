@@ -53,7 +53,9 @@ export interface HudSnapshot {
   resolvedRange: ResolvedDynamicRange;
 }
 
-export interface ThreeEngineCallbacks {
+export const DEV_ENGINES = new Set<ThreeEngine>();
+
+interface ThreeEngineCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
   onPhaseChange: (phase: GamePhase) => void;
 }
@@ -103,6 +105,7 @@ export class ThreeEngine {
   private cameraYaw = 0;
   private cameraPitch = 0.24;
   private cameraDist = 9.5;
+  private devFrameCount = 0;
   private isDraggingCamera = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
@@ -232,91 +235,11 @@ export class ThreeEngine {
     this.camera.position.copy(this.camPosCurrent);
     this.camera.lookAt(this.camLookCurrent);
 
-    // Dev-only hook used by the screenshot framing check: it exposes the
-    // camera and the world position of every vignette stage so a capture can
-    // measure whether the trio is really inside the frame.
+    // Dev-only hooks: the registry always resolves to the engine that owns the
+    // live canvas, so a discarded instance from a React remount can never win.
     if (import.meta.env.DEV) {
-      (window as unknown as { __soulstreamStage?: unknown }).__soulstreamStage = {
-        camera: this.camera,
-        spots: VIGNETTE_SPOTS.map((v) => {
-          const x = vignetteAnchorX(v.id, v.z) + v.side * v.offset;
-          return { id: v.id, x, y: groundHeightAt(x, v.z) + 1.6, z: v.z };
-        }),
-        setPose: (yaw: number, pitch: number) => {
-          this.cameraYaw = yaw;
-          this.cameraPitch = pitch;
-        },
-        // Honest frame check: render a small depth pass with the scene
-        // override material, read it back, and measure the share of each
-        // stage's screen box that is not covered by nearer geometry.
-        measureStages: (ids: string[], res = 320) => {
-          const cam = this.camera;
-          cam.updateMatrixWorld(true);
-          cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
-          const w = res;
-          const h = Math.round((res * 9) / 16);
-          const rt = new THREE.WebGLRenderTarget(w, h);
-          const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-          const prevOverride = this.scene.overrideMaterial;
-          const prevTarget = this.renderer.getRenderTarget();
-          this.scene.overrideMaterial = depthMat;
-          this.renderer.setRenderTarget(rt);
-          this.renderer.render(this.scene, cam);
-          const buf = new Uint8Array(w * h * 4);
-          this.renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
-          this.renderer.setRenderTarget(prevTarget);
-          this.scene.overrideMaterial = prevOverride;
-          rt.dispose();
-          depthMat.dispose();
-          const depthAt = (px: number, py: number) => {
-            const i = (py * w + px) * 4;
-            return buf[i] / 255 + buf[i + 1] / 65025 + buf[i + 2] / 16581375 + buf[i + 3] / 4228250625;
-          };
-          const project = (v: THREE.Vector3) => {
-            const p = v.clone().project(cam);
-            return { x: (p.x * 0.5 + 0.5) * w, y: (p.y * 0.5 + 0.5) * h, d: p.z * 0.5 + 0.5, nx: p.x, ny: p.y };
-          };
-          return ids.map((id) => {
-            const spot = VIGNETTE_SPOTS.find((s) => s.id === id)!;
-            const bx = vignetteAnchorX(spot.id, spot.z) + spot.side * spot.offset;
-            const by = groundHeightAt(bx, spot.z);
-            let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minD = 1e9, maxD = -1e9;
-            for (const dy of [0.4, 1.4, 2.4, 3.4]) {
-              for (const dx of [-2.2, 0, 2.2]) {
-                for (const dz of [-2.2, 0, 2.2]) {
-                  const q = project(new THREE.Vector3(bx + dx, by + dy, spot.z + dz));
-                  minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x);
-                  minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y);
-                  minD = Math.min(minD, q.d); maxD = Math.max(maxD, q.d);
-                }
-              }
-            }
-            const x0 = Math.max(0, Math.floor(minX)), x1 = Math.min(w - 1, Math.ceil(maxX));
-            const y0 = Math.max(0, Math.floor(minY)), y1 = Math.min(h - 1, Math.ceil(maxY));
-            let inside = 0, unoccluded = 0;
-            if (x1 > x0 && y1 > y0) {
-              for (let y = y0; y <= y1; y += 2) {
-                for (let x = x0; x <= x1; x += 2) {
-                  inside++;
-                  if (depthAt(x, y) >= minD - 0.0015) unoccluded++;
-                }
-              }
-            }
-            const boxH = (maxY - minY) * (720 / h);
-            const boxW = (maxX - minX) * (1280 / w);
-            const onScreen = maxX > 0 && minX < w && maxY > 0 && minY < h;
-            return {
-              id,
-              share: inside > 0 ? +(unoccluded / inside).toFixed(2) : 0,
-              boxH: Math.round(boxH),
-              boxW: Math.round(boxW),
-              nx: +(((minX + maxX) / 2 / w) * 2 - 1).toFixed(2),
-              ny: +(((minY + maxY) / 2 / h) * 2 - 1).toFixed(2),
-              onScreen,
-            };
-          });
-        },
-      };
+      DEV_ENGINES.add(this);
+      this.installDevHook();
     }
 
     // 3-point warm/cool outdoor lighting rig (single shadow caster)
@@ -358,6 +281,11 @@ export class ThreeEngine {
 
     this.grandScenery = createGrandScenery();
     this.scene.add(this.grandScenery.group);
+
+    // Static scenery is placed without knowing where the story stages sit, so
+    // small masses that land inside a stage's airspace are removed here. Wide
+    // ridge bands are left alone: only pieces smaller than a house are pruned.
+    this.clearStageSightlines(this.worldRig.group, this.landmarks.group, this.grandScenery.group);
 
     this.soulStream = createSoulStreamSystem();
     this.scene.add(this.soulStream.group);
@@ -652,6 +580,7 @@ export class ThreeEngine {
 
   private tick = () => {
     if (this.disposed) return;
+    this.devFrameCount += 1;
 
     const nowMs = performance.now();
     const rawDt = (nowMs - this.lastTimeMs) / 1000;
@@ -985,8 +914,168 @@ export class ThreeEngine {
     });
   }
 
+  /** Remove small static scenery pieces that stand inside a stage's airspace. */
+  private clearStageSightlines(...roots: THREE.Object3D[]): void {
+    const stages = VIGNETTE_SPOTS.map((spot) => {
+      const x = vignetteAnchorX(spot.id, spot.z) + spot.side * spot.offset;
+      return { x, y: groundHeightAt(x, spot.z), z: spot.z };
+    });
+    const probe = new THREE.Vector3();
+    for (const root of roots) {
+      const doomed: THREE.Mesh[] = [];
+      root.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.geometry) return;
+        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+        const bs = mesh.geometry.boundingSphere;
+        if (!bs) return;
+        const scale = Math.max(Math.abs(mesh.scale.x), Math.abs(mesh.scale.y), Math.abs(mesh.scale.z));
+        if (bs.radius * scale > 14) return;
+        mesh.getWorldPosition(probe);
+        for (const st of stages) {
+          const dx = probe.x - st.x;
+          const dz = probe.z - st.z;
+          const dy = probe.y - st.y;
+          if (dx * dx + dz * dz < 13 * 13 && Math.abs(dy) < 9) {
+            doomed.push(mesh);
+            break;
+          }
+        }
+      });
+      for (const mesh of doomed) mesh.removeFromParent();
+    }
+  }
+
+  /**
+   * Place the camera at the current pose without waiting for the follow
+   * smoothing. Dev captures and the depth probe must both see the same frame.
+   */
+  private applyCameraNow(): void {
+    const horizDist = Math.cos(this.cameraPitch) * this.cameraDist;
+    const vertOffset = Math.sin(this.cameraPitch) * this.cameraDist + 2.2;
+    const camX = this.sim.x + Math.sin(this.cameraYaw) * horizDist;
+    const camZPos = this.sim.z + Math.cos(this.cameraYaw) * horizDist;
+    const floorAtCam = groundHeightAt(camX, camZPos);
+    const camY = Math.max(floorAtCam + 1.4, this.sim.y + vertOffset);
+    const lookLift = Math.sin(Math.max(0, this.cameraPitch)) * this.cameraDist * 0.82;
+    const lookAhead = 2.5 + Math.sin(Math.max(0, this.cameraPitch)) * this.cameraDist * 0.55;
+    this.camPosCurrent.set(camX, camY, camZPos);
+    this.camLookCurrent.set(
+      this.sim.x - Math.sin(this.cameraYaw) * lookAhead,
+      this.sim.y + 1.85 + lookLift,
+      this.sim.z - Math.cos(this.cameraYaw) * lookAhead
+    );
+    this.camera.position.copy(this.camPosCurrent);
+    this.camera.lookAt(this.camLookCurrent);
+    this.camera.updateMatrixWorld(true);
+  }
+
+
+  private installDevHook(): void {
+    const engine = this;
+    const hook = {
+      engine,
+      get camera() { return engine.camera; },
+      get scene() { return engine.scene; },
+      get renderer() { return engine.renderer; },
+      frames: () => engine.devFrameCount,
+      engines: () => DEV_ENGINES.size,
+      spots: VIGNETTE_SPOTS.map((v) => {
+        const x = vignetteAnchorX(v.id, v.z) + v.side * v.offset;
+        return { id: v.id, x, y: groundHeightAt(x, v.z) + 1.6, z: v.z };
+      }),
+      setPose: (yaw: number, pitch: number) => {
+        this.cameraYaw = yaw;
+        this.cameraPitch = pitch;
+        this.applyCameraNow();
+      },
+      // Honest frame check: render a small depth pass with the scene
+      // override material, read it back, and measure the share of each
+      // stage's screen box that is not covered by nearer geometry.
+      measureStages: (ids: string[], res = 320) => {
+        const cam = this.camera;
+        cam.updateMatrixWorld(true);
+        cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+        const w = res;
+        const h = Math.round((res * 9) / 16);
+        const rt = new THREE.WebGLRenderTarget(w, h);
+        const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+        const prevOverride = this.scene.overrideMaterial;
+        const prevTarget = this.renderer.getRenderTarget();
+        this.scene.overrideMaterial = depthMat;
+        this.renderer.setRenderTarget(rt);
+        this.renderer.render(this.scene, cam);
+        const buf = new Uint8Array(w * h * 4);
+        this.renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf);
+        this.renderer.setRenderTarget(prevTarget);
+        this.scene.overrideMaterial = prevOverride;
+        rt.dispose();
+        depthMat.dispose();
+        const depthAt = (px: number, py: number) => {
+          const i = (py * w + px) * 4;
+          return buf[i] / 255 + buf[i + 1] / 65025 + buf[i + 2] / 16581375 + buf[i + 3] / 4228250625;
+        };
+        const project = (v: THREE.Vector3) => {
+          const p = v.clone().project(cam);
+          return { x: (p.x * 0.5 + 0.5) * w, y: (p.y * 0.5 + 0.5) * h, d: p.z * 0.5 + 0.5, nx: p.x, ny: p.y };
+        };
+        return ids.map((id) => {
+          const spot = VIGNETTE_SPOTS.find((s) => s.id === id)!;
+          const bx = vignetteAnchorX(spot.id, spot.z) + spot.side * spot.offset;
+          const by = groundHeightAt(bx, spot.z);
+          let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minD = 1e9, maxD = -1e9;
+          for (const dy of [0.4, 1.4, 2.4, 3.4]) {
+            for (const dx of [-2.2, 0, 2.2]) {
+              for (const dz of [-2.2, 0, 2.2]) {
+                const q = project(new THREE.Vector3(bx + dx, by + dy, spot.z + dz));
+                minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x);
+                minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y);
+                minD = Math.min(minD, q.d); maxD = Math.max(maxD, q.d);
+              }
+            }
+          }
+          const x0 = Math.max(0, Math.floor(minX)), x1 = Math.min(w - 1, Math.ceil(maxX));
+          const y0 = Math.max(0, Math.floor(minY)), y1 = Math.min(h - 1, Math.ceil(maxY));
+          let inside = 0, unoccluded = 0;
+          if (x1 > x0 && y1 > y0) {
+            for (let y = y0; y <= y1; y += 2) {
+              for (let x = x0; x <= x1; x += 2) {
+                inside++;
+                if (depthAt(x, y) >= minD - 0.0015) unoccluded++;
+              }
+            }
+          }
+          const boxH = (maxY - minY) * (720 / h);
+          const boxW = (maxX - minX) * (1280 / w);
+          const onScreen = maxX > 0 && minX < w && maxY > 0 && minY < h;
+          const cxPix = Math.floor((Math.max(0, minX) + Math.min(w - 1, maxX)) / 2);
+          const cyPix = Math.floor((Math.max(0, minY) + Math.min(h - 1, maxY)) / 2);
+          return {
+            id,
+            inside,
+            near: +minD.toFixed(4),
+            far: +maxD.toFixed(4),
+            centreDepth: +depthAt(cxPix, cyPix).toFixed(4),
+            share: inside > 0 ? +(unoccluded / inside).toFixed(2) : 0,
+            boxH: Math.round(boxH),
+            boxW: Math.round(boxW),
+            nx: +(((minX + maxX) / 2 / w) * 2 - 1).toFixed(2),
+            ny: +(((minY + maxY) / 2 / h) * 2 - 1).toFixed(2),
+            onScreen,
+          };
+        });
+      },
+    };
+    (window as unknown as { __soulstreamStage?: unknown }).__soulstreamStage = hook;
+  }
+
   public dispose(): void {
     this.disposed = true;
+    DEV_ENGINES.delete(this);
+    const globalHook = (window as unknown as { __soulstreamStage?: { engine?: unknown } }).__soulstreamStage;
+    if (globalHook && globalHook.engine === this) {
+      delete (window as unknown as { __soulstreamStage?: unknown }).__soulstreamStage;
+    }
     if (this.isTimeoutFrame) {
       clearTimeout(this.frameId);
     } else {
