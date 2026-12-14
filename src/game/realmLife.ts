@@ -199,11 +199,35 @@ export function buildRealmLife(): RealmLifeRig {
     return { x: cx, y, z: s.z, side: s.side };
   }
 
-  function addProp(parts: Part[], x: number, y: number, z: number, ry = 0): void {
+  // Flapping banner cloth: one small mesh per stage, cheap and full of life.
+  const banners: { mesh: THREE.Mesh; base: number; speed: number; phase: number }[] = [];
+  const bannerMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.9,
+    metalness: 0,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.14,
+  });
+  disposables.push(bannerMat);
+  const bannerGeo = new THREE.PlaneGeometry(1.5, 2.4, 6, 4);
+  disposables.push(bannerGeo);
+  function addBanner(x: number, y: number, z: number, color: number, ry = 0): void {
+    const mesh = new THREE.Mesh(bannerGeo, bannerMat.clone());
+    (mesh.material as THREE.MeshStandardMaterial).color.setHex(color);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = ry;
+    mesh.position.x += Math.cos(ry) * 0.8;
+    mesh.position.z -= Math.sin(ry) * 0.8;
+    group.add(mesh);
+    banners.push({ mesh, base: ry, speed: 2.1, phase: Math.random() * 6.28 });
+  }
+
+  function addProp(parts: Part[], x: number, y: number, z: number, ry = 0, scale = 1): void {
     const geo = mergeColored(parts);
     const mesh = new THREE.Mesh(geo, bodyMat);
     mesh.position.set(x, y, z);
     mesh.rotation.y = ry;
+    mesh.scale.setScalar(scale);
     group.add(mesh);
     disposables.push({ dispose: () => geo.dispose() });
   }
@@ -297,7 +321,7 @@ export function buildRealmLife(): RealmLifeRig {
       { geo: boxGeo, color: 0x6b6455, y: 0.35, z: -2.2, sx: 1.6, sy: 0.6, sz: 0.8, rz: -0.3 },
       { geo: swordGeo, color: 0x6d655c, x: 2.4, y: 0.7, rz: 0.9 },
     ];
-    addProp(parts, s.x, s.y, s.z, 0.4);
+    addProp(parts, s.x, s.y, s.z, 0.4, 1.35);
   }
 
   // =========================================================================
@@ -399,7 +423,7 @@ export function buildRealmLife(): RealmLifeRig {
       amp: 0.26,
       phaseOffset: 0,
     });
-    addMotes(s.x, s.y + 1.4, s.z, 6, 0xff7a66, 0.34, 1.0, 1.4);
+    addMotes(s.x, s.y + 1.4, s.z, 6, 0xff7a66, 0.34, 1.0, 2.0);
   }
 
   // =========================================================================
@@ -416,7 +440,7 @@ export function buildRealmLife(): RealmLifeRig {
       { geo: torusGeo, color: 0x54a88c, y: 1.0, z: -2.4, sx: 2.4, sy: 2.4, sz: 2.4, rx: 1.3 },
       { geo: swordGeo, color: 0x7d8a8a, x: -1.6, y: 1.1, rz: 1.2 },
     ];
-    addProp(parts, s.x, s.y, s.z, 0.2);
+    addProp(parts, s.x, s.y, s.z, 0.2, 1.35);
   }
 
   // =========================================================================
@@ -461,6 +485,59 @@ export function buildRealmLife(): RealmLifeRig {
     addMotes(s.x, s.y + 1.2, s.z, 8, 0x9d8cff, 0.4, 0.9, 2.0);
   }
 
+  // Soul-flame beacons mark every story ruin: a tall soft column of light that
+  // reads from the road even when the broken stonework itself is low.
+  const beaconGeo = new THREE.CylinderGeometry(0.5, 2.4, 20, 10, 1, true);
+  disposables.push(beaconGeo);
+  const ruinTint: Record<string, number> = {
+    mortal: 0xffb066,
+    spirit: 0x9dffd0,
+    xuan: 0xc0a0ff,
+    immortal: 0xa8c8ff,
+    divine: 0xffd98a,
+  };
+  for (const vs of VIGNETTE_SPOTS) {
+    if (!vs.id.includes('ruin')) continue;
+    const tint = ruinTint[vs.id.split('-')[0]] ?? 0xffe0b0;
+    const mat = new THREE.MeshBasicMaterial({
+      color: tint,
+      transparent: true,
+      opacity: 0.15,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    disposables.push(mat);
+    const beacon = new THREE.Mesh(beaconGeo, mat);
+    const bx = pathCenterXAtZ(vs.z) + vs.side * vs.offset;
+    beacon.position.set(bx, groundHeightAt(bx, vs.z) + 10, vs.z);
+    group.add(beacon);
+  }
+
+  // =========================================================================
+  // XUAN: lantern bearers walking the road of the dead
+  // =========================================================================
+  {
+    const s = spot('xuan-ferry');
+    const parts: Part[] = [
+      { geo: boxGeo, color: 0x24203a, y: 0.1, sx: 12, sy: 0.2, sz: 9 },
+      { geo: cylGeo, color: 0x3a3352, y: 1.9, x: -4.6, sx: 0.18, sy: 3.8, sz: 0.18 },
+      { geo: octGeo, color: 0xff6a78, y: 4.1, x: -4.6, sx: 0.5, sy: 0.7, sz: 0.5 },
+      { geo: cylGeo, color: 0x3a3352, y: 1.9, x: 4.6, sx: 0.18, sy: 3.8, sz: 0.18 },
+      { geo: octGeo, color: 0xff6a78, y: 4.1, x: 4.6, sx: 0.5, sy: 0.7, sz: 0.5 },
+      { geo: boxGeo, color: 0x2f2a45, y: 0.35, z: 2.6, sx: 3.4, sy: 0.7, sz: 1.6 },
+    ];
+    addProp(parts, s.x, s.y, s.z);
+    addBanner(s.x - 4.6, s.y + 2.6, s.z + 0.8, 0x8f2a44);
+
+    const base: CrowdSpec['base'] = [];
+    for (let i = 0; i < 4; i++) {
+      base.push({ x: s.x - 2.4 + i * 1.7, y: s.y + 0.15, z: s.z - 1.4 + (i % 2) * 1.1, ry: 0.2 });
+    }
+    addCrowd(figure(0x2e2a44, 0xff8a7a, { hat: true }), { base, kind: 'walk', speed: 0.45, amp: 0.5, phaseOffset: 0 });
+    addMotes(s.x, s.y + 1.6, s.z, 8, 0xff7a88, 0.4, 0.9, 2.6);
+  }
+
   // =========================================================================
   // XUAN: half-sunk gate of a dead sect
   // =========================================================================
@@ -474,7 +551,7 @@ export function buildRealmLife(): RealmLifeRig {
       { geo: torusGeo, color: 0x6f46c8, y: 3.0, x: -4.2, sx: 1.9, sy: 1.9, sz: 1.9, rx: Math.PI / 2 },
       { geo: swordGeo, color: 0x6a6572, x: 2.0, y: 1.4, rz: 1.35 },
     ];
-    addProp(parts, s.x, s.y, s.z, -0.3);
+    addProp(parts, s.x, s.y, s.z, -0.3, 1.35);
     addMotes(s.x, s.y + 1.4, s.z, 5, 0x8f6bff, 0.3, 1.0, 2.2);
   }
 
@@ -521,6 +598,25 @@ export function buildRealmLife(): RealmLifeRig {
       phaseOffset: 0,
     });
     addMotes(s.x, s.y + 1.8, s.z + 0.6, 4, 0xffd98a, 0.5, 0.7, 1.6);
+  }
+
+  // =========================================================================
+  // IMMORTAL: shattered gate of the astral palace
+  // =========================================================================
+  {
+    const s = spot('immortal-gate-ruin');
+    const parts: Part[] = [
+      { geo: cylGeo, color: 0xd8d2c4, y: 4.0, x: -4.2, sx: 1.7, sy: 8.0, sz: 1.7 },
+      { geo: cylGeo, color: 0xd8d2c4, y: 2.0, x: 4.2, sx: 1.7, sy: 4.0, sz: 1.7 },
+      { geo: boxGeo, color: 0xe4ded0, y: 0.8, x: 2.4, z: 5.0, sx: 1.6, sy: 1.6, sz: 9.0, rz: 0.26 },
+      { geo: boxGeo, color: 0xcfc8ba, y: 0.9, z: -1.2, sx: 10.4, sy: 0.7, sz: 1.5, rz: -0.12 },
+      { geo: boxGeo, color: 0xd8b268, y: 5.4, x: -4.2, sx: 1.9, sy: 0.4, sz: 1.9 },
+      { geo: torusGeo, color: 0xffe9a8, y: 3.2, x: 4.2, sx: 2.0, sy: 2.0, sz: 2.0, rx: 1.1 },
+      { geo: boxGeo, color: 0xb9b3a4, y: 1.2, x: 3.0, z: 2.6, sx: 1.2, sy: 1.2, sz: 1.2, rz: 0.5 },
+    ];
+    addProp(parts, s.x, s.y, s.z, 0.15, 1.35);
+    addBanner(s.x - 4.2, s.y + 5.6, s.z, 0xffe08a);
+    addMotes(s.x, s.y + 1.2, s.z, 6, 0xa8c8ff, 0.4, 1.0, 3.2);
   }
 
   // =========================================================================
@@ -591,7 +687,7 @@ export function buildRealmLife(): RealmLifeRig {
       { geo: hatGeo, color: 0xd8b268, y: 5.2, z: -1.4, sx: 1.6, sy: 2.4, sz: 1.6 },
       { geo: boxGeo, color: 0xe2dbcc, y: 1.0, x: 3.4, z: 2.4, sx: 1.8, sy: 1.6, sz: 1.4, rz: 0.5 },
     ];
-    addProp(parts, s.x, s.y, s.z, 0.35);
+    addProp(parts, s.x, s.y, s.z, 0.35, 1.35);
     addMotes(s.x, s.y + 2.0, s.z, 6, 0xffd9a0, 0.28, 1.1, 3.0);
   }
 
@@ -602,9 +698,10 @@ export function buildRealmLife(): RealmLifeRig {
       for (let i = 0; i < spec.base.length; i++) {
         const b = spec.base[i];
         const t = elapsed * spec.speed + spec.phaseOffset + i * 0.42;
+        const jitter = 0.94 + (((i * 37) % 11) / 100);
         dummy.position.set(b.x, b.y, b.z);
-        dummy.rotation.set(0, b.ry, 0);
-        dummy.scale.setScalar(1.3);
+        dummy.rotation.set((((i * 17) % 5) - 2) * 0.02, b.ry, 0);
+        dummy.scale.setScalar(1.3 * jitter);
         if (spec.kind === 'bow' || spec.kind === 'kneel') {
           dummy.rotation.x = Math.sin(t) * spec.amp;
         } else if (spec.kind === 'chop') {
@@ -626,6 +723,13 @@ export function buildRealmLife(): RealmLifeRig {
         inst.setMatrixAt(i, dummy.matrix);
       }
       inst.instanceMatrix.needsUpdate = true;
+    }
+
+    for (let i = 0; i < banners.length; i++) {
+      const b = banners[i];
+      b.mesh.rotation.z = Math.sin(elapsed * b.speed + b.phase) * 0.16;
+      b.mesh.rotation.y = b.base + Math.sin(elapsed * b.speed * 0.7 + b.phase) * 0.12;
+      b.mesh.position.y += 0;
     }
 
     for (let i = 0; i < moteCount; i++) {

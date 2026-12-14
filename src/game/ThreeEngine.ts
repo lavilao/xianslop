@@ -177,6 +177,8 @@ export class ThreeEngine {
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
     });
+    // Count every pass of the frame, not just the final composer quad.
+    this.renderer.info.autoReset = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = this.rangeProfile.toneMappingExposure;
@@ -549,6 +551,7 @@ export class ThreeEngine {
     this.lastTimeMs = nowMs;
     const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
 
+    this.renderer.info.reset();
     this.renderStep(dt);
 
     // Throttle React HUD updates to <= 10 Hz
@@ -815,9 +818,19 @@ export class ThreeEngine {
     this.lastHudEmitMs = now;
 
     const realm = REALMS[this.sim.realmIndex];
-    // Verification hook: lets tooling read the live realm and position.
+    // Verification hooks: live realm, position and renderer cost.
     document.body.dataset.realm = String(this.sim.realmIndex);
     document.body.dataset.playerZ = this.sim.z.toFixed(1);
+    let sceneObjects = 0;
+    this.scene.traverse(() => { sceneObjects++; });
+    const info = this.renderer.info;
+    document.body.dataset.stats = JSON.stringify({
+      calls: info.render.calls,
+      tris: info.render.triangles,
+      geos: info.memory.geometries,
+      tex: info.memory.textures,
+      objs: sceneObjects,
+    });
     const progressPercent = Math.max(0, Math.min(100, ((545 - this.sim.z) / (545 - -840)) * 100));
 
     this.callbacks.onHudUpdate({

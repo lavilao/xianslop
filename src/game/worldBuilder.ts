@@ -165,7 +165,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   // =========================================================================
   const terrainWidth = 240;
   const terrainLength = 1480;
-  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 112, 460);
+  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 80, 320);
   terrainGeo.rotateX(-Math.PI / 2);
   terrainGeo.translate(0, 0, -150);
 
@@ -667,7 +667,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     ];
     for (let c = 0; c < crownCenters.length; c++) {
       const center = crownCenters[c];
-      const puffCount = c === 0 ? 7 : 5;
+      const puffCount = c === 0 ? 5 : 4;
       for (let p = 0; p < puffCount; p++) {
         const a = (p / puffCount) * Math.PI * 2 + seed * 0.7 + c * 1.3;
         const ringR = 0.55 + ((p * 37 + c * 19) % 60) / 100 * 0.75;
@@ -724,7 +724,10 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     { x: 12.6, z: 362, yaw: -1.3, s: 0.98 },
   ];
   for (const h of villageLayout) {
-    group.add(createVillageHouse(h.x + pathCenterXAtZ(h.z) * 0.45, h.z, h.yaw, h.s));
+    const hx = h.x + pathCenterXAtZ(h.z) * 0.45;
+    // Keep the road-side vignette sightlines open.
+    if (isVignetteClear(hx, h.z)) continue;
+    group.add(createVillageHouse(hx, h.z, h.yaw, h.s));
   }
 
   // Warm dusk god-rays over Mortal Village & Shendaoist Shrines
@@ -821,9 +824,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   // --- FULL-PILGRIMAGE GROUND DRESSING ---
   // Foreground detail is what the camera looks at all game: spirit grass,
   // fallen plum petals and pebbles scattered along all five realms.
-  const farGrassInst = new THREE.InstancedMesh(grassGeo, organicFoliageMat, 1500);
-  for (let i = 0; i < 1500; i++) {
-    const gz = 552 - (i / 1500) * 1390;
+  const farGrassInst = new THREE.InstancedMesh(grassGeo, organicFoliageMat, 900);
+  for (let i = 0; i < 900; i++) {
+    const gz = 552 - (i / 900) * 1390;
     const rIdx = getRealmIndexAtZ(gz);
     const side = i % 2 === 0 ? -1 : 1;
     const gx = pathCenterXAtZ(gz) + side * (3.6 + ((i * 61) % 200) / 10);
@@ -867,9 +870,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     );
   }
   const petalGeo = petalBuilder.build();
-  const petalInst = new THREE.InstancedMesh(petalGeo, organicFoliageMat, 900);
-  for (let i = 0; i < 900; i++) {
-    const pz = 548 - (i / 900) * 1340;
+  const petalInst = new THREE.InstancedMesh(petalGeo, organicFoliageMat, 520);
+  for (let i = 0; i < 520; i++) {
+    const pz = 548 - (i / 520) * 1340;
     const rIdx = getRealmIndexAtZ(pz);
     const side = i % 2 === 0 ? -1 : 1;
     const px = pathCenterXAtZ(pz) + side * (2.8 + ((i * 53) % 160) / 10);
@@ -900,9 +903,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     0x4a453f, 0x8d8478, 1, 3.7, true
   );
   const pebbleGeo = pebbleBuilder.build();
-  const pebbleInst = new THREE.InstancedMesh(pebbleGeo, organicVertexMat, 1100);
-  for (let i = 0; i < 1100; i++) {
-    const qz = 550 - (i / 1100) * 1370;
+  const pebbleInst = new THREE.InstancedMesh(pebbleGeo, organicVertexMat, 600);
+  for (let i = 0; i < 600; i++) {
+    const qz = 550 - (i / 600) * 1370;
     const side = i % 2 === 0 ? -1 : 1;
     const qx = pathCenterXAtZ(qz) + side * (2.2 + ((i * 71) % 180) / 10);
     const qy = groundHeightAt(qx, qz);
@@ -1509,15 +1512,15 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       new THREE.Vector3(0.2, 29, 0.1),
       new THREE.Vector3(0, 38, 0),
     ],
-    (t) => 7.4 * Math.pow(1 - t * 0.88, 0.85) * (0.9 + 0.14 * Math.sin(t * 14)),
-    (t, _a, out) => out.setHex(0x4f4a44).lerp(new THREE.Color(0x888177), t),
-    10
-  );
-  karstBuilder.addSculptedBoulder(new THREE.Vector3(-4.2, 6.5, 2.2), 4.6, 8.5, 4.4, 0.26, 0x45413c, 0x736c63, 2, 3.1);
-  karstBuilder.addSculptedBoulder(new THREE.Vector3(4.4, 5.0, -2.0), 4.2, 7.2, 4.0, 0.26, 0x45413c, 0x736c63, 2, 6.7);
+          (t) => 7.4 * Math.pow(1 - t * 0.88, 0.85) * (0.9 + 0.14 * Math.sin(t * 14)),
+      (t, _a, out) => out.setHex(0x4f4a44).lerp(new THREE.Color(0x888177), t),
+      7
+    );
+    karstBuilder.addSculptedBoulder(new THREE.Vector3(-4.2, 6.5, 2.2), 4.6, 8.5, 4.4, 0.26, 0x45413c, 0x736c63, 1, 3.1);
+    karstBuilder.addSculptedBoulder(new THREE.Vector3(4.4, 5.0, -2.0), 4.2, 7.2, 4.0, 0.26, 0x45413c, 0x736c63, 1, 6.7);
   const spireGeo = karstBuilder.build();
 
-  const spireCount = 260;
+  const spireCount = 190;
   const spireMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     bumpMap: textures.stoneBump,
