@@ -110,11 +110,17 @@ const PULSE_RELIC_RADIUS = 11.0;
 
 export function createInitialSimulation(
   phase: GamePhase = 'title',
-  startRealmIndex = 0
+  startRealmIndex = 0,
+  spawnZOverride?: number
 ): SimulationState {
-  const clampedRealm = Math.max(0, Math.min(REALMS.length - 1, startRealmIndex));
   const spawnZs = [545, 265, -15, -295, -575];
-  const spawnZ = spawnZs[clampedRealm] ?? 545;
+  const requestedZ =
+    spawnZOverride !== undefined && Number.isFinite(spawnZOverride)
+      ? Math.max(WORLD_Z_MIN + 6, Math.min(WORLD_Z_MAX - 6, spawnZOverride))
+      : undefined;
+  const spawnZ = requestedZ ?? spawnZs[Math.max(0, Math.min(REALMS.length - 1, startRealmIndex))] ?? 545;
+  const clampedRealm = Math.max(0, Math.min(REALMS.length - 1,
+    requestedZ !== undefined ? getRealmIndexAtZ(spawnZ) : startRealmIndex));
   const spawnX = pathCenterXAtZ(spawnZ);
   const spawnY = groundHeightAt(spawnX, spawnZ);
   const startStage = resolveCultivationStage(clampedRealm, clampedRealm * 3, spawnZ, false);

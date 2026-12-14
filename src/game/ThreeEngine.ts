@@ -7,6 +7,7 @@ import { XianxiaAudioEngine } from './audio';
 import { createGrandScenery } from './grandScenery';
 import { createPilgrimRig } from './pilgrimBuilder';
 import { buildRealmLandmarks } from './realmLandmarks';
+import { buildRealmLife } from './realmLife';
 import { createSkyAndCloudSea } from './skyShader';
 import {
   createInitialSimulation,
@@ -87,6 +88,7 @@ export class ThreeEngine {
   private soulStream: ReturnType<typeof createSoulStreamSystem>;
   private grandScenery: ReturnType<typeof createGrandScenery>;
   private landmarks: ReturnType<typeof buildRealmLandmarks>;
+  private realmLife: ReturnType<typeof buildRealmLife>;
   private worldRig: ReturnType<typeof buildFiveRealmsWorld>;
   private pilgrimRig: ReturnType<typeof createPilgrimRig>;
   private sunLight: THREE.DirectionalLight;
@@ -145,12 +147,13 @@ export class ThreeEngine {
     container: HTMLElement,
     callbacks: ThreeEngineCallbacks,
     initialPhase: GamePhase,
-    initialRealmIndex = 0
+    initialRealmIndex = 0,
+    initialSpawnZ?: number
   ) {
     this.container = container;
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareWebGL();
-    this.sim = createInitialSimulation(initialPhase, initialRealmIndex);
+    this.sim = createInitialSimulation(initialPhase, initialRealmIndex, initialSpawnZ);
     document.body.dataset.state = initialPhase;
 
     const width = container.clientWidth || window.innerWidth;
@@ -240,6 +243,9 @@ export class ThreeEngine {
 
     this.landmarks = buildRealmLandmarks(this.textures);
     this.scene.add(this.landmarks.group);
+
+    this.realmLife = buildRealmLife();
+    this.scene.add(this.realmLife.group);
 
     this.grandScenery = createGrandScenery();
     this.scene.add(this.grandScenery.group);
@@ -655,6 +661,7 @@ export class ThreeEngine {
       this.rangeProfile.shaderBrightness
     );
     this.landmarks.update(this.elapsed, this.rangeProfile.shaderBrightness);
+    this.realmLife.update(this.elapsed, this.rangeProfile.shaderBrightness);
     this._playerPos.set(this.sim.x, this.sim.y, this.sim.z);
     this.soulStream.update(
       dt,
@@ -876,6 +883,7 @@ export class ThreeEngine {
     this.soulStream.dispose();
     this.grandScenery.dispose();
     this.landmarks.dispose();
+    this.realmLife.dispose();
     this.worldRig.dispose();
     this.pilgrimRig.dispose();
     this.composer?.dispose();

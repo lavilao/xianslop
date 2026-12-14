@@ -15,6 +15,7 @@ import {
   getRealmIndexAtZ,
   groundHeightAt,
   isOnSpur,
+  isVignetteClear,
   pathCenterXAtZ,
   spurPointAt,
 } from './worldData';
@@ -797,7 +798,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     }
     const side = i % 2 === 0 ? -1 : 1;
     const bx = pathCenterXAtZ(bz) + side * (6.2 + ((i * 37) % 16));
-    if (isOnSpur(bx, bz)) {
+    if (isOnSpur(bx, bz) || isVignetteClear(bx, bz)) {
       gDummy.position.set(0, -900, bz);
       gDummy.scale.setScalar(0.001);
       gDummy.updateMatrix();
@@ -826,7 +827,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const rIdx = getRealmIndexAtZ(gz);
     const side = i % 2 === 0 ? -1 : 1;
     const gx = pathCenterXAtZ(gz) + side * (3.6 + ((i * 61) % 200) / 10);
-    if (isOnSpur(gx, gz)) {
+    if (isOnSpur(gx, gz) || isVignetteClear(gx, gz)) {
       gDummy.position.set(0, -900, gz);
       gDummy.scale.setScalar(0.001);
       gDummy.updateMatrix();
@@ -1201,7 +1202,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const side = i % 2 === 0 ? -1 : 1;
     const offset = 7.5 + ((i * 37) % 24);
     const bx = pathCenterXAtZ(bz) + side * offset;
-    if (isOnSpur(bx, bz)) {
+    if (isOnSpur(bx, bz) || isVignetteClear(bx, bz)) {
       dummy.position.set(0, -900, bz);
       dummy.scale.setScalar(0.001);
       dummy.updateMatrix();
@@ -1544,7 +1545,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const minDist = rIdx === 2 ? 48 : 30;
     const distOut = minDist + ((i * 53) % 36);
     const sx = pathCenterXAtZ(sz) + side * distOut;
-    if (isOnSpur(sx, sz, 8.5)) {
+    if (isOnSpur(sx, sz, 8.5) || isVignetteClear(sx, sz)) {
       dummy.position.set(0, -900, sz);
       dummy.scale.setScalar(0.001);
       dummy.updateMatrix();

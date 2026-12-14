@@ -325,6 +325,47 @@ function smooth01(v: number): number {
 }
 
 /**
+ * Cleared stages beside the road: two living vignettes plus one story ruin
+ * per realm. Scatter props skip these so the scene stays readable.
+ */
+export interface VignetteSpot {
+  id: string;
+  z: number;
+  side: -1 | 1;
+  offset: number;
+  radius: number;
+}
+
+export const VIGNETTE_SPOTS: VignetteSpot[] = [
+  { id: 'mortal-fields', z: 500, side: 1, offset: 13, radius: 7 },
+  { id: 'mortal-bell-ruin', z: 462, side: 1, offset: 13, radius: 6 },
+  { id: 'mortal-sermon', z: 430, side: -1, offset: 12, radius: 7 },
+  { id: 'spirit-drill', z: 246, side: 1, offset: 12, radius: 7 },
+  { id: 'spirit-gate-ruin', z: 206, side: -1, offset: 16, radius: 6 },
+  { id: 'spirit-yao', z: 176, side: -1, offset: 12, radius: 7 },
+  { id: 'xuan-gate-ruin', z: -46, side: -1, offset: 16, radius: 6 },
+  { id: 'xuan-standoff', z: -112, side: 1, offset: 12, radius: 7 },
+  { id: 'immortal-kneel', z: -336, side: -1, offset: 11, radius: 6 },
+  { id: 'immortal-scholar', z: -430, side: 1, offset: 11, radius: 5 },
+  { id: 'divine-sermon', z: -640, side: 1, offset: 12, radius: 7 },
+  { id: 'divine-procession', z: -700, side: -1, offset: 12, radius: 7 },
+  { id: 'divine-throne-ruin', z: -812, side: -1, offset: 15, radius: 7 },
+];
+
+/** True when a point is inside a cleared vignette stage. */
+export function isVignetteClear(x: number, z: number): boolean {
+  for (let i = 0; i < VIGNETTE_SPOTS.length; i++) {
+    const spot = VIGNETTE_SPOTS[i];
+    if (Math.abs(z - spot.z) > spot.radius + 2) continue;
+    const cx = pathCenterXAtZ(spot.z) + spot.side * spot.offset;
+    const dx = x - cx;
+    const dz = z - spot.z;
+    if (dx * dx + dz * dz < spot.radius * spot.radius) return true;
+  }
+  return false;
+}
+
+/**
  * True when a point sits on a side trail, so scatter props can leave the
  * trail walkable and clear instead of growing through it.
  */
