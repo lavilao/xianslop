@@ -21,7 +21,7 @@ export interface SkyDomeRig {
 }
 
 export function createSkyAndCloudSea(): SkyDomeRig {
-  const skyGeo = new THREE.SphereGeometry(520, 32, 24);
+  const skyGeo = new THREE.SphereGeometry(980, 32, 24);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -129,8 +129,8 @@ export function createSkyAndCloudSea(): SkyDomeRig {
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
 
-  // Endless Sea of Clouds below the Divine Apex & upper mountain transition (y ~ 38)
-  const cloudGeo = new THREE.PlaneGeometry(700, 700, 1, 1);
+  // Endless Sea of Clouds below the Divine Apex & upper cosmic transition
+  const cloudGeo = new THREE.PlaneGeometry(1600, 1600, 1, 1);
   cloudGeo.rotateX(-Math.PI / 2);
   const cloudMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -171,9 +171,9 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       }
 
       void main() {
-        vec2 uv = vWorldXZ * 0.018 + vec2(uTime * 0.025, -uTime * 0.015);
+        vec2 uv = vWorldXZ * 0.014 + vec2(uTime * 0.02, -uTime * 0.012);
         float f = noise(uv) * 0.55 + noise(uv * 2.3 + 4.1) * 0.3 + noise(uv * 5.1) * 0.15;
-        float distFade = 1.0 - smoothstep(140.0, 340.0, length(vWorldXZ - vec2(0.0, -135.0)));
+        float distFade = 1.0 - smoothstep(260.0, 680.0, length(vWorldXZ - vec2(0.0, -560.0)));
         float alpha = smoothstep(0.32, 0.78, f) * uOpacity * distFade;
         vec3 col = mix(uColorB, uColorA, smoothstep(0.4, 0.82, f));
         gl_FragColor = vec4(col, alpha);
@@ -181,7 +181,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
     `,
   });
   const cloudSea = new THREE.Mesh(cloudGeo, cloudMat);
-  cloudSea.position.set(0, 38.5, -195);
+  cloudSea.position.set(0, 76.0, -640);
   cloudSea.renderOrder = 2;
 
   return {

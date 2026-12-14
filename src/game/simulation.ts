@@ -113,12 +113,11 @@ export function createInitialSimulation(
   startRealmIndex = 0
 ): SimulationState {
   const clampedRealm = Math.max(0, Math.min(REALMS.length - 1, startRealmIndex));
-  const spawnZs = [176, 86, -6, -96, -182];
-  const spawnZ = spawnZs[clampedRealm] ?? 176;
+  const spawnZs = [545, 265, -15, -295, -575];
+  const spawnZ = spawnZs[clampedRealm] ?? 545;
   const spawnX = pathCenterXAtZ(spawnZ);
   const spawnY = groundHeightAt(spawnX, spawnZ);
   const startStage = resolveCultivationStage(clampedRealm, clampedRealm * 3, spawnZ, false);
-  const realmCfg = REALMS[clampedRealm];
   return {
     phase,
     x: spawnX,
@@ -146,16 +145,7 @@ export function createInitialSimulation(
     cultivationChinese: startStage.chinese,
     discoveredRelicIds: [],
     activeRelicToast: null,
-    activeRealmBanner:
-      phase === 'playing'
-        ? {
-            name: realmCfg.name,
-            chineseTitle: realmCfg.chineseTitle,
-            subtitle: realmCfg.subtitle,
-            rank: `${startStage.name} · ${startStage.chinese}`,
-            timer: 4.5,
-          }
-        : null,
+    activeRealmBanner: null,
     elapsedSeconds: 0,
     strideDistance: 0,
     lastStepStride: 0,
@@ -408,20 +398,12 @@ export function stepSimulation(
     }
   }
 
-  // Realm transition check
+  // Realm transition check (audio chime & particles only; no HUD realm indicator)
   const newRealm = getRealmIndexAtZ(state.z);
   if (newRealm !== state.realmIndex) {
     state.realmIndex = newRealm;
     if (newRealm > state.highestRealmReached) {
       state.highestRealmReached = newRealm;
-      const cfg = REALMS[newRealm];
-      state.activeRealmBanner = {
-        name: cfg.name,
-        chineseTitle: cfg.chineseTitle,
-        subtitle: cfg.subtitle,
-        rank: cfg.cultivationRank,
-        timer: 5.0,
-      };
       events.push({ type: 'realm', realmIndex: newRealm });
     }
   }
@@ -452,15 +434,6 @@ export function stepSimulation(
     state.maxQi += deltaQi;
     state.qi = state.maxQi;
     state.scarfSegments = Math.max(state.scarfSegments, 5 + state.discoveredRelicIds.length + resolvedStage.index);
-    if (!state.activeRealmBanner) {
-      state.activeRealmBanner = {
-        name: `${resolvedStage.name} Breakthrough`,
-        chineseTitle: resolvedStage.chinese,
-        subtitle: resolvedStage.description,
-        rank: 'Cultivation Breakthrough · 境界突破',
-        timer: 4.5,
-      };
-    }
     events.push({ type: 'breakthrough', cultivationStageIndex: resolvedStage.index });
   }
 
@@ -468,5 +441,5 @@ export function stepSimulation(
 }
 
 function zIsAbyss(z: number): boolean {
-  return z < -88 && z > -173;
+  return z < -286 && z > -556;
 }

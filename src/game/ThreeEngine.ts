@@ -101,8 +101,8 @@ export class ThreeEngine {
   private lastPointerX = 0;
   private lastPointerY = 0;
 
-  private camPosCurrent = new THREE.Vector3(0, 5, 185);
-  private camLookCurrent = new THREE.Vector3(0, 2, 170);
+  private camPosCurrent = new THREE.Vector3(0, 5, 558);
+  private camLookCurrent = new THREE.Vector3(0, 2, 540);
 
   private frameId = 0;
   private isTimeoutFrame = false;
@@ -187,7 +187,7 @@ export class ThreeEngine {
     this.scene.environmentIntensity = this.rangeProfile.envIntensity;
     pmrem.dispose();
 
-    this.camera = new THREE.PerspectiveCamera(58, width / height, 0.25, 700);
+    this.camera = new THREE.PerspectiveCamera(58, width / height, 0.25, 1150);
     if (initialPhase === 'playing') {
       const horizDist = Math.cos(this.cameraPitch) * this.cameraDist;
       const vertOffset = Math.sin(this.cameraPitch) * this.cameraDist + 2.2;
@@ -420,14 +420,7 @@ export class ThreeEngine {
       this.sim = createInitialSimulation('playing');
     } else {
       this.sim.phase = 'playing';
-      const cfg = REALMS[this.sim.realmIndex];
-      this.sim.activeRealmBanner = {
-        name: cfg.name,
-        chineseTitle: cfg.chineseTitle,
-        subtitle: cfg.subtitle,
-        rank: cfg.cultivationRank,
-        timer: 4.5,
-      };
+      this.sim.activeRealmBanner = null;
     }
     this.cameraYaw = 0;
     this.cameraPitch = 0.24;
@@ -659,7 +652,7 @@ export class ThreeEngine {
     );
 
     // Smoothly interpolate sky, fog, and sun lighting between realms
-    const camZ = this.sim.phase === 'title' ? 164 : this.sim.z;
+    const camZ = this.sim.phase === 'title' ? 535 : this.sim.z;
     const blend = getRealmBlendAtZ(camZ);
     const rA = blend.a;
     const rB = blend.b;
@@ -715,7 +708,7 @@ export class ThreeEngine {
       this.rangeProfile.hemiMultiplier;
 
     // Show cloud sea beneath Divine Apex, and keep Outer Space void clear below Shattered Immortal islands
-    const cloudOpacity = camZ < -160 ? Math.min(0.75, (-160 - camZ) / 30) : 0.0;
+    const cloudOpacity = camZ < -510 ? Math.min(0.75, (-510 - camZ) / 70) : 0.0;
     this.skyRig.update(
       this.elapsed,
       this.camera.position,
@@ -733,9 +726,9 @@ export class ThreeEngine {
     if (this.sim.phase === 'title') {
       const swayX = 5.5 + Math.sin(this.elapsed * 0.16) * 4.5;
       const swayY = 7.4 + Math.cos(this.elapsed * 0.22) * 0.9;
-      const swayZ = 182.5 + Math.sin(this.elapsed * 0.12) * 3.5;
+      const swayZ = 553.5 + Math.sin(this.elapsed * 0.12) * 3.5;
       this._desiredCamPos.set(swayX, swayY, swayZ);
-      this._desiredLook.set(-1.5 + Math.sin(this.elapsed * 0.1) * 2.0, 9.2, 120);
+      this._desiredLook.set(-1.5 + Math.sin(this.elapsed * 0.1) * 2.0, 9.2, 480);
       const camDamp = 1 - Math.exp(-3.5 * dt);
       this.camPosCurrent.lerp(this._desiredCamPos, camDamp);
       this.camLookCurrent.lerp(this._desiredLook, camDamp);
@@ -785,7 +778,7 @@ export class ThreeEngine {
     this.lastHudEmitMs = now;
 
     const realm = REALMS[this.sim.realmIndex];
-    const progressPercent = Math.max(0, Math.min(100, ((176 - this.sim.z) / (176 - -242)) * 100));
+    const progressPercent = Math.max(0, Math.min(100, ((545 - this.sim.z) / (545 - -840)) * 100));
 
     this.callbacks.onHudUpdate({
       phase: this.sim.phase,

@@ -159,11 +159,11 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   // =========================================================================
   // 1. CONTINUOUS SCULPTED FIVE-REALM TERRAIN (STRATIFIED SHADER)
   // =========================================================================
-  const terrainWidth = 148;
-  const terrainLength = 472;
-  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 88, 240);
+  const terrainWidth = 160;
+  const terrainLength = 1480;
+  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 84, 460);
   terrainGeo.rotateX(-Math.PI / 2);
-  terrainGeo.translate(0, 0, -40);
+  terrainGeo.translate(0, 0, -150);
 
   const posAttr = terrainGeo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(posAttr.count * 3);
@@ -179,8 +179,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
 
     const rIdx = getRealmIndexAtZ(vz);
     const distFromPath = Math.abs(vxWorld - cx);
-    if (vz < -88 && vz > -173 && distFromPath > 17.5) {
-      y -= 115;
+    if (vz < -286 && vz > -556 && distFromPath > 17.5) {
+      y -= 140;
     }
     posAttr.setXYZ(i, vxWorld, y, vz);
     const onPath = Math.max(0, 1 - distFromPath / 4.4);
@@ -684,24 +684,29 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     disposables.push(rayGeo, rayMat);
   }
 
-  // --- POPULATE REALM 0: MORTAL VILLAGE & WAR EDGE ---
+  // --- POPULATE REALM 0: MORTAL VILLAGE & WAR EDGE (z = 560..280) ---
   const villageLayout = [
-    { x: -10.5, z: 170, yaw: 1.35, s: 1.05 },
-    { x: 11.2, z: 165, yaw: -1.4, s: 0.98 },
-    { x: -11.5, z: 154, yaw: 1.55, s: 1.1 },
-    { x: 11.8, z: 141, yaw: -1.65, s: 1.0 },
-    { x: -12.0, z: 127, yaw: 1.25, s: 0.92 },
-    { x: 12.2, z: 118, yaw: -1.35, s: 1.08 },
+    { x: -10.5, z: 540, yaw: 1.35, s: 1.05 },
+    { x: 11.2, z: 534, yaw: -1.4, s: 0.98 },
+    { x: -11.5, z: 516, yaw: 1.55, s: 1.1 },
+    { x: 11.8, z: 492, yaw: -1.65, s: 1.0 },
+    { x: -12.0, z: 468, yaw: 1.25, s: 0.96 },
+    { x: 12.2, z: 446, yaw: -1.35, s: 1.08 },
+    { x: -11.6, z: 424, yaw: 1.45, s: 1.02 },
+    { x: 11.4, z: 404, yaw: -1.5, s: 0.95 },
+    { x: -12.4, z: 382, yaw: 1.2, s: 1.04 },
+    { x: 12.6, z: 362, yaw: -1.3, s: 0.98 },
   ];
   for (const h of villageLayout) {
-    group.add(createVillageHouse(h.x + pathCenterXAtZ(h.z) * 0.3, h.z, h.yaw, h.s));
+    group.add(createVillageHouse(h.x + pathCenterXAtZ(h.z) * 0.45, h.z, h.yaw, h.s));
   }
 
-  // Warm dusk god-rays over Mortal Village & Shendaoist Shrine
-  addGodRay(pathCenterXAtZ(160) - 5, 16, 158, 2.6, 10.5, 36, 0xffd28e, 0.24, 0.25, -0.34);
-  addGodRay(pathCenterXAtZ(134) + 6, 19, 132, 2.8, 11.5, 40, 0xffc67d, 0.22, 0.22, -0.3);
+  // Warm dusk god-rays over Mortal Village & Shendaoist Shrines
+  addGodRay(pathCenterXAtZ(526) - 5, 16, 524, 2.8, 11.5, 38, 0xffd28e, 0.24, 0.25, -0.34);
+  addGodRay(pathCenterXAtZ(440) + 6, 22, 438, 3.0, 12.5, 44, 0xffc67d, 0.22, 0.22, -0.3);
+  addGodRay(pathCenterXAtZ(348) - 4, 30, 346, 3.2, 13.0, 48, 0xffbe73, 0.2, 0.2, -0.28);
 
-  // Lush Instanced Swaying Spirit Grass Tufts & Sculpted Roadside Boulders (eliminates bare flat ground!)
+  // Lush Instanced Swaying Spirit Grass Tufts & Sculpted Roadside Boulders
   const grassBuilder = new OrganicMeshBuilder();
   for (let b = 0; b < 5; b++) {
     const a = (b / 5) * Math.PI * 2 + 0.3;
@@ -719,12 +724,12 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     );
   }
   const grassGeo = grassBuilder.build();
-  const grassCount = 460;
+  const grassCount = 980;
   const grassInst = new THREE.InstancedMesh(grassGeo, organicFoliageMat, grassCount);
   const gDummy = new THREE.Object3D();
   const gColor = new THREE.Color();
   for (let i = 0; i < grassCount; i++) {
-    const gz = 182 - (i / grassCount) * 265; // Mortal -> Spiritual -> Xuan
+    const gz = 554 - (i / grassCount) * 820; // Mortal -> Spiritual -> Xuan
     const side = i % 2 === 0 ? -1 : 1;
     const dist = 4.2 + ((i * 43) % 190) / 10;
     const gx = pathCenterXAtZ(gz) + side * dist;
@@ -749,14 +754,14 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   group.add(grassInst);
   disposables.push(grassGeo);
 
-  // Scattered Sculpted Roadside Boulders for natural terrain silhouette
+  // Scattered Sculpted Roadside Boulders across all terrestrial realms
   const boulderBuilder = new OrganicMeshBuilder();
   boulderBuilder.addSculptedBoulder(new THREE.Vector3(0, 0.25, 0), 1.4, 0.85, 1.2, 0.26, 0x3b3835, 0x736d65, 2, 19.4, true);
   const boulderGeo = boulderBuilder.build();
-  const boulderCount = 96;
+  const boulderCount = 240;
   const boulderInst = new THREE.InstancedMesh(boulderGeo, organicVertexMat, boulderCount);
   for (let i = 0; i < boulderCount; i++) {
-    const bz = 180 - (i / boulderCount) * 350;
+    const bz = 550 - (i / boulderCount) * 1360;
     const rIdx = getRealmIndexAtZ(bz);
     if (rIdx === 3) {
       gDummy.position.set(0, -500, bz);
@@ -781,7 +786,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   disposables.push(boulderGeo);
 
   // Sculpted Stone Lanterns flanking the Mortal Village path
-  for (let lz = 172; lz >= 122; lz -= 12) {
+  for (let lz = 546; lz >= 370; lz -= 16) {
     for (const side of [-4.2, 4.2]) {
       const lx = pathCenterXAtZ(lz) + side;
       const ly = groundHeightAt(lx, lz);
@@ -809,31 +814,35 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
 
   // Gnarled Mortal Valley Plum Blossom Trees
   const treeSpots = [
-    { x: -16, z: 168 },
-    { x: 15, z: 156 },
-    { x: -15, z: 138 },
-    { x: 16, z: 124 },
-    { x: -14, z: 109 },
-    { x: 14, z: 102 },
+    { x: -16, z: 536 },
+    { x: 15, z: 510 },
+    { x: -15, z: 482 },
+    { x: 16, z: 454 },
+    { x: -14, z: 426 },
+    { x: 15, z: 396 },
+    { x: -15, z: 368 },
+    { x: 14, z: 342 },
+    { x: -14, z: 318 },
+    { x: 15, z: 298 },
   ];
   treeSpots.forEach((ts, i) => {
     const tx = pathCenterXAtZ(ts.z) + ts.x;
     group.add(createGnarledTree(tx, ts.z, 0x7d3234, 0xd97268, i + 1));
   });
 
-  // Sculpted Irregular Natural Stone Path Slabs (InstancedMesh using sculpted flat rock!)
+  // Sculpted Irregular Natural Stone Path Slabs across all 1400m
   const slabBuilder = new OrganicMeshBuilder();
   slabBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 1.32, 0.14, 0.78, 0.18, 0x6f6c66, 0xa8a196, 1, 7.1, true);
   const slabGeo = slabBuilder.build();
-  const slabCount = 140;
+  const slabCount = 390;
   const slabInst = new THREE.InstancedMesh(slabGeo, organicVertexMat, slabCount);
   const slabDummy = new THREE.Object3D();
   for (let i = 0; i < slabCount; i++) {
-    const sz = 181 - i * 3.05;
+    const sz = 552 - i * 3.55;
     const sx = pathCenterXAtZ(sz) + Math.sin(i * 1.45) * 0.55;
     const sy = groundHeightAt(sx, sz);
-    const nextCx = pathCenterXAtZ(sz - 1.5);
-    const yaw = Math.atan2(nextCx - pathCenterXAtZ(sz), -1.5) + Math.sin(i * 2.1) * 0.14;
+    const nextCx = pathCenterXAtZ(sz - 1.8);
+    const yaw = Math.atan2(nextCx - pathCenterXAtZ(sz), -1.8) + Math.sin(i * 2.1) * 0.14;
     slabDummy.position.set(sx, sy + 0.02, sz);
     slabDummy.rotation.set(0, yaw, 0);
     slabDummy.scale.set(0.88 + (i % 3) * 0.14, 1, 0.85 + (i % 2) * 0.18);
@@ -847,46 +856,57 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   disposables.push(slabGeo);
 
   // Village Entry Waygate & Mortal Boundary War Relics
-  group.add(createRealmGate(148, false, false));
-  for (let i = 0; i < 6; i++) {
-    const sx = (i % 2 === 0 ? -1 : 1) * (6.2 + (i % 3) * 1.9);
-    const sz = 114 - i * 2.3;
-    group.add(createGiantSword(sx, sz, 4.4, 0.25 - (i % 2) * 0.4, 0.18, i * 0.9));
+  group.add(createRealmGate(502, false, false));
+  for (let i = 0; i < 10; i++) {
+    const sz = 352 - i * 5.8;
+    const sx = pathCenterXAtZ(sz) + (i % 2 === 0 ? -1 : 1) * (6.2 + (i % 3) * 1.9);
+    group.add(createGiantSword(sx, sz, 4.6, 0.25 - (i % 2) * 0.4, 0.18, i * 0.9));
   }
 
-  // --- POPULATE REALM 1: SPIRITUAL MOUNTAIN & JADE SECT ---
-  group.add(createRealmGate(95, true, false));
-  addGodRay(pathCenterXAtZ(76) - 2, 38, 74, 3.2, 12.0, 52, 0x9efbe6, 0.16, 0.28, -0.25);
-  addGodRay(pathCenterXAtZ(44) - 6, 48, 42, 3.5, 13.5, 56, 0xa8ffea, 0.17, 0.24, -0.32);
+  // --- POPULATE REALM 1: SPIRITUAL MOUNTAIN & JADE SECT (z = 280..0) ---
+  group.add(createRealmGate(280, true, false));
+  addGodRay(pathCenterXAtZ(242) - 2, 54, 240, 3.2, 12.5, 56, 0x9efbe6, 0.16, 0.28, -0.25);
+  addGodRay(pathCenterXAtZ(148) - 6, 68, 146, 3.5, 14.0, 60, 0xa8ffea, 0.17, 0.24, -0.32);
+  addGodRay(pathCenterXAtZ(56) + 4, 80, 54, 3.4, 13.0, 58, 0x9efbe6, 0.15, 0.22, -0.28);
 
   // Jade Pine Trees flanking Spiritual Mountain pass
   for (const pSpot of [
-    { x: -13, z: 86 },
-    { x: 14, z: 68 },
-    { x: 13, z: 34 },
-    { x: -13, z: 22 },
+    { x: -13, z: 266 },
+    { x: 14, z: 232 },
+    { x: -14, z: 196 },
+    { x: 13, z: 162 },
+    { x: -13, z: 124 },
+    { x: 14, z: 86 },
+    { x: -13, z: 54 },
+    { x: 13, z: 24 },
   ]) {
     group.add(createGnarledTree(pathCenterXAtZ(pSpot.z) + pSpot.x, pSpot.z, 0x1e4a3d, 0x4ca683, Math.abs(pSpot.z)));
   }
 
-  // Flowing Spirit Waterfall cascading down the Spiritual Mountain cliff (x = +22, z = 56)
+  // Twin Flowing Spirit Waterfalls cascading down the Spiritual Mountain cliffs
   const wfMat = createFlowingRiverMaterial(0x286e68, 0x6ce8d0, 0xd6fff6, 1.45);
-  const wfGeo = new THREE.PlaneGeometry(5.5, 24, 1, 1);
-  const wfMesh = new THREE.Mesh(wfGeo, wfMat);
-  wfMesh.position.set(pathCenterXAtZ(56) + 21, groundHeightAt(pathCenterXAtZ(56), 56) + 8.5, 56);
-  wfMesh.rotation.y = -Math.PI * 0.42;
-  wfMesh.rotation.x = 0.12;
-  group.add(wfMesh);
+  const wfGeo = new THREE.PlaneGeometry(6.5, 28, 1, 1);
+  const wfMesh1 = new THREE.Mesh(wfGeo, wfMat);
+  wfMesh1.position.set(pathCenterXAtZ(206) + 22, groundHeightAt(pathCenterXAtZ(206), 206) + 9.5, 206);
+  wfMesh1.rotation.y = -Math.PI * 0.42;
+  wfMesh1.rotation.x = 0.12;
+  group.add(wfMesh1);
+
+  const wfMesh2 = new THREE.Mesh(wfGeo, wfMat);
+  wfMesh2.position.set(pathCenterXAtZ(92) - 22, groundHeightAt(pathCenterXAtZ(92), 92) + 9.5, 92);
+  wfMesh2.rotation.y = Math.PI * 0.42;
+  wfMesh2.rotation.x = 0.12;
+  group.add(wfMesh2);
   waterfallMats.push(wfMat);
   disposables.push(wfGeo, wfMat);
 
-  // Multi-Tier Swept-Eave Jade Sect Courtyard Pavilion at z = 42
-  const sectZ = 42;
+  // Multi-Tier Swept-Eave Jade Sect Courtyard Pavilion at z = 148
+  const sectZ = 148;
   const sectCx = pathCenterXAtZ(sectZ);
   const sectBase = new THREE.Group();
-  sectBase.position.set(sectCx - 11.2, groundHeightAt(sectCx - 11.2, sectZ) - 0.1, sectZ);
+  sectBase.position.set(sectCx - 11.4, groundHeightAt(sectCx - 11.4, sectZ) - 0.1, sectZ);
   const sectPlinthBuilder = new OrganicMeshBuilder();
-  sectPlinthBuilder.addSculptedBoulder(new THREE.Vector3(0, 0.2, 0), 5.6, 1.0, 5.6, 0.1, 0x878d96, 0xe8e4dc, 2, 42, true);
+  sectPlinthBuilder.addSculptedBoulder(new THREE.Vector3(0, 0.2, 0), 5.8, 1.0, 5.8, 0.1, 0x878d96, 0xe8e4dc, 2, 148, true);
   const sectPlinthGeo = sectPlinthBuilder.build();
   disposables.push(sectPlinthGeo);
   const sectPlinth = new THREE.Mesh(sectPlinthGeo, organicVertexMat);
@@ -917,19 +937,37 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   sectBase.add(sectRoof2);
   group.add(sectBase);
 
+  // Secondary Outer Mountain Watch-Pavilion at z = 68
+  const watchCx = pathCenterXAtZ(68) + 12.2;
+  const watchG = new THREE.Group();
+  watchG.position.set(watchCx, groundHeightAt(watchCx, 68) - 0.1, 68);
+  for (const px of [-2.4, 2.4]) {
+    for (const pz of [-2.4, 2.4]) {
+      const p = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+      p.scale.set(0.42, 4.4, 0.42);
+      p.position.set(px, 2.4, pz);
+      watchG.add(p);
+    }
+  }
+  const watchRoof = new THREE.Mesh(sweptRoofGeo, jadeMat);
+  watchRoof.scale.set(1.5, 1.1, 1.5);
+  watchRoof.position.y = 4.6;
+  watchG.add(watchRoof);
+  group.add(watchG);
+
   // Hovering Spirit Sword Array beside Sect Hall
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2;
-    const sx = sectCx + Math.cos(angle) * 7.5;
-    const sz = 44 + Math.sin(angle) * 6.5;
+    const sx = sectCx + Math.cos(angle) * 7.8;
+    const sz = sectZ + 2 + Math.sin(angle) * 6.8;
     const swordG = createGiantSword(sx, sz, 4.4, 0.1, -0.1, angle);
     swordG.position.y += 2.8;
     floatingSwords.push(swordG);
     group.add(swordG);
   }
 
-  // Curved Bamboo Grove + Overhead Leaf Canopies in Spiritual Realm (z = 92 to 10)
-  const bambooCount = 190;
+  // Curved Bamboo Grove + Overhead Leaf Canopies across Spiritual Realm (z = 272 to 12)
+  const bambooCount = 420;
   const bambooBuilder = new OrganicMeshBuilder();
   bambooBuilder.addTube(
     [
@@ -946,7 +984,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const bambooInst = new THREE.InstancedMesh(bambooGeo, organicFoliageMat, bambooCount);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < bambooCount; i++) {
-    const bz = 12 + ((i * 79) % 80);
+    const bz = 14 + ((i * 79) % 256);
     const side = i % 2 === 0 ? -1 : 1;
     const offset = 7.5 + ((i * 37) % 24);
     const bx = pathCenterXAtZ(bz) + side * offset;
@@ -968,10 +1006,10 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const leafClusterBuilder = new OrganicMeshBuilder();
   leafClusterBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 2.8, 0.72, 2.6, 0.34, 0x265c44, 0x67c294, 2, 9.3);
   const leafClusterGeo = leafClusterBuilder.build();
-  const canopyCount = 46;
+  const canopyCount = 96;
   const bambooCanopyInst = new THREE.InstancedMesh(leafClusterGeo, organicFoliageMat, canopyCount);
   for (let i = 0; i < canopyCount; i++) {
-    const bz = 14 + (i / canopyCount) * 76;
+    const bz = 16 + (i / canopyCount) * 250;
     const side = i % 2 === 0 ? -1 : 1;
     const bx = pathCenterXAtZ(bz) + side * (9.5 + ((i * 29) % 16));
     const by = groundHeightAt(bx, bz) + 9.5 + (i % 3) * 1.4;
@@ -986,16 +1024,19 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   group.add(bambooCanopyInst);
   disposables.push(leafClusterGeo);
 
-  // --- POPULATE REALM 2: XUAN ABYSS, ANCIENT BATTLEFIELD & WAR RUINS ---
-  group.add(createRealmGate(5, true, false));
-  addGodRay(pathCenterXAtZ(-34) + 14, 48, -34, 3.8, 15.0, 62, 0x8ea6ff, 0.14, 0.18, 0.25);
+  // --- POPULATE REALM 2: XUAN ABYSS, ANCIENT BATTLEFIELD & WAR RUINS (z = 0..-280) ---
+  group.add(createRealmGate(0, true, false));
+  addGodRay(pathCenterXAtZ(-96) + 14, 96, -96, 4.0, 16.0, 68, 0x8ea6ff, 0.14, 0.18, 0.25);
+  addGodRay(pathCenterXAtZ(-204) - 10, 108, -204, 4.0, 16.0, 68, 0x9b8eff, 0.13, 0.2, -0.22);
 
   const colossalSwords = [
-    { x: -12, z: -18, h: 17, tx: 0.22, tz: -0.18, yaw: 0.4 },
-    { x: 14, z: -27, h: 21, tx: -0.15, tz: 0.26, yaw: 1.2 },
-    { x: -15, z: -42, h: 19, tx: 0.18, tz: 0.14, yaw: -0.6 },
-    { x: 13, z: -55, h: 15, tx: -0.25, tz: -0.22, yaw: 0.8 },
-    { x: -10, z: -70, h: 14, tx: 0.12, tz: 0.28, yaw: 2.1 },
+    { x: -11, z: -24, h: 17, tx: 0.22, tz: -0.18, yaw: 0.4 },
+    { x: 13, z: -56, h: 22, tx: -0.15, tz: 0.26, yaw: 1.2 },
+    { x: -13, z: -92, h: 20, tx: 0.18, tz: 0.14, yaw: -0.6 },
+    { x: 12, z: -128, h: 18, tx: -0.25, tz: -0.22, yaw: 0.8 },
+    { x: -12, z: -164, h: 23, tx: 0.16, tz: 0.22, yaw: 1.6 },
+    { x: 13, z: -202, h: 19, tx: -0.18, tz: -0.16, yaw: -0.9 },
+    { x: -10, z: -242, h: 16, tx: 0.12, tz: 0.28, yaw: 2.1 },
   ];
   for (const s of colossalSwords) {
     const cx = pathCenterXAtZ(s.z);
@@ -1003,8 +1044,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   }
 
   // Tattered War Banners & Broken Chariot Wheels along the Xuan Ancient Battlefield
-  for (let b = 0; b < 8; b++) {
-    const bz = -10 - b * 8.5;
+  for (let b = 0; b < 18; b++) {
+    const bz = -16 - b * 14.0;
     const side = b % 2 === 0 ? -1 : 1;
     const bx = pathCenterXAtZ(bz) + side * (7.2 + (b % 3) * 1.4);
     const by = groundHeightAt(bx, bz);
@@ -1031,11 +1072,12 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(bg);
   }
 
-  // --- POPULATE REALM 3: SHATTERED IMMORTAL COSMOS (OUTER SPACE PALACES & SCULPTED FLOATING ISLANDS) ---
-  group.add(createRealmGate(-85, false, true));
-  addGodRay(pathCenterXAtZ(-126), 88, -126, 4.0, 17.5, 68, 0x9fc4ff, 0.14, 0.28, -0.2);
+  // --- POPULATE REALM 3: SHATTERED IMMORTAL COSMOS (OUTER SPACE PALACES & SCULPTED FLOATING ISLANDS, z = -280..-560) ---
+  group.add(createRealmGate(-280, false, true));
+  addGodRay(pathCenterXAtZ(-365), 135, -365, 4.2, 18.0, 74, 0x9fc4ff, 0.14, 0.28, -0.2);
+  addGodRay(pathCenterXAtZ(-475), 148, -475, 4.2, 18.0, 74, 0xffe09c, 0.13, 0.24, 0.22);
 
-  // Sculpted Floating Asteroid Roots beneath the Outer Space Islands (no inverted cone clipping!)
+  // Sculpted Floating Asteroid Roots beneath the Outer Space Islands
   const islandRootBuilder = new OrganicMeshBuilder();
   islandRootBuilder.addSculptedBoulder(new THREE.Vector3(0, -5.0, 0), 14.5, 4.2, 11.5, 0.22, 0x1d233b, 0x3b4469, 2, 17.4, false);
   islandRootBuilder.addSculptedBoulder(new THREE.Vector3(-4.0, -9.8, 1.2), 6.2, 5.8, 5.4, 0.28, 0x121526, 0x262d47, 2, 21.8, false);
@@ -1043,7 +1085,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const islandRootGeo = islandRootBuilder.build();
   disposables.push(islandRootGeo);
 
-  for (let iz = -98; iz >= -168; iz -= 14) {
+  for (let iz = -296; iz >= -548; iz -= 14) {
     const cx = pathCenterXAtZ(iz);
     const baseY = groundHeightAt(cx, iz);
     const rootMesh = new THREE.Mesh(islandRootGeo, organicVertexMat);
@@ -1052,16 +1094,19 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(rootMesh);
   }
 
-  // Cleaved & Tilted Ruined Immortal Palace Courtyard in Outer Space (z = -108)
-  {
-    const px = pathCenterXAtZ(-108) + 12.5;
-    const py = groundHeightAt(px, -108);
+  // Two Cleaved & Tilted Ruined Immortal Palace Courtyards in Outer Space (z = -345 & z = -485)
+  for (const palaceSpec of [
+    { z: -345, ox: 12.5, rotY: -0.35, rotZ: -0.14 },
+    { z: -485, ox: -12.5, rotY: 0.42, rotZ: 0.16 },
+  ]) {
+    const px = pathCenterXAtZ(palaceSpec.z) + palaceSpec.ox;
+    const py = groundHeightAt(px, palaceSpec.z);
     const palace = new THREE.Group();
-    palace.position.set(px, py - 0.2, -108);
-    palace.rotation.set(0.08, -0.35, -0.14);
+    palace.position.set(px, py - 0.2, palaceSpec.z);
+    palace.rotation.set(0.08, palaceSpec.rotY, palaceSpec.rotZ);
 
     const pb = new OrganicMeshBuilder();
-    pb.addSculptedBoulder(new THREE.Vector3(0, -0.8, 0), 6.5, 1.5, 6.5, 0.14, 0x2a314d, 0xd8dce8, 2, 108, true);
+    pb.addSculptedBoulder(new THREE.Vector3(0, -0.8, 0), 6.5, 1.5, 6.5, 0.14, 0x2a314d, 0xd8dce8, 2, Math.abs(palaceSpec.z), true);
     const pGeo = pb.build();
     disposables.push(pGeo);
     palace.add(new THREE.Mesh(pGeo, organicVertexMat));
@@ -1085,9 +1130,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(palace);
   }
 
-  // Gilded Immortal Bell Pavilion (cracked & floating at z = -132)
-  const bellZ = -132;
-  const bellCx = pathCenterXAtZ(bellZ) - 10;
+  // Gilded Immortal Bell Pavilion (cracked & floating at z = -420)
+  const bellZ = -420;
+  const bellCx = pathCenterXAtZ(bellZ) - 10.5;
   const bellG = new THREE.Group();
   bellG.position.set(bellCx, groundHeightAt(bellCx, bellZ) - 0.1, bellZ);
   const bellBase = new THREE.Mesh(cylGeo, marbleMat);
@@ -1117,16 +1162,16 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   astBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 2.4, 1.3, 2.1, 0.28, 0x1f2542, 0x737fa3, 2, 44.1);
   const astGeo = astBuilder.build();
   disposables.push(astGeo);
-  for (let f = 0; f < 16; f++) {
-    const fz = -94 - f * 5.2;
+  for (let f = 0; f < 36; f++) {
+    const fz = -292 - f * 7.2;
     const side = f % 2 === 0 ? -1 : 1;
-    const fx = pathCenterXAtZ(fz) + side * (22 + (f % 4) * 5.5);
-    const fy = groundHeightAt(pathCenterXAtZ(fz), fz) + ((f % 3) - 1) * 5.8;
+    const fx = pathCenterXAtZ(fz) + side * (22 + (f % 4) * 5.8);
+    const fy = groundHeightAt(pathCenterXAtZ(fz), fz) + ((f % 3) - 1) * 6.2;
     const frag = new THREE.Group();
     frag.position.set(fx, fy, fz);
     frag.rotation.set(f * 0.4, f * 0.8, f * 0.25);
     const rock = new THREE.Mesh(astGeo, organicVertexMat);
-    rock.scale.setScalar(0.75 + (f % 3) * 0.35);
+    rock.scale.setScalar(0.75 + (f % 3) * 0.38);
     frag.add(rock);
     if (f % 2 === 0) {
       const brokenStump = new THREE.Mesh(cylGeo, jadeMat);
@@ -1137,12 +1182,12 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(frag);
   }
 
-  // --- POPULATE REALM 4: DIVINE APEX COLONNADE & ASCENSION ALTAR ---
-  group.add(createRealmGate(-175, false, true));
-  addGodRay(APEX_ALTAR_X, 118, APEX_ALTAR_Z, 4.5, 22.0, 82, 0xffe8a6, 0.2, 0.15, -0.1);
+  // --- POPULATE REALM 4: DIVINE APEX COLONNADE & ASCENSION ALTAR (z = -560..-860) ---
+  group.add(createRealmGate(-560, false, true));
+  addGodRay(APEX_ALTAR_X, 195, APEX_ALTAR_Z, 5.5, 25.0, 96, 0xffe8a6, 0.2, 0.15, -0.1);
 
-  for (let pz = -188; pz >= -226; pz -= 12) {
-    for (const side of [-8.5, 8.5]) {
+  for (let pz = -588; pz >= -816; pz -= 18) {
+    for (const side of [-8.8, 8.8]) {
       const px = pathCenterXAtZ(pz) + side;
       const py = groundHeightAt(px, pz);
       const pGroup = new THREE.Group();
@@ -1167,7 +1212,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     }
   }
 
-  // Apex Ascension Altar & Celestial Astrolabe Rings at (0, y, -242)
+  // Apex Ascension Altar & Celestial Astrolabe Rings at (0, y, -840)
   const apexY = groundHeightAt(APEX_ALTAR_X, APEX_ALTAR_Z);
   const apexGroup = new THREE.Group();
   apexGroup.position.set(APEX_ALTAR_X, apexY - 0.1, APEX_ALTAR_Z);
@@ -1183,7 +1228,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   dais2.position.y = 1.15;
   apexGroup.add(dais2);
 
-  const beaconGeo = new THREE.CylinderGeometry(1.1, 2.4, 180, 16, 1, true);
+  const beaconGeo = new THREE.CylinderGeometry(1.3, 2.8, 280, 16, 1, true);
   const beaconMat = new THREE.MeshBasicMaterial({
     color: 0xffe8a3,
     transparent: true,
@@ -1193,7 +1238,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     depthWrite: false,
   });
   const beaconMesh = new THREE.Mesh(beaconGeo, beaconMat);
-  beaconMesh.position.y = 91;
+  beaconMesh.position.y = 140;
   apexGroup.add(beaconMesh);
   disposables.push(beaconGeo, beaconMat);
 
@@ -1217,9 +1262,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   }
   group.add(apexGroup);
 
-  // --- SCULPTED ORGANIC XIANXIA KARST MOUNTAIN PEAKS (INSTANCED, NO 6-SIDED CONES!) ---
+  // --- SCULPTED ORGANIC XIANXIA KARST MOUNTAIN PEAKS (INSTANCED) ---
   const karstBuilder = new OrganicMeshBuilder();
-  // Main towering organic limestone spire + shoulder crag + base ridge
   karstBuilder.addTube(
     [
       new THREE.Vector3(0, 0, 0),
@@ -1236,7 +1280,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   karstBuilder.addSculptedBoulder(new THREE.Vector3(4.4, 5.0, -2.0), 4.2, 7.2, 4.0, 0.26, 0x45413c, 0x736c63, 2, 6.7);
   const spireGeo = karstBuilder.build();
 
-  const spireCount = 128;
+  const spireCount = 260;
   const spireMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     bumpMap: textures.stoneBump,
@@ -1249,7 +1293,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const spireInst = new THREE.InstancedMesh(spireGeo, spireMat, spireCount);
   const sColor = new THREE.Color();
   for (let i = 0; i < spireCount; i++) {
-    const sz = 188 - (i / spireCount) * 448;
+    const sz = 568 - (i / spireCount) * 1428;
     const rIdx = getRealmIndexAtZ(sz);
     const side = i % 2 === 0 ? -1 : 1;
     if (rIdx === 3) {
@@ -1261,8 +1305,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       spireInst.setColorAt(i, sColor);
       continue;
     }
-    const minDist = rIdx === 2 ? 46 : 28;
-    const distOut = minDist + ((i * 53) % 34);
+    const minDist = rIdx === 2 ? 48 : 30;
+    const distOut = minDist + ((i * 53) % 36);
     const sx = pathCenterXAtZ(sz) + side * distOut;
     const sy = groundHeightAt(sx, sz) - 6;
     dummy.position.set(sx, sy, sz);

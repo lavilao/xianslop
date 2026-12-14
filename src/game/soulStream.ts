@@ -16,8 +16,8 @@ export interface SoulStreamSystem {
   dispose: () => void;
 }
 
-const STREAM_PARTICLES = 1350;
-const AMBIENT_MOTES = 420;
+const STREAM_PARTICLES = 2400;
+const AMBIENT_MOTES = 460;
 const BURST_POOL_SIZE = 160;
 
 export function createSoulStreamSystem(): SoulStreamSystem {
@@ -29,7 +29,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   const curve = new THREE.CatmullRomCurve3(curvePts, false, 'catmullrom', 0.5);
 
   // Subtle glowing spirit-ribbon core line beneath the souls for readable horizon guidance
-  const ribbonGeo = new THREE.TubeGeometry(curve, 220, 0.11, 5, false);
+  const ribbonGeo = new THREE.TubeGeometry(curve, 520, 0.12, 5, false);
   const ribbonMat = new THREE.MeshBasicMaterial({
     color: 0x9efbe6,
     transparent: true,
@@ -58,8 +58,8 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     const t = i / STREAM_PARTICLES;
     progressArr[i] = t;
     phaseArr[i] = ((i * 1.6180339) % 1) * Math.PI * 2;
-    radiusArr[i] = 0.28 + ((i * 73) % 100) / 100 * 1.25;
-    speedArr[i] = 0.011 + ((i * 29) % 100) / 100 * 0.008;
+    radiusArr[i] = 0.28 + ((i * 73) % 100) / 100 * 1.3;
+    speedArr[i] = 0.0038 + ((i * 29) % 100) / 100 * 0.0028;
     sizes[i] = 0.55 + ((i * 41) % 100) / 100 * 1.15;
 
     curve.getPointAt(t, tmpPos);

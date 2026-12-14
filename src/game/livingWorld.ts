@@ -357,14 +357,17 @@ export function buildLivingWorld(): LivingWorldRig {
   }
 
   // =========================================================================
-  // 1. REALM 0: MORTALS ON THEIR CHORES & SHENDAOIST PREACHER
+  // 1. REALM 0: MORTALS ON THEIR CHORES & SHENDAOIST PREACHERS (z = 560..280)
   // =========================================================================
   const villagerChoreSpots = [
-    { x: -6.8, z: 168, ax: 0, az: 1, range: 6.5, speed: 1.5, hasPole: true },
-    { x: 7.4, z: 158, ax: 0.2, az: 1, range: 7.0, speed: 1.3, hasPole: true },
-    { x: -7.8, z: 146, ax: 1, az: 0.2, range: 3.2, speed: 1.1, hasPole: false },
-    { x: 8.4, z: 136, ax: 0, az: 1, range: 5.5, speed: 1.6, hasPole: true },
-    { x: -8.6, z: 123, ax: 0.4, az: 0.9, range: 4.5, speed: 1.2, hasPole: false },
+    { x: -6.8, z: 538, ax: 0, az: 1, range: 6.5, speed: 1.5, hasPole: true },
+    { x: 7.4, z: 522, ax: 0.2, az: 1, range: 7.0, speed: 1.3, hasPole: true },
+    { x: -7.8, z: 498, ax: 1, az: 0.2, range: 3.4, speed: 1.1, hasPole: false },
+    { x: 8.4, z: 472, ax: 0, az: 1, range: 6.0, speed: 1.55, hasPole: true },
+    { x: -8.2, z: 446, ax: 0.4, az: 0.9, range: 5.0, speed: 1.25, hasPole: false },
+    { x: 7.6, z: 422, ax: 0, az: 1, range: 6.2, speed: 1.4, hasPole: true },
+    { x: -7.4, z: 396, ax: 0.3, az: 0.9, range: 4.5, speed: 1.3, hasPole: false },
+    { x: 8.2, z: 372, ax: 0, az: 1, range: 5.5, speed: 1.5, hasPole: true },
   ];
   villagerChoreSpots.forEach((v, idx) => {
     const cx = pathCenterXAtZ(v.z) + v.x;
@@ -402,10 +405,7 @@ export function buildLivingWorld(): LivingWorldRig {
     });
   });
 
-  // Sculpted Rice & Tea Terraces with Farmer
-  const terraceZ = 150;
-  const terraceX = pathCenterXAtZ(terraceZ) + 16;
-  const terraceY = groundHeightAt(terraceX, terraceZ);
+  // Sculpted Rice & Tea Terraces with Farmers
   const terraceBuilder = new OrganicMeshBuilder();
   for (let t = 0; t < 3; t++) {
     terraceBuilder.addSculptedBoulder(
@@ -423,25 +423,29 @@ export function buildLivingWorld(): LivingWorldRig {
   }
   const terraceGeo = terraceBuilder.build();
   disposables.push(terraceGeo);
-  const terraceMesh = new THREE.Mesh(terraceGeo, yaoMat);
-  terraceMesh.position.set(terraceX, terraceY, terraceZ);
-  group.add(terraceMesh);
+  for (const tz of [488, 384]) {
+    const tx = pathCenterXAtZ(tz) + (tz === 488 ? 16 : -16);
+    const ty = groundHeightAt(tx, tz);
+    const terraceMesh = new THREE.Mesh(terraceGeo, yaoMat);
+    terraceMesh.position.set(tx, ty, tz);
+    group.add(terraceMesh);
 
-  const farmer = createFigure(mortalTunicMat, mortalApronMat, true, strawMat, 1.0);
-  farmer.position.set(terraceX + 0.5, terraceY + 0.9, terraceZ + 1.5);
-  group.add(farmer);
-  walkers.push({
-    mesh: farmer,
-    originX: terraceX + 0.5,
-    originZ: terraceZ + 1.5,
-    axisX: 0,
-    axisZ: 1,
-    range: 3.0,
-    speed: 0.9,
-    phase: 0.5,
-  });
+    const farmer = createFigure(mortalTunicMat, mortalApronMat, true, strawMat, 1.0);
+    farmer.position.set(tx + 0.5, ty + 0.9, tz + 1.5);
+    group.add(farmer);
+    walkers.push({
+      mesh: farmer,
+      originX: tx + 0.5,
+      originZ: tz + 1.5,
+      axisX: 0,
+      axisZ: 1,
+      range: 3.0,
+      speed: 0.9,
+      phase: tz * 0.1,
+    });
+  }
 
-  // Shendaoist Preacher Shrine + Kneeling Listeners
+  // Shendaoist Preacher Shrines + Kneeling Listeners
   function createShendaoPreacherShrine(x: number, z: number) {
     const y = groundHeightAt(x, z);
     const altar = new THREE.Group();
@@ -489,27 +493,32 @@ export function buildLivingWorld(): LivingWorldRig {
     group.add(altar);
     preachers.push({ wheel, scrolls, preacher, baseY: 0.72 });
   }
-  createShendaoPreacherShrine(pathCenterXAtZ(160) - 8.8, 160);
-  createShendaoPreacherShrine(pathCenterXAtZ(84) + 8.6, 84);
+  createShendaoPreacherShrine(pathCenterXAtZ(524) - 8.8, 524);
+  createShendaoPreacherShrine(pathCenterXAtZ(410) + 9.2, 410);
+  createShendaoPreacherShrine(pathCenterXAtZ(254) + 8.6, 254);
 
   // =========================================================================
-  // 2. REALM 1: SECT DISCIPLES DRILLING & YAO VS CULTIVATORS SKIRMISHES
+  // 2. REALM 1: SECT DISCIPLES DRILLING & YAO VS CULTIVATORS SKIRMISHES (z = 280..0)
   // =========================================================================
-  const sectFormationZ = 48;
-  const sectCx = pathCenterXAtZ(sectFormationZ) - 6.8;
-  for (let i = 0; i < 6; i++) {
-    const col = i % 3;
-    const row = Math.floor(i / 3);
-    const dx = sectCx + (col - 1) * 2.1;
-    const dz = sectFormationZ + row * 2.4;
-    const dy = groundHeightAt(dx, dz);
-    const disciple = createFigure(sectRobeMat, sectTrimMat, false, strawMat, 0.98);
-    disciple.position.set(dx, dy, dz);
-    const sword = createSpiritSword(0x5cffc8);
-    sword.position.set(0.65, 1.5, 0.25);
-    disciple.add(sword);
-    group.add(disciple);
-    sectDisciples.push({ group: disciple, sword, baseY: dy, phase: i * 0.45 });
+  for (const formation of [
+    { z: 162, ox: -7.2 },
+    { z: 82, ox: 7.0 },
+  ]) {
+    const sectCx = pathCenterXAtZ(formation.z) + formation.ox;
+    for (let i = 0; i < 6; i++) {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const dx = sectCx + (col - 1) * 2.1;
+      const dz = formation.z + row * 2.4;
+      const dy = groundHeightAt(dx, dz);
+      const disciple = createFigure(sectRobeMat, sectTrimMat, false, strawMat, 0.98);
+      disciple.position.set(dx, dy, dz);
+      const sword = createSpiritSword(0x5cffc8);
+      sword.position.set(0.65, 1.5, 0.25);
+      disciple.add(sword);
+      group.add(disciple);
+      sectDisciples.push({ group: disciple, sword, baseY: dy, phase: i * 0.45 + formation.z * 0.05 });
+    }
   }
 
   function addDuel(
@@ -552,26 +561,28 @@ export function buildLivingWorld(): LivingWorldRig {
     });
   }
 
-  {
+  for (const sk of [
+    { z: 228, ox: -6.8, cA: 0x5cffc8, cB: 0xff5a36, ph: 0.2 },
+    { z: 186, ox: 7.4, cA: 0x74d7ff, cB: 0xff4060, ph: 1.4 },
+    { z: 108, ox: -7.6, cA: 0x5cffc8, cB: 0xff5a36, ph: 2.3 },
+    { z: 36, ox: 7.6, cA: 0x74d7ff, cB: 0xff4060, ph: 1.9 },
+  ]) {
     const cult = createFigure(sectRobeMat, sectTrimMat, false, strawMat, 1.08);
-    cult.add(createSpiritSword(0x5cffc8));
-    const yao = createYaoWarrior(1.45);
-    addDuel(cult, yao, 76, -6.8, 0.0, 2.5, 2.2, 0x5cffc8, 0xff5a36, 0.2);
-  }
-  {
-    const cult = createFigure(sectRobeMat, sectTrimMat, false, strawMat, 1.08);
-    cult.add(createSpiritSword(0x74d7ff));
-    const yao = createYaoWarrior(1.48);
-    addDuel(cult, yao, 25, 7.6, 0.0, 2.8, 2.5, 0x74d7ff, 0xff4060, 1.9);
+    cult.add(createSpiritSword(sk.cA));
+    const yao = createYaoWarrior(1.46);
+    addDuel(cult, yao, sk.z, sk.ox, 0.0, 2.7, 2.3, sk.cA, sk.cB, sk.ph);
   }
 
   // =========================================================================
-  // 3. REALM 2: XIANDAOISTS VS MODAOISTS + ANIMATED UNDERWORLD & ABYSS VISTAS
+  // 3. REALM 2: XIANDAOISTS VS MODAOISTS + 240M UNDERWORLD & ABYSS VISTAS (z = 0..-280)
   // =========================================================================
   const xianMoSpots = [
-    { z: -18, ox: 6.2, hy: 1.8, ph: 0.4 },
-    { z: -38, ox: -7.0, hy: 2.6, ph: 1.7 },
-    { z: -64, ox: 7.2, hy: 2.4, ph: 2.9 },
+    { z: -28, ox: 6.4, hy: 1.8, ph: 0.4 },
+    { z: -76, ox: -7.0, hy: 2.6, ph: 1.7 },
+    { z: -124, ox: 6.8, hy: 2.2, ph: 2.5 },
+    { z: -172, ox: -6.8, hy: 2.8, ph: 0.9 },
+    { z: -222, ox: 7.2, hy: 2.4, ph: 2.9 },
+    { z: -258, ox: -6.4, hy: 2.6, ph: 1.3 },
   ];
   for (const d of xianMoSpots) {
     const xian = createFigure(xianRobeMat, sectRobeMat, false, shendaoGoldMat, 1.15);
@@ -587,41 +598,43 @@ export function buildLivingWorld(): LivingWorldRig {
     addDuel(xian, modao, d.z, d.ox, d.hy, 3.2, 2.8, 0x7ef9ff, 0xe82e6b, d.ph);
   }
 
-  // UNDERWORLD VISTA (East Chasm): Animated Yellow Springs River + Swept Stone Naihe Arch Bridge + Ferries + Spider Lilies
-  const underworldBaseY = groundHeightAt(pathCenterXAtZ(-28), -28) - 6.8;
-  const riverPlane = new THREE.Mesh(new THREE.PlaneGeometry(18, 86, 1, 1), yellowSpringsMat);
+  // UNDERWORLD VISTA (East Chasm): 240m Animated Yellow Springs River + Swept Stone Naihe Arch Bridges + Ferries
+  const underworldBaseY = groundHeightAt(pathCenterXAtZ(-140), -140) - 7.5;
+  const riverPlane = new THREE.Mesh(new THREE.PlaneGeometry(22, 244, 1, 1), yellowSpringsMat);
   riverPlane.rotation.x = -Math.PI / 2;
-  riverPlane.position.set(pathCenterXAtZ(-42) + 18.5, underworldBaseY, -42);
+  riverPlane.position.set(pathCenterXAtZ(-140) + 19.5, underworldBaseY, -140);
   group.add(riverPlane);
   disposables.push(riverPlane.geometry);
 
   // Sculpted Curved Stone Naihe Arch Bridge
-  const bridgeGroup = new THREE.Group();
-  const bridgeX = pathCenterXAtZ(-26) + 18.5;
-  bridgeGroup.position.set(bridgeX, underworldBaseY + 1.2, -26);
   const bridgeBuilder = new OrganicMeshBuilder();
   const bridgeSpanPts: THREE.Vector3[] = [];
   for (let i = 0; i <= 12; i++) {
     const u = i / 12 - 0.5;
-    bridgeSpanPts.push(new THREE.Vector3(u * 15.0, Math.cos(u * Math.PI) * 2.8, 0));
+    bridgeSpanPts.push(new THREE.Vector3(u * 16.0, Math.cos(u * Math.PI) * 3.0, 0));
   }
   bridgeBuilder.addCurvedRibOrBlade(
     bridgeSpanPts,
-    () => 1.7,
-    () => 0.42,
+    () => 1.75,
+    () => 0.44,
     new THREE.Vector3(0, 1, 0),
     (t, out) => out.setHex(0x3a4054).lerp(new THREE.Color(0x6e788f), 1 - Math.abs(t - 0.5) * 1.4)
   );
-  for (const rz of [-1.45, 1.45]) {
+  for (const rz of [-1.5, 1.5]) {
     const railPts = bridgeSpanPts.map((p) => new THREE.Vector3(p.x, p.y + 0.85, rz));
     bridgeBuilder.addTube(railPts, () => 0.14, (_t, _a, out) => out.setHex(0x80303a), 6);
   }
   const bridgeGeo = bridgeBuilder.build();
   disposables.push(bridgeGeo);
-  bridgeGroup.add(new THREE.Mesh(bridgeGeo, naiheStoneMat));
-  group.add(bridgeGroup);
+  for (const bz of [-88, -196]) {
+    const bridgeGroup = new THREE.Group();
+    const bridgeX = pathCenterXAtZ(bz) + 19.5;
+    bridgeGroup.position.set(bridgeX, underworldBaseY + 1.2, bz);
+    bridgeGroup.add(new THREE.Mesh(bridgeGeo, naiheStoneMat));
+    group.add(bridgeGroup);
+  }
 
-  // Sculpted Ghostly Soul Ferry Boats
+  // Sculpted Ghostly Soul Ferry Boats cruising the 240m Yellow Springs
   const boatBuilder = new OrganicMeshBuilder();
   boatBuilder.addTube(
     [
@@ -637,7 +650,7 @@ export function buildLivingWorld(): LivingWorldRig {
   const boatGeo = boatBuilder.build();
   disposables.push(boatGeo);
 
-  for (let f = 0; f < 2; f++) {
+  for (let f = 0; f < 4; f++) {
     const fg = new THREE.Group();
     const hull = new THREE.Mesh(boatGeo, woodMat);
     fg.add(hull);
@@ -648,9 +661,10 @@ export function buildLivingWorld(): LivingWorldRig {
     const boatman = createFigure(modaoRobeMat, naiheStoneMat, true, strawMat, 0.9);
     boatman.position.set(0, 0.28, -0.9);
     fg.add(boatman);
-    fg.position.set(bridgeX - 2.2 + f * 4.0, underworldBaseY + 0.25, -20 - f * 30);
+    const startZ = -32 - f * 52;
+    fg.position.set(pathCenterXAtZ(startZ) + 17.5 + (f % 2) * 3.8, underworldBaseY + 0.25, startZ);
     group.add(fg);
-    ferryBoats.push({ group: fg, zStart: -12, zEnd: -74, speed: 2.2 + f * 0.6, phase: f * 14 });
+    ferryBoats.push({ group: fg, zStart: -24, zEnd: -252, speed: 2.6 + (f % 2) * 0.7, phase: f * 38 });
   }
 
   // Organic Spider-Lily Clusters dotting the Yellow Springs banks
@@ -666,9 +680,9 @@ export function buildLivingWorld(): LivingWorldRig {
   }
   const lilyGeo = lilyBuilder.build();
   disposables.push(lilyGeo);
-  for (let l = 0; l < 18; l++) {
-    const lz = -10 - l * 3.8;
-    const lx = pathCenterXAtZ(lz) + 17.5 + (l % 2) * 14;
+  for (let l = 0; l < 36; l++) {
+    const lz = -24 - l * 6.4;
+    const lx = pathCenterXAtZ(lz) + 17.5 + (l % 2) * 15;
     const ly = underworldBaseY + 0.5;
     const lily = new THREE.Mesh(lilyGeo, spiderLilyMat);
     lily.position.set(lx, ly, lz);
@@ -676,11 +690,11 @@ export function buildLivingWorld(): LivingWorldRig {
     group.add(lily);
   }
 
-  // ABYSSAL RIFT VISTA (West Chasm): Animated Demon Rift + Sculpted Chained Abyssal Spires
-  const abyssBaseY = underworldBaseY - 1.2;
-  const abyssRift = new THREE.Mesh(new THREE.PlaneGeometry(18, 82, 1, 1), abyssLavaMat);
+  // ABYSSAL RIFT VISTA (West Chasm): 240m Animated Demon Rift + Sculpted Chained Abyssal Spires
+  const abyssBaseY = underworldBaseY - 1.4;
+  const abyssRift = new THREE.Mesh(new THREE.PlaneGeometry(22, 240, 1, 1), abyssLavaMat);
   abyssRift.rotation.x = -Math.PI / 2;
-  abyssRift.position.set(pathCenterXAtZ(-44) - 21.5, abyssBaseY, -44);
+  abyssRift.position.set(pathCenterXAtZ(-140) - 22.0, abyssBaseY, -140);
   group.add(abyssRift);
   disposables.push(abyssRift.geometry);
 
@@ -694,9 +708,9 @@ export function buildLivingWorld(): LivingWorldRig {
   const abyssSpireGeo = abyssSpireBuilder.build();
   disposables.push(abyssSpireGeo);
 
-  for (let p = 0; p < 5; p++) {
-    const pz = -16 - p * 13;
-    const px = pathCenterXAtZ(pz) - 20.5 - (p % 2) * 3;
+  for (let p = 0; p < 10; p++) {
+    const pz = -28 - p * 23;
+    const px = pathCenterXAtZ(pz) - 21.0 - (p % 2) * 3.5;
     const spire = new THREE.Mesh(abyssSpireGeo, demonOrganicMat);
     spire.position.set(px, abyssBaseY - 0.5, pz);
     spire.rotation.z = (p % 2 === 0 ? 1 : -1) * 0.2;
@@ -908,10 +922,12 @@ export function buildLivingWorld(): LivingWorldRig {
     });
   }
 
-  createDeadDemonGodTitan(pathCenterXAtZ(-114) - 19, groundHeightAt(pathCenterXAtZ(-114), -114) + 5.5, -114, 2.1, 0.22, 0.72, -0.16, 'skull_ribs');
-  createDeadDemonGodTitan(pathCenterXAtZ(-130) + 19, groundHeightAt(pathCenterXAtZ(-130), -130) + 5.0, -130, 2.0, -0.32, -0.65, 0.38, 'severed_claw');
-  createDeadDemonGodTitan(pathCenterXAtZ(-148) - 21, groundHeightAt(pathCenterXAtZ(-148), -148) + 8.5, -148, 2.35, 0.16, 0.52, 0.2, 'impaled_sovereign');
-  createDeadDemonGodTitan(pathCenterXAtZ(-164) + 22, groundHeightAt(pathCenterXAtZ(-164), -164) + 10.5, -164, 1.95, 0.35, -0.85, -0.28, 'void_wyrm');
+  createDeadDemonGodTitan(pathCenterXAtZ(-314) - 21, groundHeightAt(pathCenterXAtZ(-314), -314) + 6.0, -314, 2.2, 0.22, 0.72, -0.16, 'skull_ribs');
+  createDeadDemonGodTitan(pathCenterXAtZ(-358) + 20, groundHeightAt(pathCenterXAtZ(-358), -358) + 5.5, -358, 2.1, -0.32, -0.65, 0.38, 'severed_claw');
+  createDeadDemonGodTitan(pathCenterXAtZ(-404) - 22, groundHeightAt(pathCenterXAtZ(-404), -404) + 9.0, -404, 2.45, 0.16, 0.52, 0.2, 'impaled_sovereign');
+  createDeadDemonGodTitan(pathCenterXAtZ(-452) + 23, groundHeightAt(pathCenterXAtZ(-452), -452) + 10.0, -452, 2.05, 0.35, -0.85, -0.28, 'void_wyrm');
+  createDeadDemonGodTitan(pathCenterXAtZ(-496) - 21, groundHeightAt(pathCenterXAtZ(-496), -496) + 7.5, -496, 2.15, -0.2, 0.62, 0.18, 'skull_ribs');
+  createDeadDemonGodTitan(pathCenterXAtZ(-536) + 22, groundHeightAt(pathCenterXAtZ(-536), -536) + 10.5, -536, 2.25, 0.14, -0.58, -0.22, 'impaled_sovereign');
 
   // =========================================================================
   // 5. SLOPWATER-STYLE FLOCKING SPIRIT CRANES & ASTRAL MANTAS (InstancedMesh Boids)
@@ -937,49 +953,58 @@ export function buildLivingWorld(): LivingWorldRig {
   disposables.push(craneGeo, craneMat);
 
   const flockMembers: FlockMember[] = [
-    // Mortal & Spiritual Spirit Cranes
-    ...Array.from({ length: 12 }, (_, i) => ({
-      cx: pathCenterXAtZ(155 - i * 11),
-      cy: groundHeightAt(pathCenterXAtZ(155 - i * 11), 155 - i * 11) + 14 + (i % 4) * 2.5,
-      cz: 155 - i * 11,
-      rx: 10 + (i % 3) * 4,
-      rz: 12 + (i % 4) * 3,
-      ampY: 1.8,
-      speed: 0.45 + (i % 5) * 0.06,
-      phase: i * 0.85,
-      scale: 0.9 + (i % 3) * 0.2,
-    })),
-    // Yellow Springs Soul-Wisps / Cranes
-    ...Array.from({ length: 8 }, (_, i) => ({
-      cx: pathCenterXAtZ(-36) + 21,
-      cy: underworldBaseY + 3.2 + (i % 3) * 1.4,
-      cz: -40,
-      rx: 6,
-      rz: 26,
-      ampY: 1.1,
-      speed: 0.35 + (i % 4) * 0.08,
-      phase: i * 1.1,
-      scale: 0.78,
-    })),
-    // Outer Space Astral Star-Mantas circling Dead Demon Gods
-    ...Array.from({ length: 12 }, (_, i) => ({
-      cx: pathCenterXAtZ(-134) + (i % 2 === 0 ? -14 : 14),
-      cy: groundHeightAt(pathCenterXAtZ(-134), -134) + 8 + (i % 4) * 3.5,
-      cz: -115 - (i % 4) * 16,
-      rx: 14 + (i % 3) * 4,
-      rz: 12 + (i % 3) * 4,
-      ampY: 2.4,
-      speed: 0.38 + (i % 4) * 0.07,
-      phase: i * 0.95,
-      scale: 1.35 + (i % 3) * 0.3,
-    })),
+    // Mortal & Spiritual Spirit Cranes across z = 530..30
+    ...Array.from({ length: 22 }, (_, i) => {
+      const fz = 528 - i * 23;
+      return {
+        cx: pathCenterXAtZ(fz),
+        cy: groundHeightAt(pathCenterXAtZ(fz), fz) + 14 + (i % 4) * 2.5,
+        cz: fz,
+        rx: 10 + (i % 3) * 4,
+        rz: 14 + (i % 4) * 3,
+        ampY: 1.8,
+        speed: 0.42 + (i % 5) * 0.06,
+        phase: i * 0.85,
+        scale: 0.9 + (i % 3) * 0.2,
+      };
+    }),
+    // Yellow Springs Soul-Wisps / Cranes along 240m Underworld river
+    ...Array.from({ length: 14 }, (_, i) => {
+      const fz = -40 - i * 15;
+      return {
+        cx: pathCenterXAtZ(fz) + 21,
+        cy: underworldBaseY + 3.2 + (i % 3) * 1.4,
+        cz: fz,
+        rx: 6,
+        rz: 26,
+        ampY: 1.1,
+        speed: 0.35 + (i % 4) * 0.08,
+        phase: i * 1.1,
+        scale: 0.78,
+      };
+    }),
+    // Outer Space Astral Star-Mantas circling Dead Demon Gods across z = -305..-535
+    ...Array.from({ length: 18 }, (_, i) => {
+      const fz = -308 - i * 12.5;
+      return {
+        cx: pathCenterXAtZ(fz) + (i % 2 === 0 ? -14 : 14),
+        cy: groundHeightAt(pathCenterXAtZ(fz), fz) + 8 + (i % 4) * 3.5,
+        cz: fz,
+        rx: 14 + (i % 3) * 4,
+        rz: 12 + (i % 3) * 4,
+        ampY: 2.4,
+        speed: 0.36 + (i % 4) * 0.07,
+        phase: i * 0.95,
+        scale: 1.35 + (i % 3) * 0.3,
+      };
+    }),
   ];
   const flockInst = new THREE.InstancedMesh(craneGeo, craneMat, flockMembers.length);
   const fDummy = new THREE.Object3D();
   const fCol = new THREE.Color();
   for (let i = 0; i < flockMembers.length; i++) {
-    if (i < 12) fCol.setHex(0xc8fff0);
-    else if (i < 20) fCol.setHex(0x69f7d6);
+    if (i < 22) fCol.setHex(0xc8fff0);
+    else if (i < 36) fCol.setHex(0x69f7d6);
     else fCol.setHex(0xffe69c);
     flockInst.setColorAt(i, fCol);
   }
@@ -987,11 +1012,11 @@ export function buildLivingWorld(): LivingWorldRig {
   group.add(flockInst);
 
   // =========================================================================
-  // 6. REALM 4: DIVINE APEX SHENDAOIST HERALDS & CELESTIAL GUARDIANS
+  // 6. REALM 4: DIVINE APEX SHENDAOIST HERALDS & CELESTIAL GUARDIANS (z = -560..-860)
   // =========================================================================
-  for (let gIdx = 0; gIdx < 4; gIdx++) {
-    const gz = -196 - gIdx * 11;
-    const gx = pathCenterXAtZ(gz) + (gIdx % 2 === 0 ? -5.6 : 5.6);
+  for (let gIdx = 0; gIdx < 8; gIdx++) {
+    const gz = -605 - gIdx * 28;
+    const gx = pathCenterXAtZ(gz) + (gIdx % 2 === 0 ? -5.8 : 5.8);
     const gy = groundHeightAt(gx, gz);
     const herald = createFigure(shendaoGoldMat, xianRobeMat, false, shendaoGoldMat, 1.35);
     herald.position.set(gx, gy, gz);
