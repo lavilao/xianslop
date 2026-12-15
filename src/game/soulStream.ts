@@ -16,7 +16,7 @@ export interface SoulStreamSystem {
   dispose: () => void;
 }
 
-const STREAM_PARTICLES = 1600;
+const STREAM_PARTICLES = 2000;
 const AMBIENT_MOTES = 260;
 const BURST_POOL_SIZE = 160;
 
@@ -27,6 +27,63 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   const rawPts = buildSoulStreamWaypoints();
   const curvePts = rawPts.map((p) => new THREE.Vector3(p.x, p.y, p.z));
   const curve = new THREE.CatmullRomCurve3(curvePts, false, 'catmullrom', 0.5);
+
+  // Soft spirit ribbon under the souls: a faint flowing thread that makes the
+  // stream readable at a distance but fades out before it reaches the camera.
+  const ribbonGeo = new THREE.TubeGeometry(curve, 420, 0.2, 5, false);
+  {
+    const pos = ribbonGeo.attributes.position as THREE.BufferAttribute;
+    const ribbonCol = new Float32Array(pos.count * 3);
+    const cA = new THREE.Color();
+    const cB = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const z = pos.getZ(i);
+      const cfg = REALMS[getRealmIndexAtZ(z)];
+      cA.set(cfg.streamColorA);
+      cB.set(cfg.streamColorB);
+      cA.lerp(cB, 0.5 + 0.5 * Math.sin(z * 0.11));
+      ribbonCol[i * 3] = cA.r;
+      ribbonCol[i * 3 + 1] = cA.g;
+      ribbonCol[i * 3 + 2] = cA.b;
+    }
+    ribbonGeo.setAttribute('color', new THREE.BufferAttribute(ribbonCol, 3));
+  }
+  const ribbonMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    uniforms: {
+      uTime: { value: 0 },
+      uBrightnessScale: { value: 0.8 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vColor;
+      varying float vDepth;
+      void main() {
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vDepth = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uBrightnessScale;
+      varying vec3 vColor;
+      varying float vDepth;
+      void main() {
+        float nearFade = smoothstep(5.0, 22.0, vDepth);
+        float flow = 0.68 + 0.32 * sin(vDepth * 0.5 - uTime * 1.8);
+        float alpha = 0.34 * nearFade * flow * uBrightnessScale;
+        gl_FragColor = vec4(vColor * (0.9 * uBrightnessScale), alpha);
+      }
+    `,
+  });
+  const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
+  ribbonMesh.frustumCulled = false;
+  ribbonMesh.renderOrder = 2;
+  group.add(ribbonMesh);
 
   // Flowing Soul Particles
   const streamGeo = new THREE.BufferGeometry();
@@ -46,9 +103,9 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     const t = i / STREAM_PARTICLES;
     progressArr[i] = t;
     phaseArr[i] = ((i * 1.6180339) % 1) * Math.PI * 2;
-    radiusArr[i] = 0.34 + ((i * 73) % 100) / 100 * 1.15;
+    radiusArr[i] = 0.32 + ((i * 73) % 100) / 100 * 1.15;
     speedArr[i] = 0.0038 + ((i * 29) % 100) / 100 * 0.0028;
-    sizes[i] = 0.46 + ((i * 41) % 100) / 100 * 0.86;
+    sizes[i] = 0.58 + ((i * 41) % 100) / 100 * 1.0;
 
     curve.getPointAt(t, tmpPos);
     positions[i * 3] = tmpPos.x;
@@ -102,9 +159,9 @@ export function createSoulStreamSystem(): SoulStreamSystem {
         // Souls near the lens fade out so the stream glints at a distance
         // instead of crowding the centre of the frame.
         float nearFade = smoothstep(4.0, 18.0, depth);
-        vAlpha = flicker * nearFade + waveRing * 0.55 * smoothstep(2.0, 8.0, depth);
-        float distScale = 115.0 / max(6.0, depth);
-        gl_PointSize = clamp(aSize * (1.0 + waveRing * 0.7) * distScale * uPixelRatio, 1.4, 9.0);
+        vAlpha = flicker * nearFade + waveRing * 0.6 * smoothstep(2.0, 8.0, depth);
+        float distScale = 130.0 / max(6.0, depth);
+        gl_PointSize = clamp(aSize * (1.0 + waveRing * 0.7) * distScale * uPixelRatio, 2.0, 12.0);
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -118,8 +175,8 @@ export function createSoulStreamSystem(): SoulStreamSystem {
         if (d > 0.5) discard;
         float core = smoothstep(0.5, 0.0, d);
         float hot = smoothstep(0.22, 0.0, d);
-        vec3 col = vColor * (0.72 * uBrightnessScale) + vec3(0.2 * uBrightnessScale) * hot;
-        gl_FragColor = vec4(col, core * vAlpha * 0.62);
+        vec3 col = vColor * (1.0 * uBrightnessScale) + vec3(0.32 * uBrightnessScale) * hot;
+        gl_FragColor = vec4(col, core * vAlpha * 0.85);
       }
     `,
   });
@@ -279,6 +336,8 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     streamMat.uniforms.uTime.value = elapsed;
     streamMat.uniforms.uPulseAge.value += dt;
     streamMat.uniforms.uBrightnessScale.value = brightnessScale;
+    ribbonMat.uniforms.uTime.value = elapsed;
+    ribbonMat.uniforms.uBrightnessScale.value = brightnessScale;
 
     // Advance Soul Stream particles along the spline
     const posAttr = streamGeo.attributes.position as THREE.BufferAttribute;
@@ -363,6 +422,8 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     triggerPulseWave,
     update,
     dispose: () => {
+      ribbonGeo.dispose();
+      ribbonMat.dispose();
       streamGeo.dispose();
       streamMat.dispose();
       moteGeo.dispose();
