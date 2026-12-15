@@ -182,7 +182,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         {/* Bottom-Right: Compact Action Key Legend */}
         <div className="hidden md:block text-right text-[11px] tracking-[0.12em] text-[#dfd3bc]/85 hud-text-shadow uppercase">
-          Space Glide · Shift Dash · F Pulse
+          Mouse Look · Space Glide · Shift Dash · F Pulse
         </div>
       </div>
     </div>

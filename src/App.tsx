@@ -45,6 +45,15 @@ export default function App() {
     ? Math.max(0, Math.min(4, Math.floor(startRealmParam)))
     : 0;
 
+  const startZParamRaw =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('z')
+      : null;
+  const parsedStartZ =
+    startZParamRaw !== null && startZParamRaw.trim() !== '' && Number.isFinite(Number(startZParamRaw))
+      ? Number(startZParamRaw)
+      : undefined;
+
   const [phase, setPhase] = useState<GamePhase>(autostart ? 'playing' : 'title');
   const [hud, setHud] = useState<HudSnapshot>({
     ...INITIAL_HUD,
@@ -74,7 +83,8 @@ export default function App() {
         onPhaseChange: (next) => callbacksRef.current.onPhaseChange(next),
       },
       initialPhase,
-      initialRealmIndex
+      initialRealmIndex,
+      parsedStartZ
     );
     engineRef.current = engine;
 
@@ -82,7 +92,7 @@ export default function App() {
       engine.dispose();
       engineRef.current = null;
     };
-  }, [autostart, initialRealmIndex]);
+  }, [autostart, initialRealmIndex, parsedStartZ]);
 
   // Chronicle Journal shortcut [J]
   useEffect(() => {

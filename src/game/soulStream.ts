@@ -5,42 +5,31 @@ export interface SoulStreamSystem {
   group: THREE.Group;
   curve: THREE.CatmullRomCurve3;
   spawnBurst: (x: number, y: number, z: number, colorHex: number, count?: number) => void;
+  spawnGuidingEcho: (fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number) => void;
   triggerPulseWave: (x: number, y: number, z: number, colorHex: number) => void;
   update: (
     dt: number,
     elapsed: number,
     playerPos: THREE.Vector3,
+    cameraPos: THREE.Vector3,
     pulseAge: number,
     brightnessScale: number
   ) => void;
   dispose: () => void;
 }
 
-const STREAM_PARTICLES = 2400;
-const AMBIENT_MOTES = 460;
-const BURST_POOL_SIZE = 160;
+const STREAM_PARTICLES = 1800;
+const AMBIENT_MOTES = 420;
+const BURST_POOL_SIZE = 180;
 
 export function createSoulStreamSystem(): SoulStreamSystem {
   const group = new THREE.Group();
 
-  // 1. Guiding Stream of Souls along the 5-Realm spline
+  // 1. Subtle Meandering Stream of Souls (zero solid tube/line — purely delicate drifting soul-wisps)
   const rawPts = buildSoulStreamWaypoints();
   const curvePts = rawPts.map((p) => new THREE.Vector3(p.x, p.y, p.z));
   const curve = new THREE.CatmullRomCurve3(curvePts, false, 'catmullrom', 0.5);
 
-  // Subtle glowing spirit-ribbon core line beneath the souls for readable horizon guidance
-  const ribbonGeo = new THREE.TubeGeometry(curve, 520, 0.12, 5, false);
-  const ribbonMat = new THREE.MeshBasicMaterial({
-    color: 0x9efbe6,
-    transparent: true,
-    opacity: 0.24,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
-  group.add(ribbonMesh);
-
-  // Flowing Soul Particles
   const streamGeo = new THREE.BufferGeometry();
   const positions = new Float32Array(STREAM_PARTICLES * 3);
   const colors = new Float32Array(STREAM_PARTICLES * 3);
@@ -58,9 +47,10 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     const t = i / STREAM_PARTICLES;
     progressArr[i] = t;
     phaseArr[i] = ((i * 1.6180339) % 1) * Math.PI * 2;
-    radiusArr[i] = 0.28 + ((i * 73) % 100) / 100 * 1.3;
-    speedArr[i] = 0.0038 + ((i * 29) % 100) / 100 * 0.0028;
-    sizes[i] = 0.55 + ((i * 41) % 100) / 100 * 1.15;
+    // Wide, ethereal dispersion rather than a tight pipe
+    radiusArr[i] = 1.6 + ((i * 73) % 100) / 100 * 4.4;
+    speedArr[i] = 0.0022 + ((i * 29) % 100) / 100 * 0.0018;
+    sizes[i] = 0.36 + ((i * 41) % 100) / 100 * 0.72;
 
     curve.getPointAt(t, tmpPos);
     positions[i * 3] = tmpPos.x;
@@ -90,6 +80,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      uCameraPos: { value: new THREE.Vector3(0, 5, 558) },
       uPulseOrigin: { value: new THREE.Vector3(0, -100, 0) },
       uPulseAge: { value: 10 },
       uBrightnessScale: { value: 0.8 },
@@ -101,6 +92,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
       varying float vAlpha;
       uniform float uTime;
       uniform float uPixelRatio;
+      uniform vec3 uCameraPos;
       uniform vec3 uPulseOrigin;
       uniform float uPulseAge;
 
@@ -108,11 +100,14 @@ export function createSoulStreamSystem(): SoulStreamSystem {
         vColor = color;
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         float pulseDist = distance(position, uPulseOrigin);
-        float waveRing = exp(-abs(pulseDist - uPulseAge * 26.0) * 0.22) * step(uPulseAge, 1.5);
-        float flicker = 0.72 + 0.28 * sin(uTime * 3.0 + aPhase);
-        vAlpha = flicker + waveRing * 0.9;
-        float distScale = 220.0 / max(2.0, -mvPosition.z);
-        gl_PointSize = clamp(aSize * (1.0 + waveRing * 1.1) * distScale * uPixelRatio, 2.0, 42.0);
+        float waveRing = exp(-abs(pulseDist - uPulseAge * 28.0) * 0.18) * step(uPulseAge, 1.8);
+        float camDist = distance(position, uCameraPos);
+        // Keep wisps atmospheric in the mid-distance and fade gently near the camera
+        float nearFade = smoothstep(5.5, 22.0, camDist);
+        float flicker = 0.45 + 0.55 * (0.5 + 0.5 * sin(uTime * 2.1 + aPhase));
+        vAlpha = (0.34 * flicker + waveRing * 0.72) * nearFade;
+        float distScale = 165.0 / max(4.0, -mvPosition.z);
+        gl_PointSize = clamp(aSize * (1.0 + waveRing * 0.85) * distScale * uPixelRatio, 1.5, 20.0);
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -124,10 +119,10 @@ export function createSoulStreamSystem(): SoulStreamSystem {
         vec2 uv = gl_PointCoord - 0.5;
         float d = length(uv);
         if (d > 0.5) discard;
-        float core = smoothstep(0.5, 0.0, d);
-        float hot = smoothstep(0.22, 0.0, d);
-        vec3 col = vColor * (0.95 * uBrightnessScale) + vec3(0.45 * uBrightnessScale) * hot;
-        gl_FragColor = vec4(col, core * vAlpha * 0.85);
+        float soft = pow(smoothstep(0.5, 0.0, d), 1.8);
+        float hot = smoothstep(0.18, 0.0, d);
+        vec3 col = vColor * (0.72 * uBrightnessScale) + vec3(0.28 * uBrightnessScale) * hot;
+        gl_FragColor = vec4(col, soft * vAlpha * 0.56);
       }
     `,
   });
@@ -142,23 +137,23 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   const moteCol = new Float32Array(AMBIENT_MOTES * 3);
   const moteOffsets = new Float32Array(AMBIENT_MOTES * 3);
   for (let i = 0; i < AMBIENT_MOTES; i++) {
-    moteOffsets[i * 3] = (((i * 97) % 100) / 100 - 0.5) * 68;
-    moteOffsets[i * 3 + 1] = (((i * 53) % 100) / 100) * 18 - 2;
-    moteOffsets[i * 3 + 2] = (((i * 131) % 100) / 100 - 0.5) * 76;
-    moteCol[i * 3] = 0.9;
+    moteOffsets[i * 3] = (((i * 97) % 100) / 100 - 0.5) * 74;
+    moteOffsets[i * 3 + 1] = (((i * 53) % 100) / 100) * 20 - 1;
+    moteOffsets[i * 3 + 2] = (((i * 131) % 100) / 100 - 0.5) * 82;
+    moteCol[i * 3] = 0.88;
     moteCol[i * 3 + 1] = 0.95;
-    moteCol[i * 3 + 2] = 0.85;
+    moteCol[i * 3 + 2] = 0.86;
   }
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
   moteGeo.setAttribute('color', new THREE.BufferAttribute(moteCol, 3));
-  // Create soft radial glow texture for PointsMaterial motes & bursts (no square pixels)
+
   const glowCanvas = document.createElement('canvas');
   glowCanvas.width = 64;
   glowCanvas.height = 64;
   const gCtx = glowCanvas.getContext('2d')!;
   const radGrad = gCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
   radGrad.addColorStop(0, 'rgba(255,255,255,1)');
-  radGrad.addColorStop(0.35, 'rgba(220,255,245,0.65)');
+  radGrad.addColorStop(0.32, 'rgba(220,255,245,0.55)');
   radGrad.addColorStop(1, 'rgba(255,255,255,0)');
   gCtx.fillStyle = radGrad;
   gCtx.fillRect(0, 0, 64, 64);
@@ -166,11 +161,11 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   softDiscTex.colorSpace = THREE.SRGBColorSpace;
 
   const moteMat = new THREE.PointsMaterial({
-    size: 0.48,
+    size: 0.42,
     map: softDiscTex,
     vertexColors: true,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.52,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -178,24 +173,26 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   motePoints.frustumCulled = false;
   group.add(motePoints);
 
-  // 3. Zero-GC Pooled Particle Burst Ring Buffer (jump/pulse/relic/dash sparks)
+  // 3. Zero-GC Pooled Particle Burst & Guiding Echo Ring Buffer
   const burstGeo = new THREE.BufferGeometry();
   const burstPos = new Float32Array(BURST_POOL_SIZE * 3);
   const burstVel = new Float32Array(BURST_POOL_SIZE * 3);
   const burstLife = new Float32Array(BURST_POOL_SIZE);
+  const burstGravity = new Float32Array(BURST_POOL_SIZE);
   const burstCol = new Float32Array(BURST_POOL_SIZE * 3);
   for (let i = 0; i < BURST_POOL_SIZE; i++) {
     burstPos[i * 3 + 1] = -9999;
     burstLife[i] = 0;
+    burstGravity[i] = 6.5;
   }
   burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
   burstGeo.setAttribute('color', new THREE.BufferAttribute(burstCol, 3));
   const burstMat = new THREE.PointsMaterial({
-    size: 0.75,
+    size: 0.72,
     map: softDiscTex,
     vertexColors: true,
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.9,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -204,7 +201,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   group.add(burstPoints);
   let burstCursor = 0;
 
-  // 4. Expanding Ethereal Spirit Pulse Shockwave Ring (feathered radial wave)
+  // 4. Expanding Ethereal Spirit Pulse Shockwave Ring
   const ringGeo = new THREE.PlaneGeometry(2.2, 2.2);
   ringGeo.rotateX(-Math.PI / 2);
   const ringMat = new THREE.ShaderMaterial({
@@ -232,7 +229,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
         float ring = exp(-pow((d - 0.84) * 9.5, 2.0));
         float innerGlow = smoothstep(0.95, 0.35, d) * 0.14;
         float alpha = (ring + innerGlow) * uOpacity * smoothstep(1.0, 0.92, d);
-        gl_FragColor = vec4(uColor * 1.3, alpha);
+        gl_FragColor = vec4(uColor * 1.2, alpha);
       }
     `,
   });
@@ -257,6 +254,39 @@ export function createSoulStreamSystem(): SoulStreamSystem {
       burstVel[idx * 3 + 1] = 1.6 + Math.random() * 4.5;
       burstVel[idx * 3 + 2] = Math.sin(angle) * spd;
       burstLife[idx] = 0.55 + Math.random() * 0.45;
+      burstGravity[idx] = 6.5;
+      burstCol[idx * 3] = spawnColor.r;
+      burstCol[idx * 3 + 1] = spawnColor.g;
+      burstCol[idx * 3 + 2] = spawnColor.b;
+    }
+    burstGeo.attributes.position.needsUpdate = true;
+    burstGeo.attributes.color.needsUpdate = true;
+  }
+
+  function spawnGuidingEcho(fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number) {
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const dz = toZ - fromZ;
+    const dist = Math.hypot(dx, dy, dz) || 1;
+    const nx = dx / dist;
+    const ny = dy / dist;
+    const nz = dz / dist;
+
+    spawnColor.setHex(0xffe799);
+    const count = 10;
+    for (let n = 0; n < count; n++) {
+      const idx = burstCursor;
+      burstCursor = (burstCursor + 1) % BURST_POOL_SIZE;
+      const spd = 8.5 + n * 1.15;
+      const spread = 0.75;
+      burstPos[idx * 3] = fromX + nx * 1.4 + (Math.random() - 0.5) * spread;
+      burstPos[idx * 3 + 1] = fromY + 1.5 + (Math.random() - 0.5) * 0.4;
+      burstPos[idx * 3 + 2] = fromZ + nz * 1.4 + (Math.random() - 0.5) * spread;
+      burstVel[idx * 3] = nx * spd;
+      burstVel[idx * 3 + 1] = ny * spd * 0.45 + 2.2;
+      burstVel[idx * 3 + 2] = nz * spd;
+      burstLife[idx] = 1.25 + n * 0.08;
+      burstGravity[idx] = 1.2;
       burstCol[idx * 3] = spawnColor.r;
       burstCol[idx * 3 + 1] = spawnColor.g;
       burstCol[idx * 3 + 2] = spawnColor.b;
@@ -271,25 +301,26 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     pulseRing.position.set(x, y + 0.35, z);
     pulseRing.scale.setScalar(1);
     ringMat.uniforms.uColor.value.setHex(colorHex);
-    ringMat.uniforms.uOpacity.value = 0.95;
+    ringMat.uniforms.uOpacity.value = 0.92;
     pulseRing.visible = true;
     activeRingTimer = 1.1;
-    spawnBurst(x, y + 0.6, z, colorHex, 20);
+    spawnBurst(x, y + 0.6, z, colorHex, 18);
   }
 
   function update(
     dt: number,
     elapsed: number,
     playerPos: THREE.Vector3,
+    cameraPos: THREE.Vector3,
     _pulseAge: number,
     brightnessScale: number
   ) {
     streamMat.uniforms.uTime.value = elapsed;
+    streamMat.uniforms.uCameraPos.value.copy(cameraPos);
     streamMat.uniforms.uPulseAge.value += dt;
     streamMat.uniforms.uBrightnessScale.value = brightnessScale;
-    ribbonMat.opacity = 0.14 * brightnessScale;
 
-    // Advance Soul Stream particles along the spline
+    // Advance Soul Stream particles gently along the weaving air current
     const posAttr = streamGeo.attributes.position as THREE.BufferAttribute;
     const colAttr = streamGeo.attributes.color as THREE.BufferAttribute;
     for (let i = 0; i < STREAM_PARTICLES; i++) {
@@ -299,10 +330,10 @@ export function createSoulStreamSystem(): SoulStreamSystem {
       }
       progressArr[i] = t;
       curve.getPointAt(t, tmpPos);
-      const angle = elapsed * 1.45 + phaseArr[i] + t * 24.0;
-      const rad = radiusArr[i] * (0.75 + 0.25 * Math.sin(elapsed * 0.9 + phaseArr[i]));
+      const angle = elapsed * 0.72 + phaseArr[i] + t * 18.0;
+      const rad = radiusArr[i] * (0.72 + 0.28 * Math.sin(elapsed * 0.55 + phaseArr[i]));
       const px = tmpPos.x + Math.cos(angle) * rad;
-      const py = tmpPos.y + Math.sin(angle * 1.15) * rad * 0.55;
+      const py = tmpPos.y + Math.sin(angle * 0.85 + phaseArr[i]) * (rad * 0.42);
       const pz = tmpPos.z;
       posAttr.setXYZ(i, px, py, pz);
 
@@ -310,7 +341,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
       const cfg = REALMS[rIdx];
       tmpColA.set(cfg.streamColorA);
       tmpColB.set(cfg.streamColorB);
-      tmpColA.lerp(tmpColB, 0.5 + 0.5 * Math.sin(phaseArr[i] + elapsed * 0.5));
+      tmpColA.lerp(tmpColB, 0.5 + 0.5 * Math.sin(phaseArr[i] + elapsed * 0.45));
       colAttr.setXYZ(i, tmpColA.r, tmpColA.g, tmpColA.b);
     }
     posAttr.needsUpdate = true;
@@ -325,15 +356,15 @@ export function createSoulStreamSystem(): SoulStreamSystem {
       const ox = moteOffsets[i * 3];
       const oy = moteOffsets[i * 3 + 1];
       const oz = moteOffsets[i * 3 + 2];
-      const driftX = Math.sin(elapsed * 0.35 + i) * 1.6;
-      const driftY = Math.cos(elapsed * 0.45 + i * 0.7) * 1.2 + ((elapsed * 0.5 + i) % 6);
+      const driftX = Math.sin(elapsed * 0.35 + i) * 1.8;
+      const driftY = Math.cos(elapsed * 0.45 + i * 0.7) * 1.2 + ((elapsed * 0.45 + i) % 7);
       mAttr.setXYZ(i, playerPos.x + ox + driftX, playerPos.y + oy + (driftY % 12), playerPos.z + oz);
       mColAttr.setXYZ(i, tmpColA.r, tmpColA.g, tmpColA.b);
     }
     mAttr.needsUpdate = true;
     mColAttr.needsUpdate = true;
 
-    // Update pooled bursts
+    // Update pooled bursts & guiding echoes
     let burstDirty = false;
     for (let i = 0; i < BURST_POOL_SIZE; i++) {
       if (burstLife[i] > 0) {
@@ -341,7 +372,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
         burstPos[i * 3] += burstVel[i * 3] * dt;
         burstPos[i * 3 + 1] += burstVel[i * 3 + 1] * dt;
         burstPos[i * 3 + 2] += burstVel[i * 3 + 2] * dt;
-        burstVel[i * 3 + 1] -= 6.5 * dt;
+        burstVel[i * 3 + 1] -= burstGravity[i] * dt;
         if (burstLife[i] <= 0) {
           burstPos[i * 3 + 1] = -9999;
         }
@@ -358,7 +389,7 @@ export function createSoulStreamSystem(): SoulStreamSystem {
       const progress = 1 - Math.max(0, activeRingTimer) / 1.1;
       const scale = 1 + progress * 11;
       pulseRing.scale.setScalar(scale);
-      ringMat.uniforms.uOpacity.value = (1 - progress) * 0.9;
+      ringMat.uniforms.uOpacity.value = (1 - progress) * 0.85;
       if (activeRingTimer <= 0) {
         pulseRing.visible = false;
       }
@@ -369,11 +400,10 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     group,
     curve,
     spawnBurst,
+    spawnGuidingEcho,
     triggerPulseWave,
     update,
     dispose: () => {
-      ribbonGeo.dispose();
-      ribbonMat.dispose();
       streamGeo.dispose();
       streamMat.dispose();
       moteGeo.dispose();

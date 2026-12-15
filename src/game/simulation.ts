@@ -32,6 +32,7 @@ export interface PlayerInputState {
 export interface SimulationEvent {
   type:
     | 'jump'
+    | 'cloudStep'
     | 'land'
     | 'pulse'
     | 'dash'
@@ -58,6 +59,7 @@ export interface SimulationState {
   facingYaw: number;
   grounded: boolean;
   gliding: boolean;
+  cloudStepAvailable: boolean;
   coyoteTimer: number;
   jumpBufferTimer: number;
   dashCooldown: number;
@@ -110,11 +112,16 @@ const PULSE_RELIC_RADIUS = 11.0;
 
 export function createInitialSimulation(
   phase: GamePhase = 'title',
-  startRealmIndex = 0
+  startRealmIndex = 0,
+  startZOverride?: number
 ): SimulationState {
   const clampedRealm = Math.max(0, Math.min(REALMS.length - 1, startRealmIndex));
   const spawnZs = [545, 265, -15, -295, -575];
-  const spawnZ = spawnZs[clampedRealm] ?? 545;
+  const defaultZ = spawnZs[clampedRealm] ?? 545;
+  const spawnZ =
+    typeof startZOverride === 'number' && Number.isFinite(startZOverride)
+      ? Math.max(WORLD_Z_MIN + 4, Math.min(WORLD_Z_MAX, startZOverride))
+      : defaultZ;
   const spawnX = pathCenterXAtZ(spawnZ);
   const spawnY = groundHeightAt(spawnX, spawnZ);
   const startStage = resolveCultivationStage(clampedRealm, clampedRealm * 3, spawnZ, false);
@@ -129,6 +136,7 @@ export function createInitialSimulation(
     facingYaw: 0, // Facing -Z straight toward Village Archway & Divine Peak
     grounded: true,
     gliding: false,
+    cloudStepAvailable: true,
     coyoteTimer: COYOTE_TIME,
     jumpBufferTimer: 0,
     dashCooldown: 0,
@@ -262,13 +270,26 @@ export function stepSimulation(
     state.vz += (targetVz - state.vz) * Math.min(1, accel * dt);
   }
 
-  // Jump execution with coyote + buffer
+  // Jump execution with coyote + buffer, plus Cloud-Step mid-air leap unlocked at Foundation Establishment (stage >= 1)
   if (state.jumpBufferTimer > 0 && state.coyoteTimer > 0) {
     state.vy = JUMP_VELOCITY;
     state.grounded = false;
     state.coyoteTimer = 0;
     state.jumpBufferTimer = 0;
     events.push({ type: 'jump' });
+  } else if (
+    input.jumpJustPressed &&
+    !state.grounded &&
+    state.coyoteTimer <= 0 &&
+    state.cloudStepAvailable &&
+    state.cultivationStageIndex >= 1 &&
+    state.qi >= 12
+  ) {
+    state.vy = 10.6;
+    state.qi = Math.max(0, state.qi - 12);
+    state.cloudStepAvailable = false;
+    state.jumpBufferTimer = 0;
+    events.push({ type: 'cloudStep' });
   }
 
   // Variable jump cut if released early while rising
@@ -301,6 +322,7 @@ export function stepSimulation(
     state.vy = Math.min(13.5, state.vy + activeUpdraft.liftAccel * dt);
     state.qi = Math.min(state.maxQi, state.qi + 36 * dt);
     state.grounded = false;
+    state.cloudStepAvailable = true;
   } else if (state.gliding) {
     state.vy = Math.max(GLIDE_MAX_FALL, state.vy - GLIDE_GRAVITY * dt);
     state.qi = Math.max(0, state.qi - 16 * dt);
@@ -353,6 +375,7 @@ export function stepSimulation(
     state.vy = 0;
     state.grounded = true;
     state.gliding = false;
+    state.cloudStepAvailable = true;
   } else if (state.y > floorY + 0.35) {
     state.grounded = false;
   }

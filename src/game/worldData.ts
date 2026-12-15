@@ -455,27 +455,27 @@ export const RELIC_SECRETS: RelicSecret[] = [
   {
     id: 'immortal-sandal',
     realmIndex: 3,
-    title: 'Record of the Shattered Heavens',
+    title: 'Ancient God Star-Brow Stele',
     inscription:
-      'The Immortal Realm was never a gentle cloudscape—it was a continent of jade palaces torn apart in outer space during the Godfall War.',
+      'In the forgotten starry void drift the petrified colossi of Ancient Gods—their six-starred brows still burning beside shattered Star-Teleportation Gates.',
     x: pathCenterXAtZ(-332) + 10.5,
     z: -332,
   },
   {
     id: 'immortal-bell',
     realmIndex: 3,
-    title: 'Eulogy of the Nine Sovereigns',
+    title: 'Eulogy of the Fallen True Immortals',
     inscription:
-      'When Outer Demon Gods breached the astral dome, Nine Immortal Emperors shattered their own Nascent Souls to sever the titan corpses in void.',
+      'When Outer Demon Gods tore open the cosmic sky, True Immortal Sovereigns shattered their own Dao halos and plunged through the void beside broken sky-pagodas.',
     x: pathCenterXAtZ(-424) - 10.8,
     z: -424,
   },
   {
     id: 'immortal-lotus',
     realmIndex: 3,
-    title: 'Spear-Bone of the Void Demon',
+    title: 'Void-Cleaved Celestial Bridge',
     inscription:
-      'Look into the starfield: those drifting titan skulls and severed obsidian ribs still leak cold abyssal fire into the broken palaces.',
+      'Between drifting Demon skulls and severed Ancient God limbs, snapped jade bridges still point toward the lost Immortal Continent.',
     x: pathCenterXAtZ(-514) + 10.0,
     z: -514,
   },
@@ -483,28 +483,28 @@ export const RELIC_SECRETS: RelicSecret[] = [
   {
     id: 'divine-crown',
     realmIndex: 4,
-    title: 'Crown of the First Sovereign',
+    title: 'Edict of Nantianmen',
     inscription:
-      'Above Mortal Dust, Spirit Sects, Underworld Springs, and Astral Ruins stands the Divine Court—waiting for one who comprehends all five.',
+      'Beyond the Southern Heavenly Gate stand armored Heavenly Generals beneath turning Bagua arrays, guarding the cloud-road of the Divine Court.',
     x: pathCenterXAtZ(-628) - 10.5,
     z: -628,
   },
   {
     id: 'divine-chart',
     realmIndex: 4,
-    title: 'Astrolabe of the Three Realms',
+    title: 'Mirror of the Yaochi Jade Pools',
     inscription:
-      'Heaven, Abyss, and Yellow Springs turn upon one wheel; neither Xian nor Mo alone could mend the sky without balance.',
+      'Star-Lord palaces and luminous Yaochi pools flank the white-jade avenue; Heaven, Abyss, and Yellow Springs turn upon one balanced Dao.',
     x: pathCenterXAtZ(-720) + 10.5,
     z: -720,
   },
   {
     id: 'divine-heart',
     realmIndex: 4,
-    title: 'Heart of the Eternal Soulstream',
+    title: 'Throne Seal of Lingxiao Jade Palace',
     inscription:
-      'From Qi Gathering to Dao Integration, every soul that walked this pilgrimage became a star guiding those still climbing below.',
-    x: pathCenterXAtZ(-805),
+      'Ahead rise the triple-eaved golden roofs of Lingxiao Baodian and the Nine-Dragon Jade Throne—crowning the pilgrimage from Qi Gathering to Almighty Sovereign.',
+    x: pathCenterXAtZ(-805) + 6.8,
     z: -805,
   },
 ];
@@ -525,24 +525,50 @@ export const SPIRIT_UPDRAFTS: SpiritUpdraft[] = [
 ];
 
 /**
- * Generates waypoints for the Soul Stream spline from Mortal Spawn to Divine Apex.
+ * Generates subtle high-drifting meandering waypoints for the Soul Stream from Mortal Spawn to Divine Apex.
+ * Sweeps overhead and gently curves across valleys/passes so it guides without cutting down screen center.
  */
 export function buildSoulStreamWaypoints(): PathWaypoint[] {
   const pts: PathWaypoint[] = [];
-  for (let z = 552; z >= -844; z -= 12) {
+  for (let z = 552; z >= -844; z -= 14) {
     const cx = pathCenterXAtZ(z);
     const groundY = groundHeightAt(cx, z);
-    const arch = 2.2 + Math.sin(z * 0.05) * 0.7;
+    // Gentle lateral S-curves weaving across mountain flanks while staying visible in the distance
+    const wideWeave = Math.sin(z * 0.017) * 7.8 + Math.cos(z * 0.0085) * 4.2;
+    const arch = 6.4 + Math.sin(z * 0.032) * 2.2;
     pts.push({
-      x: cx + Math.sin(z * 0.07) * 0.95,
+      x: cx + wideWeave,
       y: groundY + arch,
       z,
     });
   }
   const apexY = groundHeightAt(APEX_ALTAR_X, APEX_ALTAR_Z);
-  pts.push({ x: APEX_ALTAR_X, y: apexY + 7.5, z: APEX_ALTAR_Z });
-  pts.push({ x: APEX_ALTAR_X, y: apexY + 22, z: APEX_ALTAR_Z - 3 });
+  pts.push({ x: APEX_ALTAR_X, y: apexY + 9.5, z: APEX_ALTAR_Z });
+  pts.push({ x: APEX_ALTAR_X, y: apexY + 26, z: APEX_ALTAR_Z - 4 });
   return pts;
+}
+
+/**
+ * Returns the nearest undiscovered relic within maxDist, or null.
+ */
+export function findNearestUndiscoveredRelic(
+  x: number,
+  z: number,
+  discoveredIds: string[],
+  maxDist = 110
+): RelicSecret | null {
+  let best: RelicSecret | null = null;
+  let bestDist = maxDist;
+  for (let i = 0; i < RELIC_SECRETS.length; i++) {
+    const r = RELIC_SECRETS[i];
+    if (discoveredIds.includes(r.id)) continue;
+    const d = Math.hypot(r.x - x, r.z - z);
+    if (d < bestDist) {
+      bestDist = d;
+      best = r;
+    }
+  }
+  return best;
 }
 
 /**

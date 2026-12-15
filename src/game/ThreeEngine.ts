@@ -16,7 +16,12 @@ import {
 import { createSoulStreamSystem } from './soulStream';
 import { createProceduralTextures } from './textures';
 import { buildFiveRealmsWorld } from './worldBuilder';
-import { REALMS, getRealmBlendAtZ, groundHeightAt } from './worldData';
+import {
+  REALMS,
+  findNearestUndiscoveredRelic,
+  getRealmBlendAtZ,
+  groundHeightAt,
+} from './worldData';
 import {
   detectHdrDisplay,
   getDynamicRangeProfile,
@@ -94,12 +99,22 @@ export class ThreeEngine {
   private jumpJustPressed = false;
   private dashJustPressed = false;
   private pulseJustPressed = false;
+
   private cameraYaw = 0;
   private cameraPitch = 0.24;
   private cameraDist = 9.5;
+  private targetCameraYaw = 0;
+  private targetCameraPitch = 0.24;
+  private targetCameraDist = 9.5;
+  private currentFov = 58;
+
+  private canvasFocused = false;
+  private isPointerLocked = false;
   private isDraggingCamera = false;
+  private hasLastPointer = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
+  private edgeTurnRate = 0;
 
   private camPosCurrent = new THREE.Vector3(0, 5, 558);
   private camLookCurrent = new THREE.Vector3(0, 2, 540);
@@ -139,13 +154,16 @@ export class ThreeEngine {
     container: HTMLElement,
     callbacks: ThreeEngineCallbacks,
     initialPhase: GamePhase,
-    initialRealmIndex = 0
+    initialRealmIndex = 0,
+    startZOverride?: number
   ) {
     this.container = container;
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareWebGL();
-    this.sim = createInitialSimulation(initialPhase, initialRealmIndex);
+    this.sim = createInitialSimulation(initialPhase, initialRealmIndex, startZOverride);
+    this.canvasFocused = initialPhase === 'playing';
     document.body.dataset.state = initialPhase;
+    document.body.dataset.pointerLock = 'unlocked';
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
@@ -175,6 +193,8 @@ export class ThreeEngine {
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.domElement.tabIndex = 0;
+    this.renderer.domElement.style.outline = 'none';
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -266,7 +286,10 @@ export class ThreeEngine {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onWindowBlur);
+    window.addEventListener('focus', this.onWindowFocus);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
+    document.addEventListener('pointerlockchange', this.onPointerLockChange);
+    document.addEventListener('pointerlockerror', this.onPointerLockError);
     window.addEventListener('resize', this.onResize);
 
     if (typeof window.matchMedia === 'function') {
@@ -280,10 +303,49 @@ export class ThreeEngine {
 
     const canvas = this.renderer.domElement;
     canvas.addEventListener('pointerdown', this.onPointerDown);
+    canvas.addEventListener('pointerleave', this.onPointerLeave);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     canvas.addEventListener('wheel', this.onWheel, { passive: true });
   }
+
+  private requestCanvasPointerLock(): void {
+    const canvas = this.renderer.domElement;
+    try {
+      canvas.focus?.();
+      if (document.pointerLockElement === canvas) return;
+      const maybePromise = canvas.requestPointerLock?.() as unknown as Promise<void> | undefined;
+      if (maybePromise && typeof maybePromise.catch === 'function') {
+        maybePromise.catch(() => {
+          // Iframe/headless fallback uses hover mouse-move look
+        });
+      }
+    } catch {
+      // Ignore pointer lock rejection
+    }
+  }
+
+  private exitCanvasPointerLock(): void {
+    try {
+      if (document.pointerLockElement === this.renderer.domElement) {
+        document.exitPointerLock?.();
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  private onPointerLockChange = () => {
+    this.isPointerLocked = document.pointerLockElement === this.renderer.domElement;
+    document.body.dataset.pointerLock = this.isPointerLocked ? 'locked' : 'unlocked';
+    this.hasLastPointer = false;
+    this.edgeTurnRate = 0;
+  };
+
+  private onPointerLockError = () => {
+    this.isPointerLocked = false;
+    document.body.dataset.pointerLock = 'unlocked';
+  };
 
   private onHdrMediaChange = (e: MediaQueryListEvent) => {
     this.hardwareHdr = e.matches;
@@ -366,31 +428,102 @@ export class ThreeEngine {
   private onWindowBlur = () => {
     this.keysHeld.clear();
     this.isDraggingCamera = false;
+    this.hasLastPointer = false;
+    this.edgeTurnRate = 0;
+  };
+
+  private onWindowFocus = () => {
+    if (this.sim.phase === 'playing') {
+      this.canvasFocused = true;
+    }
+    this.hasLastPointer = false;
   };
 
   private onVisibilityChange = () => {
     if (document.hidden) {
       this.keysHeld.clear();
       this.isDraggingCamera = false;
+      this.hasLastPointer = false;
+      this.edgeTurnRate = 0;
     }
   };
 
   private onPointerDown = (e: PointerEvent) => {
     this.audio.init();
     if (this.sim.phase !== 'playing') return;
+    this.canvasFocused = true;
     this.isDraggingCamera = true;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
+    this.hasLastPointer = true;
+    this.requestCanvasPointerLock();
+  };
+
+  private onPointerLeave = () => {
+    this.hasLastPointer = false;
+    this.edgeTurnRate = 0;
   };
 
   private onPointerMove = (e: PointerEvent) => {
-    if (!this.isDraggingCamera || this.sim.phase !== 'playing') return;
-    const dx = e.clientX - this.lastPointerX;
-    const dy = e.clientY - this.lastPointerY;
-    this.lastPointerX = e.clientX;
-    this.lastPointerY = e.clientY;
-    this.cameraYaw -= dx * 0.0055;
-    this.cameraPitch = Math.max(-0.1, Math.min(0.85, this.cameraPitch + dy * 0.0045));
+    if (this.sim.phase !== 'playing') return;
+
+    const locked = document.pointerLockElement === this.renderer.domElement;
+    if (!locked && !this.canvasFocused && !this.isDraggingCamera) return;
+
+    // When unlocked, don't hijack camera while moving over HUD buttons/dialogs unless dragging
+    if (!locked && !this.isDraggingCamera) {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('button, [role="dialog"], a')) {
+        this.hasLastPointer = false;
+        this.edgeTurnRate = 0;
+        return;
+      }
+    }
+
+    let dx = 0;
+    let dy = 0;
+
+    if (locked) {
+      dx = Math.max(-160, Math.min(160, e.movementX || 0));
+      dy = Math.max(-160, Math.min(160, e.movementY || 0));
+      this.edgeTurnRate = 0;
+    } else {
+      if (this.hasLastPointer) {
+        dx = e.clientX - this.lastPointerX;
+        dy = e.clientY - this.lastPointerY;
+      } else if (Math.abs(e.movementX || 0) < 90 && Math.abs(e.movementY || 0) < 90) {
+        dx = e.movementX || 0;
+        dy = e.movementY || 0;
+      }
+      this.lastPointerX = e.clientX;
+      this.lastPointerY = e.clientY;
+      this.hasLastPointer = true;
+
+      // Guard first-entry jumps
+      dx = Math.max(-90, Math.min(90, dx));
+      dy = Math.max(-90, Math.min(90, dy));
+
+      // Gentle edge-panning when unlocked near left/right 10% margins so 360 turning never stalls
+      const w = this.container.clientWidth || window.innerWidth || 1;
+      const nx = e.clientX / w;
+      if (nx < 0.09) {
+        this.edgeTurnRate = (0.09 - nx) / 0.09 * 1.45;
+      } else if (nx > 0.91) {
+        this.edgeTurnRate = -((nx - 0.91) / 0.09) * 1.45;
+      } else {
+        this.edgeTurnRate = 0;
+      }
+    }
+
+    if (dx !== 0 || dy !== 0) {
+      const yawSens = locked ? 0.0028 : 0.0042;
+      const pitchSens = locked ? 0.0022 : 0.0034;
+      this.targetCameraYaw -= dx * yawSens;
+      this.targetCameraPitch = Math.max(
+        -0.08,
+        Math.min(0.86, this.targetCameraPitch + dy * pitchSens)
+      );
+    }
   };
 
   private onPointerUp = () => {
@@ -398,7 +531,7 @@ export class ThreeEngine {
   };
 
   private onWheel = (e: WheelEvent) => {
-    this.cameraDist = Math.max(5.5, Math.min(18, this.cameraDist + e.deltaY * 0.008));
+    this.targetCameraDist = Math.max(5.5, Math.min(18, this.targetCameraDist + e.deltaY * 0.008));
   };
 
   private onResize = () => {
@@ -422,10 +555,16 @@ export class ThreeEngine {
       this.sim.phase = 'playing';
       this.sim.activeRealmBanner = null;
     }
+    this.canvasFocused = true;
+    this.hasLastPointer = false;
+    this.edgeTurnRate = 0;
     this.cameraYaw = 0;
+    this.targetCameraYaw = 0;
     this.cameraPitch = 0.24;
+    this.targetCameraPitch = 0.24;
     this.audio.setRealm(this.sim.realmIndex);
     document.body.dataset.state = 'playing';
+    this.requestCanvasPointerLock();
     this.callbacks.onPhaseChange('playing');
     this.emitHud(true);
   }
@@ -435,10 +574,16 @@ export class ThreeEngine {
     this.audio.setPaused(false);
     this.keysHeld.clear();
     this.sim = createInitialSimulation('playing');
+    this.canvasFocused = true;
+    this.hasLastPointer = false;
+    this.edgeTurnRate = 0;
     this.cameraYaw = 0;
+    this.targetCameraYaw = 0;
     this.cameraPitch = 0.24;
+    this.targetCameraPitch = 0.24;
     this.audio.setRealm(0);
     document.body.dataset.state = 'playing';
+    this.requestCanvasPointerLock();
     this.callbacks.onPhaseChange('playing');
     this.emitHud(true);
   }
@@ -446,7 +591,11 @@ export class ThreeEngine {
   public pauseGame(): void {
     if (this.sim.phase !== 'playing') return;
     this.sim.phase = 'paused';
+    this.canvasFocused = false;
+    this.hasLastPointer = false;
+    this.edgeTurnRate = 0;
     this.keysHeld.clear();
+    this.exitCanvasPointerLock();
     this.audio.setPaused(true);
     document.body.dataset.state = 'paused';
     this.callbacks.onPhaseChange('paused');
@@ -456,15 +605,23 @@ export class ThreeEngine {
   public resumeGame(): void {
     if (this.sim.phase !== 'paused') return;
     this.sim.phase = 'playing';
+    this.canvasFocused = true;
+    this.hasLastPointer = false;
+    this.edgeTurnRate = 0;
     this.audio.setPaused(false);
     this.lastTimeMs = performance.now();
     document.body.dataset.state = 'playing';
+    this.requestCanvasPointerLock();
     this.callbacks.onPhaseChange('playing');
     this.emitHud(true);
   }
 
   public returnToTitle(): void {
     this.keysHeld.clear();
+    this.canvasFocused = false;
+    this.hasLastPointer = false;
+    this.edgeTurnRate = 0;
+    this.exitCanvasPointerLock();
     this.sim = createInitialSimulation('title');
     this.audio.setPaused(true);
     document.body.dataset.state = 'title';
@@ -544,11 +701,20 @@ export class ThreeEngine {
   private renderStep(dt: number): void {
     this.elapsed += dt;
 
-    // Camera keyboard orbit fallback (Q/E or J/L)
     if (this.sim.phase === 'playing') {
-      if (this.keysHeld.has('KeyQ') || this.keysHeld.has('KeyJ')) this.cameraYaw += 1.8 * dt;
-      if (this.keysHeld.has('KeyR') || this.keysHeld.has('KeyL')) this.cameraYaw -= 1.8 * dt;
+      // Keyboard orbit fallback (Q/E or J/L) + edge-pan when unlocked
+      if (this.keysHeld.has('KeyQ') || this.keysHeld.has('KeyJ')) this.targetCameraYaw += 1.8 * dt;
+      if (this.keysHeld.has('KeyR') || this.keysHeld.has('KeyL')) this.targetCameraYaw -= 1.8 * dt;
+      if (!this.isPointerLocked && this.edgeTurnRate !== 0) {
+        this.targetCameraYaw += this.edgeTurnRate * dt;
+      }
     }
+
+    const lookDamp = 1 - Math.exp(-20 * dt);
+    const zoomDamp = 1 - Math.exp(-12 * dt);
+    this.cameraYaw += (this.targetCameraYaw - this.cameraYaw) * lookDamp;
+    this.cameraPitch += (this.targetCameraPitch - this.cameraPitch) * lookDamp;
+    this.cameraDist += (this.targetCameraDist - this.cameraDist) * zoomDamp;
 
     const input: PlayerInputState = {
       forward: this.keysHeld.has('KeyW') || this.keysHeld.has('ArrowUp'),
@@ -570,19 +736,40 @@ export class ThreeEngine {
     // Handle simulation events -> audio + VFX + trauma shake
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
-      if (ev.type === 'jump') {
+      if (ev.type === 'jump' || ev.type === 'cloudStep') {
         this.audio.playJump();
-        this.soulStream.spawnBurst(this.sim.x, this.sim.y, this.sim.z, 0x9efbe6, 8);
+        this.soulStream.spawnBurst(
+          this.sim.x,
+          this.sim.y,
+          this.sim.z,
+          ev.type === 'cloudStep' ? 0xffe49e : 0x9efbe6,
+          ev.type === 'cloudStep' ? 12 : 8
+        );
       } else if (ev.type === 'land') {
         this.audio.playFootstep();
         this.soulStream.spawnBurst(this.sim.x, this.sim.y, this.sim.z, 0xd9c298, 6);
       } else if (ev.type === 'dash') {
         this.audio.playDash();
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 0.8, this.sim.z, 0x7ef9e0, 14);
-        this.trauma = Math.min(1, this.trauma + 0.25);
+        this.trauma = Math.min(1, this.trauma + 0.22);
       } else if (ev.type === 'pulse') {
         this.audio.playSpiritPulse();
         this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0x9efbe6);
+        const nearestRelic = findNearestUndiscoveredRelic(
+          this.sim.x,
+          this.sim.z,
+          this.sim.discoveredRelicIds
+        );
+        if (nearestRelic) {
+          this.soulStream.spawnGuidingEcho(
+            this.sim.x,
+            this.sim.y,
+            this.sim.z,
+            nearestRelic.x,
+            groundHeightAt(nearestRelic.x, nearestRelic.z) + 2.5,
+            nearestRelic.z
+          );
+        }
       } else if (ev.type === 'relic') {
         this.audio.playRelicAwaken();
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.5, this.sim.z, 0xffe08a, 24);
@@ -597,6 +784,7 @@ export class ThreeEngine {
       } else if (ev.type === 'victory') {
         this.audio.playRealmAscension(4);
         this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0xffe49e);
+        this.exitCanvasPointerLock();
         document.body.dataset.state = 'gameover';
         this.callbacks.onPhaseChange('gameover');
         this.emitHud(true);
@@ -647,6 +835,7 @@ export class ThreeEngine {
       dt,
       this.elapsed,
       this._playerPos,
+      this.camera.position,
       this.sim.pulseWaveTimer,
       this.rangeProfile.shaderBrightness
     );
@@ -722,7 +911,24 @@ export class ThreeEngine {
       this.rangeProfile.shaderBrightness
     );
 
-    // Camera Framing
+    // Dynamic FOV breath during Wind Step & Qi Glide
+    const targetFov =
+      this.sim.phase === 'playing'
+        ? this.sim.dashTimer > 0
+          ? 64
+          : this.sim.gliding
+            ? 61
+            : 58
+        : 58;
+    const fovDamp = 1 - Math.exp(-8 * dt);
+    const nextFov = this.currentFov + (targetFov - this.currentFov) * fovDamp;
+    if (Math.abs(nextFov - this.currentFov) > 0.015) {
+      this.currentFov = nextFov;
+      this.camera.fov = nextFov;
+      this.camera.updateProjectionMatrix();
+    }
+
+    // Camera Framing with terrain clearance
     if (this.sim.phase === 'title') {
       const swayX = 5.5 + Math.sin(this.elapsed * 0.16) * 4.5;
       const swayY = 7.4 + Math.cos(this.elapsed * 0.22) * 0.9;
@@ -740,16 +946,16 @@ export class ThreeEngine {
       const camX = this.sim.x + Math.sin(this.cameraYaw) * horizDist;
       const camZPos = this.sim.z + Math.cos(this.cameraYaw) * horizDist;
       const floorAtCam = groundHeightAt(camX, camZPos);
-      const camY = Math.max(floorAtCam + 1.4, this.sim.y + vertOffset);
+      const camY = Math.max(floorAtCam + 1.5, this.sim.y + vertOffset);
 
       this._desiredCamPos.set(camX, camY, camZPos);
       this._desiredLook.set(
-        this.sim.x - Math.sin(this.cameraYaw) * 2.5,
-        this.sim.y + 1.85,
-        this.sim.z - Math.cos(this.cameraYaw) * 2.5
+        this.sim.x - Math.sin(this.cameraYaw) * 2.8,
+        this.sim.y + 1.85 - Math.sin(this.cameraPitch) * 0.8,
+        this.sim.z - Math.cos(this.cameraYaw) * 2.8
       );
 
-      const camDamp = 1 - Math.exp(-9.5 * dt);
+      const camDamp = 1 - Math.exp(-12.5 * dt);
       this.camPosCurrent.lerp(this._desiredCamPos, camDamp);
       this.camLookCurrent.lerp(this._desiredLook, camDamp);
 
@@ -776,6 +982,9 @@ export class ThreeEngine {
     const now = performance.now();
     if (!force && now - this.lastHudEmitMs < 100) return;
     this.lastHudEmitMs = now;
+
+    document.body.dataset.camYaw = this.cameraYaw.toFixed(3);
+    document.body.dataset.camPitch = this.cameraPitch.toFixed(3);
 
     const realm = REALMS[this.sim.realmIndex];
     const progressPercent = Math.max(0, Math.min(100, ((545 - this.sim.z) / (545 - -840)) * 100));
@@ -818,6 +1027,7 @@ export class ThreeEngine {
 
   public dispose(): void {
     this.disposed = true;
+    this.exitCanvasPointerLock();
     if (this.isTimeoutFrame) {
       clearTimeout(this.frameId);
     } else {
@@ -827,12 +1037,16 @@ export class ThreeEngine {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onWindowBlur);
+    window.removeEventListener('focus', this.onWindowFocus);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    document.removeEventListener('pointerlockchange', this.onPointerLockChange);
+    document.removeEventListener('pointerlockerror', this.onPointerLockError);
     window.removeEventListener('resize', this.onResize);
     this.hdrMediaQuery?.removeEventListener?.('change', this.onHdrMediaChange);
 
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('pointerdown', this.onPointerDown);
+    canvas.removeEventListener('pointerleave', this.onPointerLeave);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     canvas.removeEventListener('wheel', this.onWheel);

@@ -71,6 +71,7 @@ export function buildLivingWorld(): LivingWorldRig {
   const sectDisciples: { group: THREE.Group; sword: THREE.Group; baseY: number; phase: number }[] = [];
   const spaceTitans: FloatingTitanEntry[] = [];
   const ferryBoats: { group: THREE.Group; zStart: number; zEnd: number; speed: number; phase: number }[] = [];
+  const baguaArrays: { outer: THREE.Group; inner: THREE.Group; speed: number }[] = [];
 
   // Shared organic humanoid geometries (Lathe robes + wide sleeves + straw hat)
   const robeLathePts = [
@@ -111,9 +112,10 @@ export function buildLivingWorld(): LivingWorldRig {
   const sphereGeo = new THREE.SphereGeometry(0.5, 12, 10);
   const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
   const torusGeo = new THREE.TorusGeometry(0.85, 0.08, 6, 24);
+  const brokenHaloGeo = new THREE.TorusGeometry(0.95, 0.08, 6, 24, Math.PI * 1.15);
   const octGeo = new THREE.OctahedronGeometry(0.45, 1);
 
-  disposables.push(robeLatheGeo, sleevesGeo, hatLatheGeo, sphereGeo, cylGeo, torusGeo, octGeo);
+  disposables.push(robeLatheGeo, sleevesGeo, hatLatheGeo, sphereGeo, cylGeo, torusGeo, brokenHaloGeo, octGeo);
 
   // Calibrated matte & rim-lit organic materials (zero plastic shine)
   const mortalTunicMat = new THREE.MeshStandardMaterial({ color: 0x6f5b46, roughness: 0.92, metalness: 0, envMapIntensity: 0.14 });
@@ -177,6 +179,47 @@ export function buildLivingWorld(): LivingWorldRig {
   applyStratifiedRockShader(demonOrganicMat, 0.55, 0x29132b, 0.18);
   applyRimLitOrganicShader(demonOrganicMat, 0x7e8cff, 0.44);
 
+  // Ancient God bronze-granite titan flesh & star-mark materials
+  const ancientGodMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.86,
+    metalness: 0.14,
+    envMapIntensity: 0.22,
+  });
+  applyStratifiedRockShader(ancientGodMat, 0.45, 0x3b2616, 0.15);
+  applyRimLitOrganicShader(ancientGodMat, 0xffb366, 0.36);
+
+  const ancientStarMarkMat = new THREE.MeshBasicMaterial({ color: 0xffcf6b });
+
+  // Fallen True Immortal petrified jade/silk robes & shattered halos
+  const fallenImmortalRobeMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.78,
+    metalness: 0.06,
+    envMapIntensity: 0.22,
+  });
+  applyRimLitOrganicShader(fallenImmortalRobeMat, 0xa8fff0, 0.42);
+
+  const brokenBladeJadeMat = new THREE.MeshBasicMaterial({ color: 0x7ef9e0 });
+
+  // Heavenly Court Armor & Rotating Bagua Array materials
+  const heavenlyArmorMat = new THREE.MeshStandardMaterial({
+    color: 0xece7d8,
+    roughness: 0.5,
+    metalness: 0.38,
+    envMapIntensity: 0.36,
+  });
+  applyRimLitOrganicShader(heavenlyArmorMat, 0xffe8a6, 0.32);
+
+  const baguaArrayMat = new THREE.MeshBasicMaterial({
+    color: 0xffd978,
+    transparent: true,
+    opacity: 0.54,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
   const demonCoreMat = new THREE.MeshBasicMaterial({ color: 0xff4560 });
   const divineSpearMat = new THREE.MeshStandardMaterial({
     color: 0xffe08a,
@@ -217,6 +260,12 @@ export function buildLivingWorld(): LivingWorldRig {
     shendaoGoldMat,
     shendaoHaloMat,
     demonOrganicMat,
+    ancientGodMat,
+    ancientStarMarkMat,
+    fallenImmortalRobeMat,
+    brokenBladeJadeMat,
+    heavenlyArmorMat,
+    baguaArrayMat,
     demonCoreMat,
     divineSpearMat,
     yellowSpringsMat,
@@ -423,8 +472,8 @@ export function buildLivingWorld(): LivingWorldRig {
   }
   const terraceGeo = terraceBuilder.build();
   disposables.push(terraceGeo);
-  for (const tz of [488, 384]) {
-    const tx = pathCenterXAtZ(tz) + (tz === 488 ? 16 : -16);
+  for (const tz of [488, 374]) {
+    const tx = pathCenterXAtZ(tz) + (tz === 488 ? 16 : 21);
     const ty = groundHeightAt(tx, tz);
     const terraceMesh = new THREE.Mesh(terraceGeo, yaoMat);
     terraceMesh.position.set(tx, ty, tz);
@@ -723,8 +772,18 @@ export function buildLivingWorld(): LivingWorldRig {
   }
 
   // =========================================================================
-  // 4. REALM 3: OUTER SPACE IMMORTAL REALM — SLOPWATER-GRADE GIANT DEMON GODS
+  // 4. REALM 3: OUTER SPACE IMMORTAL REALM — DEMON GODS, ANCIENT GODS & FALLEN IMMORTALS
   // =========================================================================
+  type SpaceTitanVariant =
+    | 'skull_ribs'
+    | 'severed_claw'
+    | 'impaled_sovereign'
+    | 'void_wyrm'
+    | 'ancient_god_colossus'
+    | 'ancient_god_head_arm'
+    | 'fallen_immortal_sovereign'
+    | 'fallen_immortal_maiden';
+
   function createDeadDemonGodTitan(
     x: number,
     y: number,
@@ -733,7 +792,7 @@ export function buildLivingWorld(): LivingWorldRig {
     rotX: number,
     rotY: number,
     rotZ: number,
-    variant: 'skull_ribs' | 'severed_claw' | 'impaled_sovereign' | 'void_wyrm'
+    variant: SpaceTitanVariant
   ) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
@@ -884,6 +943,191 @@ export function buildLivingWorld(): LivingWorldRig {
       impaleSword.position.set(0, 1.5, 0.6);
       impaleSword.rotation.z = 0.28;
       g.add(impaleSword);
+    } else if (variant === 'ancient_god_colossus') {
+      // ANCIENT GOD (古神) — Renegade Immortal physical-cultivation titan with brow star-marks & flowing stone hair
+      tb.addSculptedBoulder(new THREE.Vector3(0, -2.2, 0), 2.1, 2.4, 1.6, 0.16, 0x4d382a, 0x85644e, 2, 61.2);
+      tb.addSculptedBoulder(new THREE.Vector3(0, 1.2, 0.1), 3.1, 2.7, 2.0, 0.18, 0x5c4333, 0xa37c60, 2, 63.4);
+      // Titan shoulders & outstretched muscular arms
+      for (const sx of [-1, 1]) {
+        tb.addSculptedBoulder(new THREE.Vector3(sx * 3.1, 2.1, 0), 1.45, 1.35, 1.45, 0.18, 0x594132, 0x9c765a, 2, 65 + sx);
+        tb.addTube(
+          [
+            new THREE.Vector3(sx * 3.4, 1.8, 0.1),
+            new THREE.Vector3(sx * 4.5, -0.4, 0.8),
+            new THREE.Vector3(sx * 4.1, -2.6, 1.9),
+          ],
+          (t) => 1.05 - t * 0.28,
+          (t, _a, out) => out.setHex(0x5c4333).lerp(new THREE.Color(0x9a755c), t),
+          8
+        );
+      }
+      // Colossal stern cranium + brow ridge
+      tb.addSculptedBoulder(new THREE.Vector3(0, 4.7, 0.45), 1.65, 2.0, 1.8, 0.14, 0x6b4e3c, 0xb58d6f, 2, 68.1);
+      // Long sweeping petrified stone hair trailing into space
+      for (let h = -2; h <= 2; h++) {
+        tb.addTube(
+          [
+            new THREE.Vector3(h * 0.55, 5.7, -0.5),
+            new THREE.Vector3(h * 0.95, 4.1, -2.8),
+            new THREE.Vector3(h * 1.2, 2.2, -5.6),
+          ],
+          (t) => 0.42 * (1 - t * 0.72),
+          (t, _a, out) => out.setHex(0x2a2220).lerp(new THREE.Color(0x524542), t),
+          6
+        );
+      }
+      const geo = tb.build();
+      disposables.push(geo);
+      g.add(new THREE.Mesh(geo, ancientGodMat));
+
+      // Five glowing Royal Ancient God Star-Marks across the brow + sternum core star
+      for (let s = -2; s <= 2; s++) {
+        const star = new THREE.Mesh(octGeo, ancientStarMarkMat);
+        star.scale.set(0.32, 0.42, 0.22);
+        star.position.set(s * 0.46, 5.25 - Math.abs(s) * 0.1, 2.22);
+        g.add(star);
+      }
+      const chestStar = new THREE.Mesh(octGeo, ancientStarMarkMat);
+      chestStar.scale.set(0.85, 1.15, 0.45);
+      chestStar.position.set(0, 1.6, 2.1);
+      g.add(chestStar);
+
+      // Broken void chains bound around the titanic torso
+      const chainRing = new THREE.Mesh(torusGeo, divineSpearMat);
+      chainRing.scale.set(3.4, 3.4, 1.5);
+      chainRing.rotation.set(1.2, 0.2, 0.35);
+      chainRing.position.set(0, 0.4, 0.2);
+      g.add(chainRing);
+    } else if (variant === 'ancient_god_head_arm') {
+      // Severed Ancient God Cranium + Separate Titan Forearm adrift in space
+      tb.addSculptedBoulder(new THREE.Vector3(0, 0.8, 0), 2.5, 2.9, 2.6, 0.16, 0x5c4233, 0xa88266, 2, 71.9);
+      tb.addSculptedBoulder(new THREE.Vector3(0, -1.4, 0.7), 1.7, 1.1, 1.9, 0.14, 0x4a3529, 0x8f6b53, 2, 73.1);
+      for (let h = -2; h <= 2; h++) {
+        tb.addTube(
+          [
+            new THREE.Vector3(h * 0.85, 2.3, -1.1),
+            new THREE.Vector3(h * 1.4, 0.4, -3.9),
+            new THREE.Vector3(h * 1.8, -1.8, -6.8),
+          ],
+          (t) => 0.55 * (1 - t * 0.7),
+          (_t, _a, out) => out.setHex(0x2f2523),
+          6
+        );
+      }
+      // Detached colossal arm floating right beside the head
+      tb.addTube(
+        [new THREE.Vector3(4.5, -2.5, 1.2), new THREE.Vector3(4.8, 0.5, 1.8), new THREE.Vector3(4.3, 3.2, 2.2)],
+        (t) => 1.25 - Math.abs(t - 0.5) * 0.45,
+        (t, _a, out) => out.setHex(0x523b2e).lerp(new THREE.Color(0x997358), t),
+        8
+      );
+      const geo = tb.build();
+      disposables.push(geo);
+      g.add(new THREE.Mesh(geo, ancientGodMat));
+
+      // Six Glowing Ancient God Star-Marks across the brow
+      for (let s = 0; s < 6; s++) {
+        const angle = ((s - 2.5) / 5) * 1.1;
+        const star = new THREE.Mesh(octGeo, ancientStarMarkMat);
+        star.scale.set(0.38, 0.5, 0.24);
+        star.position.set(Math.sin(angle) * 2.15, 1.75, Math.cos(angle) * 2.45 + 0.25);
+        g.add(star);
+      }
+      const severCore = new THREE.Mesh(octGeo, demonCoreMat);
+      severCore.scale.set(1.2, 1.2, 1.2);
+      severCore.position.set(4.5, -2.5, 1.2);
+      g.add(severCore);
+    } else if (variant === 'fallen_immortal_sovereign') {
+      // FALLEN TRUE IMMORTAL (陨落真仙) — Petrified jade-gold imperial robes, cracked Dao crown & shattered halo
+      // Organic trailing immortal cloak & giant sleeves with vertex colors
+      tb.addTube(
+        [new THREE.Vector3(0, -2.8, 0), new THREE.Vector3(0, 0.2, 0), new THREE.Vector3(0, 2.8, 0)],
+        (t) => 1.75 * (1 - t * 0.48),
+        (t, _a, out) => out.setHex(0x9fb8b6).lerp(new THREE.Color(0xeef5f0), t),
+        12
+      );
+      for (const sx of [-1, 1]) {
+        tb.addCurvedRibOrBlade(
+          [
+            new THREE.Vector3(sx * 1.1, 2.2, 0.1),
+            new THREE.Vector3(sx * 3.1, 0.8, 0.4),
+            new THREE.Vector3(sx * 4.4, -1.6, 0.8),
+          ],
+          (t) => 1.15 * (0.4 + Math.sin(t * Math.PI * 0.85) * 0.7),
+          () => 0.22,
+          new THREE.Vector3(0, 0, 1),
+          (t, out) => out.setHex(0xd4e8e4).lerp(new THREE.Color(0xc9a959), t * 0.6)
+        );
+      }
+      tb.addSculptedBoulder(new THREE.Vector3(0, 3.65, 0.15), 0.78, 0.92, 0.82, 0.08, 0xc8c4bc, 0xeae5dc, 2, 81.5);
+      const geo = tb.build();
+      disposables.push(geo);
+      g.add(new THREE.Mesh(geo, fallenImmortalRobeMat));
+
+      // Cracked Golden Dao Crown
+      const crown = new THREE.Mesh(cylGeo, shendaoGoldMat);
+      crown.scale.set(0.85, 0.7, 0.85);
+      crown.position.set(0, 4.65, 0.15);
+      crown.rotation.z = 0.22;
+      g.add(crown);
+
+      // Shattered Two-Arc Immortal Halo behind the sovereign's head
+      const haloA = new THREE.Mesh(brokenHaloGeo, shendaoHaloMat);
+      haloA.scale.setScalar(2.6);
+      haloA.position.set(-0.35, 3.95, -0.75);
+      haloA.rotation.z = 0.45;
+      g.add(haloA);
+
+      const haloB = new THREE.Mesh(brokenHaloGeo, shendaoHaloMat);
+      haloB.scale.setScalar(2.2);
+      haloB.position.set(0.45, 3.55, -0.85);
+      haloB.rotation.z = 3.35;
+      g.add(haloB);
+
+      // Broken Luminous Jade Dao Sword diagonally across chest
+      const chestSword = new THREE.Mesh(cylGeo, brokenBladeJadeMat);
+      chestSword.scale.set(0.24, 9.8, 0.12);
+      chestSword.position.set(0.2, 1.0, 1.35);
+      chestSword.rotation.set(0.18, 0.1, -0.68);
+      g.add(chestSword);
+    } else if (variant === 'fallen_immortal_maiden') {
+      // FALLEN IMMORTAL EMPRESS / SWORD-MAIDEN — Flowing celestial silk ribbons & fractured crescent halo
+      tb.addTube(
+        [new THREE.Vector3(0, -3.2, -0.4), new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(0, 2.7, 0.1)],
+        (t) => 1.55 * (1 - t * 0.55),
+        (t, _a, out) => out.setHex(0xb3d4cf).lerp(new THREE.Color(0xf2efe6), t),
+        12
+      );
+      for (const sx of [-1, 1]) {
+        tb.addCurvedRibOrBlade(
+          [
+            new THREE.Vector3(sx * 0.8, 2.4, -0.2),
+            new THREE.Vector3(sx * 3.6, 3.4, -1.6),
+            new THREE.Vector3(sx * 5.8, 1.2, -3.2),
+            new THREE.Vector3(sx * 4.9, -2.4, -4.4),
+          ],
+          (t) => 0.72 * Math.sin(t * Math.PI * 0.88 + 0.12),
+          () => 0.12,
+          new THREE.Vector3(0, 0, 1),
+          (t, out) => out.setHex(0x88e6d4).lerp(new THREE.Color(0xffe49c), t)
+        );
+      }
+      tb.addSculptedBoulder(new THREE.Vector3(0, 3.55, 0.15), 0.72, 0.85, 0.75, 0.06, 0xd4cfc7, 0xf0ece4, 2, 87.2);
+      const geo = tb.build();
+      disposables.push(geo);
+      g.add(new THREE.Mesh(geo, fallenImmortalRobeMat));
+
+      const halo = new THREE.Mesh(brokenHaloGeo, shendaoHaloMat);
+      halo.scale.setScalar(2.4);
+      halo.position.set(0, 3.7, -0.7);
+      halo.rotation.z = -0.35;
+      g.add(halo);
+
+      const spear = new THREE.Mesh(cylGeo, divineSpearMat);
+      spear.scale.set(0.22, 11.2, 0.22);
+      spear.position.set(1.6, 1.1, 0.9);
+      spear.rotation.set(0.25, 0, 0.36);
+      g.add(spear);
     } else {
       // Coiled Void Wyrm Skeleton (Slopwater leviathan silhouette!)
       const wyrmPts: THREE.Vector3[] = [];
@@ -922,12 +1166,15 @@ export function buildLivingWorld(): LivingWorldRig {
     });
   }
 
-  createDeadDemonGodTitan(pathCenterXAtZ(-314) - 21, groundHeightAt(pathCenterXAtZ(-314), -314) + 6.0, -314, 2.2, 0.22, 0.72, -0.16, 'skull_ribs');
-  createDeadDemonGodTitan(pathCenterXAtZ(-358) + 20, groundHeightAt(pathCenterXAtZ(-358), -358) + 5.5, -358, 2.1, -0.32, -0.65, 0.38, 'severed_claw');
-  createDeadDemonGodTitan(pathCenterXAtZ(-404) - 22, groundHeightAt(pathCenterXAtZ(-404), -404) + 9.0, -404, 2.45, 0.16, 0.52, 0.2, 'impaled_sovereign');
-  createDeadDemonGodTitan(pathCenterXAtZ(-452) + 23, groundHeightAt(pathCenterXAtZ(-452), -452) + 10.0, -452, 2.05, 0.35, -0.85, -0.28, 'void_wyrm');
-  createDeadDemonGodTitan(pathCenterXAtZ(-496) - 21, groundHeightAt(pathCenterXAtZ(-496), -496) + 7.5, -496, 2.15, -0.2, 0.62, 0.18, 'skull_ribs');
-  createDeadDemonGodTitan(pathCenterXAtZ(-536) + 22, groundHeightAt(pathCenterXAtZ(-536), -536) + 10.5, -536, 2.25, 0.14, -0.58, -0.22, 'impaled_sovereign');
+  // Mix of Ancient Gods, Demon Gods & Fallen True Immortals drifting in Outer Space
+  createDeadDemonGodTitan(pathCenterXAtZ(-332) - 25, groundHeightAt(pathCenterXAtZ(-332), -332) - 0.6, -332, 1.75, 0.24, 0.72, -0.1, 'ancient_god_colossus');
+  createDeadDemonGodTitan(pathCenterXAtZ(-348) + 21, groundHeightAt(pathCenterXAtZ(-348), -348) + 6.0, -348, 2.15, 0.22, -0.72, 0.16, 'skull_ribs');
+  createDeadDemonGodTitan(pathCenterXAtZ(-378) - 22, groundHeightAt(pathCenterXAtZ(-378), -378) + 7.5, -378, 2.15, 0.24, 0.58, -0.22, 'fallen_immortal_sovereign');
+  createDeadDemonGodTitan(pathCenterXAtZ(-410) + 21, groundHeightAt(pathCenterXAtZ(-410), -410) + 5.5, -410, 2.1, -0.32, -0.65, 0.38, 'severed_claw');
+  createDeadDemonGodTitan(pathCenterXAtZ(-444) - 23, groundHeightAt(pathCenterXAtZ(-444), -444) + 8.5, -444, 2.25, -0.16, 0.62, 0.18, 'ancient_god_head_arm');
+  createDeadDemonGodTitan(pathCenterXAtZ(-476) + 23, groundHeightAt(pathCenterXAtZ(-476), -476) + 10.0, -476, 2.05, 0.35, -0.85, -0.28, 'void_wyrm');
+  createDeadDemonGodTitan(pathCenterXAtZ(-506) - 21, groundHeightAt(pathCenterXAtZ(-506), -506) + 8.5, -506, 2.2, 0.18, 0.55, -0.26, 'fallen_immortal_maiden');
+  createDeadDemonGodTitan(pathCenterXAtZ(-538) + 22, groundHeightAt(pathCenterXAtZ(-538), -538) + 10.5, -538, 2.25, 0.14, -0.58, -0.22, 'impaled_sovereign');
 
   // =========================================================================
   // 5. SLOPWATER-STYLE FLOCKING SPIRIT CRANES & ASTRAL MANTAS (InstancedMesh Boids)
@@ -1009,31 +1256,138 @@ export function buildLivingWorld(): LivingWorldRig {
     flockInst.setColorAt(i, fCol);
   }
   if (flockInst.instanceColor) flockInst.instanceColor.needsUpdate = true;
+  flockInst.computeBoundingSphere();
   group.add(flockInst);
 
   // =========================================================================
-  // 6. REALM 4: DIVINE APEX SHENDAOIST HERALDS & CELESTIAL GUARDIANS (z = -560..-860)
+  // 6. REALM 4: DIVINE COURT GENERALS, JADE PALACE OFFICIALS & BAGUA ARRAYS (z = -560..-860)
   // =========================================================================
+  function createHeavenlyGeneral(scale = 1.65): THREE.Group {
+    const g = new THREE.Group();
+    g.scale.setScalar(scale);
+
+    // Anchored white-jade pedestal plinth extending below y=0 so slopes never show floating hems
+    const plinth = new THREE.Mesh(cylGeo, heavenlyArmorMat);
+    plinth.scale.set(1.25, 0.72, 1.25);
+    plinth.position.y = -0.32;
+    g.add(plinth);
+
+    const armor = new THREE.Mesh(robeLatheGeo, heavenlyArmorMat);
+    g.add(armor);
+    const sleeves = new THREE.Mesh(sleevesGeo, shendaoGoldMat);
+    g.add(sleeves);
+    const sash = new THREE.Mesh(cylGeo, modaoCrimsonMat);
+    sash.scale.set(0.56, 0.22, 0.56);
+    sash.position.y = 1.02;
+    g.add(sash);
+    for (const sx of [-0.34, 0.34]) {
+      const pauldron = new THREE.Mesh(sphereGeo, shendaoGoldMat);
+      pauldron.scale.set(0.32, 0.24, 0.32);
+      pauldron.position.set(sx, 1.38, 0);
+      g.add(pauldron);
+    }
+    const head = new THREE.Mesh(sphereGeo, skinMat);
+    head.scale.set(0.34, 0.36, 0.34);
+    head.position.y = 1.64;
+    g.add(head);
+    const helm = new THREE.Mesh(cylGeo, shendaoGoldMat);
+    helm.scale.set(0.36, 0.36, 0.36);
+    helm.position.y = 1.88;
+    g.add(helm);
+
+    const halo = new THREE.Mesh(torusGeo, shendaoHaloMat);
+    halo.scale.setScalar(0.85);
+    halo.position.set(0, 1.72, -0.25);
+    g.add(halo);
+
+    const halberd = new THREE.Mesh(cylGeo, shendaoGoldMat);
+    halberd.scale.set(0.08, 2.35, 0.08);
+    halberd.position.set(0.52, 1.25, 0.28);
+    g.add(halberd);
+    const tip = new THREE.Mesh(octGeo, brokenBladeJadeMat);
+    tip.scale.set(0.24, 0.62, 0.1);
+    tip.position.set(0.52, 2.52, 0.28);
+    g.add(tip);
+    return g;
+  }
+
+  // Four Heavenly Generals guarding Nantianmen (Southern Heavenly Gate at z = -612)
+  for (const gz of [-605, -619]) {
+    for (const side of [-7.3, 7.3]) {
+      const gx = pathCenterXAtZ(gz) + side;
+      const gy = groundHeightAt(gx, gz);
+      const gen = createHeavenlyGeneral(1.65);
+      gen.position.set(gx, gy, gz);
+      gen.lookAt(pathCenterXAtZ(gz), gy + 1.8, gz + 4.5);
+      group.add(gen);
+    }
+  }
+
+  // Celestial Heralds & Jade Palace Officials lining the Heavenly Avenue & Jade Palace Approach
   for (let gIdx = 0; gIdx < 8; gIdx++) {
-    const gz = -605 - gIdx * 28;
-    const gx = pathCenterXAtZ(gz) + (gIdx % 2 === 0 ? -5.8 : 5.8);
+    const gz = -636 - gIdx * 28;
+    const gx = pathCenterXAtZ(gz) + (gIdx % 2 === 0 ? -6.4 : 6.4);
     const gy = groundHeightAt(gx, gz);
-    const herald = createFigure(shendaoGoldMat, xianRobeMat, false, shendaoGoldMat, 1.35);
+    const herald = createFigure(shendaoGoldMat, xianRobeMat, false, shendaoGoldMat, 1.42);
+    const plinth = new THREE.Mesh(cylGeo, heavenlyArmorMat);
+    plinth.scale.set(1.2, 0.72, 1.2);
+    plinth.position.y = -0.32;
+    herald.add(plinth);
     herald.position.set(gx, gy, gz);
     herald.lookAt(pathCenterXAtZ(gz), gy + 1.4, gz);
     const spear = createSpiritSword(0xffe699);
-    spear.scale.setScalar(1.3);
-    spear.position.set(0.65, 1.5, 0.25);
+    spear.scale.setScalar(1.2);
+    spear.position.set(0.45, 0.85, 0.25);
     herald.add(spear);
     group.add(herald);
   }
 
+  // Rotating Bagua Dao Formation Arrays hovering above Nantianmen, Jade Pool Court & Jade Palace
+  const baguaRingGeo = new THREE.RingGeometry(0.92, 1.0, 8);
+  const baguaInnerGeo = new THREE.RingGeometry(0.58, 0.63, 24);
+  const baguaCrossGeo = new THREE.PlaneGeometry(1.9, 0.05);
+  disposables.push(baguaRingGeo, baguaInnerGeo, baguaCrossGeo);
+
+  function addBaguaFormation(x: number, y: number, z: number, radius: number, speed: number) {
+    const root = new THREE.Group();
+    root.position.set(x, y, z);
+    root.rotation.x = -Math.PI / 2;
+    root.scale.setScalar(radius);
+
+    const outer = new THREE.Group();
+    outer.add(new THREE.Mesh(baguaRingGeo, baguaArrayMat));
+    for (let k = 0; k < 4; k++) {
+      const bar = new THREE.Mesh(baguaCrossGeo, baguaArrayMat);
+      bar.rotation.z = (k * Math.PI) / 4;
+      outer.add(bar);
+    }
+    root.add(outer);
+
+    const inner = new THREE.Group();
+    inner.add(new THREE.Mesh(baguaInnerGeo, baguaArrayMat));
+    root.add(inner);
+
+    group.add(root);
+    baguaArrays.push({ outer, inner, speed });
+  }
+
+  addBaguaFormation(pathCenterXAtZ(-612), groundHeightAt(pathCenterXAtZ(-612), -612) + 15.2, -612, 6.5, 0.35);
+  addBaguaFormation(pathCenterXAtZ(-702), groundHeightAt(pathCenterXAtZ(-702), -702) + 18.0, -702, 6.8, -0.42);
+  addBaguaFormation(0, groundHeightAt(0, -840) + 25.5, -840, 12.5, 0.28);
+
   function update(elapsed: number, brightnessScale: number) {
     shendaoHaloMat.opacity = 0.65 * brightnessScale;
+    baguaArrayMat.opacity = 0.48 * brightnessScale;
     yellowSpringsMat.uniforms.uTime.value = elapsed;
     yellowSpringsMat.uniforms.uBrightnessScale.value = brightnessScale;
     abyssLavaMat.uniforms.uTime.value = elapsed;
     abyssLavaMat.uniforms.uBrightnessScale.value = brightnessScale;
+
+    for (let i = 0; i < baguaArrays.length; i++) {
+      const b = baguaArrays[i];
+      b.outer.rotation.z = elapsed * b.speed;
+      b.inner.rotation.z = -elapsed * b.speed * 1.45;
+    }
 
     for (let i = 0; i < walkers.length; i++) {
       const w = walkers[i];

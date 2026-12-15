@@ -111,3 +111,35 @@ test('reaching the Divine Apex Altar triggers victory and transitions to gameove
   assert.equal(sim.phase, 'gameover');
   assert.ok(events.some((e) => e.type === 'victory'));
 });
+
+test('Cloud-Step mid-air leap is locked in Qi Gathering and unlocks at Foundation Establishment', () => {
+  // Stage 0: Qi Gathering -> mid-air jump should NOT emit cloudStep
+  const stage0 = createInitialSimulation('playing', 0);
+  stage0.grounded = false;
+  stage0.coyoteTimer = 0;
+  stage0.y += 4;
+  stage0.vy = -1;
+  const midAirInput = idleInput();
+  midAirInput.jumpJustPressed = true;
+  midAirInput.jumpHeld = true;
+  const events0 = stepSimulation(stage0, midAirInput, 0.016);
+  assert.equal(events0.some((e) => e.type === 'cloudStep'), false);
+
+  // Stage 1: Foundation Establishment -> mid-air jump emits cloudStep once and consumes Qi
+  const stage1 = createInitialSimulation('playing', 1);
+  stage1.grounded = false;
+  stage1.coyoteTimer = 0;
+  stage1.y += 4;
+  stage1.vy = -1;
+  const qiBefore = stage1.qi;
+  const events1 = stepSimulation(stage1, midAirInput, 0.016);
+  assert.ok(events1.some((e) => e.type === 'cloudStep'));
+  assert.equal(stage1.cloudStepAvailable, false);
+  assert.ok(stage1.vy > 8);
+  assert.ok(stage1.qi < qiBefore);
+
+  // Second consecutive mid-air press before landing is blocked
+  const events2 = stepSimulation(stage1, midAirInput, 0.016);
+  assert.equal(events2.some((e) => e.type === 'cloudStep'), false);
+});
+

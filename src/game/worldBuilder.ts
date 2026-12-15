@@ -16,6 +16,7 @@ import {
   pathCenterXAtZ,
 } from './worldData';
 import { buildLivingWorld } from './livingWorld';
+import { createMythicSkyAndEvents } from './mythicCreatures';
 import type { ProceduralTextureSet } from './textures';
 
 export interface WorldVisualRig {
@@ -102,12 +103,22 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   });
   const goldGlowMat = new THREE.MeshStandardMaterial({
     color: 0xffe08a,
-    roughness: 0.42,
-    metalness: 0.68,
-    envMapIntensity: 0.52,
+    roughness: 0.48,
+    metalness: 0.56,
+    envMapIntensity: 0.42,
     emissive: new THREE.Color(0xffb84d),
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.36,
   });
+  const imperialRoofMat = new THREE.MeshStandardMaterial({
+    color: 0xe6b64c,
+    roughness: 0.56,
+    metalness: 0.34,
+    envMapIntensity: 0.32,
+    emissive: new THREE.Color(0x6b450f),
+    emissiveIntensity: 0.22,
+  });
+  const jadePoolWaterMat = createFlowingRiverMaterial(0x165a5e, 0x3bd4c2, 0xbefcf0, 0.35);
+  waterfallMats.push(jadePoolWaterMat);
   const warmPaperMat = new THREE.MeshStandardMaterial({
     color: 0xffe2a8,
     emissive: new THREE.Color(0xffb95e),
@@ -149,12 +160,70 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     bronzeMat,
     rustedIronMat,
     goldGlowMat,
+    imperialRoofMat,
+    jadePoolWaterMat,
     warmPaperMat,
     lanternGlowMat,
     contactShadowMat,
     organicVertexMat,
     organicFoliageMat
   );
+
+  // Coiling Golden Dragon helical ornament geometry for Divine Court / Jade Palace pillars
+  const dragonCoilBuilder = new OrganicMeshBuilder();
+  const dragonCoilPts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 26; i++) {
+    const u = i / 26;
+    const ang = u * Math.PI * 5.2;
+    dragonCoilPts.push(new THREE.Vector3(Math.cos(ang) * 0.76, u * 9.4, Math.sin(ang) * 0.76));
+  }
+  dragonCoilBuilder.addTube(
+    dragonCoilPts,
+    (t) => 0.14 + Math.sin(t * Math.PI) * 0.08,
+    (t, _a, out) => out.setHex(0xc99334).lerp(new THREE.Color(0xffe08a), t),
+    7
+  );
+  dragonCoilBuilder.addSculptedBoulder(dragonCoilPts[dragonCoilPts.length - 1], 0.32, 0.24, 0.42, 0.15, 0xd49d3b, 0xffe49c, 1, 9.1);
+  const dragonCoilGeo = dragonCoilBuilder.build();
+  disposables.push(dragonCoilGeo);
+
+  // Helper: Crisp Imperial Gold-on-Crimson Plaque (CanvasTexture SRGBColorSpace)
+  function createImperialPlaque(text: string, width = 5.4, height = 1.65): THREE.Mesh {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 160;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#4b1111';
+    ctx.fillRect(0, 0, 512, 160);
+    ctx.strokeStyle = '#e6b84d';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, 496, 144);
+    ctx.strokeStyle = '#ffd97d';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(18, 18, 476, 124);
+    ctx.fillStyle = '#ffe38f';
+    ctx.font = 'bold 74px "Noto Serif SC", "Songti SC", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 84);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+
+    const pGeo = new THREE.PlaneGeometry(width, height);
+    const pMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.6,
+      metalness: 0.15,
+      emissive: new THREE.Color(0xffcf6b),
+      emissiveMap: tex,
+      emissiveIntensity: 0.48,
+      envMapIntensity: 0.2,
+    });
+    disposables.push(tex, pGeo, pMat);
+    return new THREE.Mesh(pGeo, pMat);
+  }
 
   // =========================================================================
   // 1. CONTINUOUS SCULPTED FIVE-REALM TERRAIN (STRATIFIED SHADER)
@@ -830,11 +899,11 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(createGnarledTree(tx, ts.z, 0x7d3234, 0xd97268, i + 1));
   });
 
-  // Sculpted Irregular Natural Stone Path Slabs across all 1400m
+  // Sculpted Irregular Natural Stone Path Slabs across Mortal -> Space (z = 552..-558)
   const slabBuilder = new OrganicMeshBuilder();
   slabBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 1.32, 0.14, 0.78, 0.18, 0x6f6c66, 0xa8a196, 1, 7.1, true);
   const slabGeo = slabBuilder.build();
-  const slabCount = 390;
+  const slabCount = 314;
   const slabInst = new THREE.InstancedMesh(slabGeo, organicVertexMat, slabCount);
   const slabDummy = new THREE.Object3D();
   for (let i = 0; i < slabCount; i++) {
@@ -861,6 +930,106 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const sz = 352 - i * 5.8;
     const sx = pathCenterXAtZ(sz) + (i % 2 === 0 ? -1 : 1) * (6.2 + (i % 3) * 1.9);
     group.add(createGiantSword(sx, sz, 4.6, 0.25 - (i % 2) * 0.4, 0.18, i * 0.9));
+  }
+
+  // Ancient Mortal Bronze-Jade Star Observatory (Antiquity Ruin at z = 388, left hillside plateau)
+  // Visually bridges Mortal antiquity with Immortal Star-Gates & Divine Court Bagua arrays
+  const obsZ = 388;
+  const obsCx = pathCenterXAtZ(obsZ);
+  const obsX = obsCx - 21.5;
+  const obsY = groundHeightAt(obsX, obsZ);
+  const obsGroup = new THREE.Group();
+  obsGroup.position.set(obsX, obsY, obsZ);
+
+  // Deeply grounded stepped stone terrace so slopes never expose floating edges
+  const obsFoundation = new THREE.Mesh(cylGeo, darkStoneMat);
+  obsFoundation.scale.set(6.4, 6.2, 6.4);
+  obsFoundation.position.y = -2.35;
+  obsFoundation.receiveShadow = true;
+  obsGroup.add(obsFoundation);
+
+  const obsUpperPlinth = new THREE.Mesh(cylGeo, stoneMat);
+  obsUpperPlinth.scale.set(4.8, 1.3, 4.8);
+  obsUpperPlinth.position.y = 0.72;
+  obsUpperPlinth.receiveShadow = true;
+  obsGroup.add(obsUpperPlinth);
+
+  // Ring of 6 ancient carved stone pillars (some intact, some fractured/tilted by age)
+  for (let p = 0; p < 6; p++) {
+    const ang = (p / 6) * Math.PI * 2 + 0.25;
+    const px = Math.cos(ang) * 4.15;
+    const pz = Math.sin(ang) * 4.15;
+    const intact = p % 2 === 0;
+    const pHeight = intact ? 4.6 : 2.3 + (p % 3) * 0.45;
+    const pillar = new THREE.Mesh(cylGeo, stoneMat);
+    pillar.scale.set(0.46, pHeight, 0.46);
+    pillar.position.set(px, 0.9 + pHeight * 0.48, pz);
+    pillar.rotation.set(intact ? 0.03 : 0.14 * ((p % 2) - 0.5), ang, intact ? 0 : 0.12);
+    pillar.castShadow = true;
+    obsGroup.add(pillar);
+
+    if (intact) {
+      const capOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), jadeMat);
+      capOrb.position.set(px, 0.9 + pHeight + 0.28, pz);
+      disposables.push(capOrb.geometry);
+      obsGroup.add(capOrb);
+    }
+  }
+
+  // Central Star-Alignment Jade Stele & Tilted Bronze Armillary Sphere
+  const stele = new THREE.Mesh(boxGeo, darkStoneMat);
+  stele.scale.set(1.35, 3.2, 0.42);
+  stele.position.set(0, 2.3, -1.6);
+  stele.castShadow = true;
+  obsGroup.add(stele);
+
+  const steleRune = new THREE.Mesh(boxGeo, jadeMat);
+  steleRune.scale.set(0.75, 2.1, 0.48);
+  steleRune.position.set(0, 2.35, -1.6);
+  obsGroup.add(steleRune);
+
+  const armillaryPedestal = new THREE.Mesh(cylGeo, bronzeMat);
+  armillaryPedestal.scale.set(0.72, 1.4, 0.72);
+  armillaryPedestal.position.set(0, 1.75, 0.4);
+  obsGroup.add(armillaryPedestal);
+
+  const obsOuterRingGeo = new THREE.TorusGeometry(2.15, 0.14, 10, 36);
+  const obsInnerRingGeo = new THREE.TorusGeometry(1.52, 0.11, 8, 32);
+  const obsJadeRingGeo = new THREE.TorusGeometry(0.95, 0.08, 8, 24);
+  disposables.push(obsOuterRingGeo, obsInnerRingGeo, obsJadeRingGeo);
+
+  const obsOuterRing = new THREE.Mesh(obsOuterRingGeo, bronzeMat);
+  obsOuterRing.position.set(0, 3.85, 0.4);
+  obsOuterRing.rotation.set(0.45, 0.35, 0.2);
+  astrolabeRings.push(obsOuterRing);
+  obsGroup.add(obsOuterRing);
+
+  const obsInnerRing = new THREE.Mesh(obsInnerRingGeo, bronzeMat);
+  obsInnerRing.position.set(0, 3.85, 0.4);
+  obsInnerRing.rotation.set(1.1, -0.5, 0.4);
+  astrolabeRings.push(obsInnerRing);
+  obsGroup.add(obsInnerRing);
+
+  const obsJadeRing = new THREE.Mesh(obsJadeRingGeo, jadeMat);
+  obsJadeRing.position.set(0, 3.85, 0.4);
+  obsJadeRing.rotation.set(0.2, 0.9, 0.8);
+  astrolabeRings.push(obsJadeRing);
+  obsGroup.add(obsJadeRing);
+
+  group.add(obsGroup);
+
+  // Weathered stepping stones leading from Mortal Road up toward the Star Observatory
+  for (let s = 0; s < 5; s++) {
+    const stepT = s / 4;
+    const sx = obsCx - 6.8 - stepT * 9.5;
+    const sz = obsZ + Math.sin(stepT * Math.PI) * 1.4;
+    const sy = groundHeightAt(sx, sz);
+    const stepStone = new THREE.Mesh(cylGeo, stoneMat);
+    stepStone.scale.set(1.15, 0.45, 0.95);
+    stepStone.position.set(sx, sy + 0.02, sz);
+    stepStone.rotation.y = 0.2 * s;
+    stepStone.receiveShadow = true;
+    group.add(stepStone);
   }
 
   // --- POPULATE REALM 1: SPIRITUAL MOUNTAIN & JADE SECT (z = 280..0) ---
@@ -1182,12 +1351,248 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(frag);
   }
 
-  // --- POPULATE REALM 4: DIVINE APEX COLONNADE & ASCENSION ALTAR (z = -560..-860) ---
+  // ANCIENT COSMIC STRUCTURES: Star-Teleportation Ring Gates, Floating Sky-Pagodas, Broken Bridges & Dao Obelisks
+  function createStarGateRuins(
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    rotX: number,
+    rotY: number,
+    rotZ: number,
+    archSpan = Math.PI * 1.45
+  ) {
+    const sg = new THREE.Group();
+    sg.position.set(x, y, z);
+    sg.rotation.set(rotX, rotY, rotZ);
+
+    const outerRingGeo = new THREE.TorusGeometry(radius, 0.72, 10, 40, archSpan);
+    const innerRuneGeo = new THREE.TorusGeometry(radius * 0.84, 0.24, 8, 36, Math.min(archSpan, Math.PI * 1.2));
+    disposables.push(outerRingGeo, innerRuneGeo);
+
+    sg.add(new THREE.Mesh(outerRingGeo, darkStoneMat));
+    const runeArc = new THREE.Mesh(innerRuneGeo, jadeMat);
+    runeArc.rotation.z = 0.22;
+    sg.add(runeArc);
+
+    for (let k = 0; k < 5; k++) {
+      const a = 0.2 + (k / 4) * (archSpan - 0.4);
+      const node = new THREE.Mesh(boxGeo, goldGlowMat);
+      node.scale.set(0.9, 1.4, 1.1);
+      node.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+      node.rotation.z = a + Math.PI / 2;
+      sg.add(node);
+    }
+    group.add(sg);
+  }
+
+  // 1. Towering Ancient Star-Teleportation Gate spanning high above the Astral Road at z = -334
+  const sg1Cx = pathCenterXAtZ(-334);
+  createStarGateRuins(sg1Cx, groundHeightAt(sg1Cx, -334) + 3.2, -334, 9.2, 0.06, 0.08, -0.35, Math.PI * 1.32);
+  // 2. Fractured colossal Star-Gate Rings drifting in void off the flanks
+  createStarGateRuins(pathCenterXAtZ(-436) + 25, groundHeightAt(pathCenterXAtZ(-436), -436) + 7.5, -436, 11.5, 0.45, -0.5, 0.35, Math.PI * 1.55);
+  createStarGateRuins(pathCenterXAtZ(-516) - 24, groundHeightAt(pathCenterXAtZ(-516), -516) + 9.0, -516, 10.5, -0.35, 0.6, -0.42, Math.PI * 1.4);
+
+  // 3. Multi-Tiered Floating Jade Sky-Pagodas in Outer Space (z = -390 & z = -466)
+  for (const pagSpec of [
+    { z: -390, ox: 14.2, tiltZ: -0.14 },
+    { z: -466, ox: -14.5, tiltZ: 0.16 },
+  ]) {
+    const px = pathCenterXAtZ(pagSpec.z) + pagSpec.ox;
+    const py = groundHeightAt(px, pagSpec.z) + 1.2;
+    const pag = new THREE.Group();
+    pag.position.set(px, py, pagSpec.z);
+    pag.rotation.set(0.08, pagSpec.ox * 0.05, pagSpec.tiltZ);
+
+    const baseRock = new THREE.Mesh(astGeo, organicVertexMat);
+    baseRock.scale.set(2.4, 1.4, 2.4);
+    baseRock.position.y = -1.2;
+    pag.add(baseRock);
+
+    for (let tier = 0; tier < 3; tier++) {
+      const s = 1 - tier * 0.22;
+      const ty = tier * 3.4;
+      const core = new THREE.Mesh(boxGeo, crimsonLacquerMat);
+      core.scale.set(3.2 * s, 2.5, 3.2 * s);
+      core.position.y = ty + 1.4;
+      pag.add(core);
+      const roof = new THREE.Mesh(sweptRoofGeo, tier === 2 ? imperialRoofMat : jadeMat);
+      roof.scale.set(1.25 * s, 0.85, 1.35 * s);
+      roof.position.y = ty + 2.85;
+      pag.add(roof);
+    }
+    const spire = new THREE.Mesh(cylGeo, goldGlowMat);
+    spire.scale.set(0.24, 2.6, 0.24);
+    spire.position.y = 11.4;
+    pag.add(spire);
+    group.add(pag);
+  }
+
+  // 4. Snapped Celestial Stone Bridges jutting into the starry void (z = -362 & z = -498)
+  for (const brSpec of [
+    { z: -362, dir: -1 },
+    { z: -498, dir: 1 },
+  ]) {
+    const bx = pathCenterXAtZ(brSpec.z) + brSpec.dir * 12.5;
+    const by = groundHeightAt(pathCenterXAtZ(brSpec.z), brSpec.z) - 0.1;
+    const br = new THREE.Group();
+    br.position.set(bx, by, brSpec.z);
+    br.rotation.z = brSpec.dir * 0.08;
+    const deck = new THREE.Mesh(boxGeo, marbleMat);
+    deck.scale.set(11.0, 0.75, 4.4);
+    deck.position.set(brSpec.dir * 4.5, 0.2, 0);
+    br.add(deck);
+    for (const rz of [-1.9, 1.9]) {
+      const rail = new THREE.Mesh(boxGeo, marbleMat);
+      rail.scale.set(9.8, 0.9, 0.36);
+      rail.position.set(brSpec.dir * 4.2, 0.95, rz);
+      br.add(rail);
+    }
+    group.add(br);
+  }
+
+  // 5. Ancient Carved Jade-Rune Dao Obelisks adrift in Outer Space
+  for (const obZ of [-308, -365, -424, -482, -532]) {
+    const side = obZ % 2 === 0 ? 1 : -1;
+    const ox = pathCenterXAtZ(obZ) + side * 14.5;
+    const oy = groundHeightAt(pathCenterXAtZ(obZ), obZ) + 2.5;
+    const ob = new THREE.Mesh(boxGeo, jadeMat);
+    ob.scale.set(1.25, 7.5, 0.85);
+    ob.position.set(ox, oy, obZ);
+    ob.rotation.set(0.12, side * 0.4, side * -0.18);
+    group.add(ob);
+  }
+
+  // --- POPULATE REALM 4: THE DIVINE COURT (TIANTING 天庭), NANTIANMEN & JADE PALACE (z = -560..-860) ---
   group.add(createRealmGate(-560, false, true));
   addGodRay(APEX_ALTAR_X, 195, APEX_ALTAR_Z, 5.5, 25.0, 96, 0xffe8a6, 0.2, 0.15, -0.1);
 
-  for (let pz = -588; pz >= -816; pz -= 18) {
-    for (const side of [-8.8, 8.8]) {
+  // Polished Slope-Aligned White-Jade Ceremonial Pavement (z = -564..-832)
+  const jadePaverGeo = new THREE.BoxGeometry(10.8, 0.26, 7.2);
+  disposables.push(jadePaverGeo);
+  for (let pz = -566; pz >= -828; pz -= 6.8) {
+    const px = pathCenterXAtZ(pz);
+    const py = groundHeightAt(px, pz);
+    const prevY = groundHeightAt(pathCenterXAtZ(pz + 2.0), pz + 2.0);
+    const nextCx = pathCenterXAtZ(pz - 2.0);
+    const nextY = groundHeightAt(nextCx, pz - 2.0);
+    // Use positive +2.0 so local -Z stays pointed north (-Z) and positive pitch tilts uphill end up!
+    const yaw = Math.atan2(px - nextCx, 2.0);
+    const pitch = Math.atan2(nextY - prevY, 4.0);
+    const paver = new THREE.Mesh(jadePaverGeo, marbleMat);
+    paver.position.set(px, py - 0.08, pz);
+    paver.rotation.order = 'YXZ';
+    paver.rotation.y = yaw;
+    paver.rotation.x = pitch;
+    paver.receiveShadow = true;
+    group.add(paver);
+  }
+
+  // Auspicious Xiangyun Cloud-Mist Cushions lining the flanks of the Divine Court (z = -572..-854)
+  const cloudCushionBuilder = new OrganicMeshBuilder();
+  cloudCushionBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 5.6, 1.5, 4.8, 0.25, 0xc8c0dc, 0xf7f2ff, 2, 12.7);
+  cloudCushionBuilder.addSculptedBoulder(new THREE.Vector3(3.2, -0.3, 1.8), 4.0, 1.2, 3.6, 0.24, 0xbfb6d4, 0xf2ecfc, 1, 15.1);
+  const cloudCushionGeo = cloudCushionBuilder.build();
+  const cloudCushionCount = 68;
+  const cloudCushionInst = new THREE.InstancedMesh(cloudCushionGeo, organicVertexMat, cloudCushionCount);
+  for (let i = 0; i < cloudCushionCount; i++) {
+    const cz = -570 - Math.floor(i / 2) * 8.6;
+    const side = i % 2 === 0 ? -1 : 1;
+    const cx = pathCenterXAtZ(cz) + side * (16.5 + (i % 4) * 3.8);
+    const cy = groundHeightAt(pathCenterXAtZ(cz), cz) - 0.65;
+    dummy.position.set(cx, cy, cz);
+    dummy.rotation.set(0, (i * 1.1) % (Math.PI * 2), 0);
+    dummy.scale.setScalar(0.85 + (i % 3) * 0.28);
+    dummy.updateMatrix();
+    cloudCushionInst.setMatrixAt(i, dummy.matrix);
+  }
+  cloudCushionInst.instanceMatrix.needsUpdate = true;
+  cloudCushionInst.computeBoundingSphere();
+  group.add(cloudCushionInst);
+  disposables.push(cloudCushionGeo);
+
+  // NANTIANMEN (SOUTHERN HEAVENLY GATE 南天门) at z = -612 — framed with sky headroom inside Realm 4 vista!
+  {
+    const nCx = pathCenterXAtZ(-612);
+    const nCy = groundHeightAt(nCx, -612);
+    const nGate = new THREE.Group();
+    nGate.position.set(nCx, nCy - 0.1, -612);
+
+    // Sweeping White-Jade Defensive Wing Walls grounded deeply into the terrace
+    for (const sx of [-1, 1]) {
+      const wingWall = new THREE.Mesh(boxGeo, marbleMat);
+      wingWall.scale.set(13.5, 7.0, 4.2);
+      wingWall.position.set(sx * 14.2, 1.6, 0);
+      nGate.add(wingWall);
+
+      const wallCap = new THREE.Mesh(boxGeo, imperialRoofMat);
+      wallCap.scale.set(14.1, 0.55, 4.7);
+      wallCap.position.set(sx * 14.2, 5.25, 0);
+      nGate.add(wallCap);
+
+      // Enclosed Crimson & Warm-Lattice Corner Watchtower Pavilions
+      const towerCore = new THREE.Mesh(boxGeo, warmPaperMat);
+      towerCore.scale.set(2.4, 2.6, 2.4);
+      towerCore.position.set(sx * 19.2, 6.8, 0);
+      nGate.add(towerCore);
+
+      for (const cxOff of [-1.45, 1.45]) {
+        for (const czOff of [-1.45, 1.45]) {
+          const tp = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+          tp.scale.set(0.38, 3.0, 0.38);
+          tp.position.set(sx * 19.2 + cxOff, 6.9, czOff);
+          nGate.add(tp);
+        }
+      }
+      const towerRoof = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
+      towerRoof.scale.set(1.2, 0.85, 1.2);
+      towerRoof.position.set(sx * 19.2, 8.4, 0);
+      nGate.add(towerRoof);
+    }
+
+    // Four Monumental Crimson Columns Coiled with 3D Golden Dragons framing the wide central portal
+    for (const px of [-6.8, -4.4, 4.4, 6.8]) {
+      for (const pz of [-1.6, 1.6]) {
+        const col = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+        col.scale.set(0.9, 8.6, 0.9);
+        col.position.set(px, 4.3, pz);
+        nGate.add(col);
+        if (Math.abs(px) < 5.0 && pz > 0) {
+          const dragon = new THREE.Mesh(dragonCoilGeo, goldGlowMat);
+          dragon.scale.set(0.82, 0.85, 0.82);
+          dragon.position.set(px, 0.2, pz);
+          nGate.add(dragon);
+        }
+      }
+    }
+
+    // Upper Gatehouse Hall + Double-Eaved Imperial Gold-Glazed Roof spanning over the portal
+    const upperHall = new THREE.Mesh(boxGeo, crimsonLacquerMat);
+    upperHall.scale.set(16.0, 2.6, 4.4);
+    upperHall.position.set(0, 9.6, 0);
+    nGate.add(upperHall);
+
+    const roof1 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
+    roof1.scale.set(4.0, 1.1, 1.8);
+    roof1.position.set(0, 8.4, 0);
+    nGate.add(roof1);
+
+    const roof2 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
+    roof2.scale.set(2.9, 1.15, 1.35);
+    roof2.position.set(0, 10.8, 0);
+    nGate.add(roof2);
+
+    // Carved Golden-on-Crimson Plaque: 南天门 centered cleanly on the front eave beam facing +Z
+    const nPlaque = createImperialPlaque('南天门', 5.4, 1.65);
+    nPlaque.position.set(0, 8.3, 4.25);
+    nGate.add(nPlaque);
+
+    group.add(nGate);
+  }
+
+  // Divine Court White-Jade Dragon Colonnade & Mingyue Pearl-Lamps (z = -622..-804)
+  for (let pz = -622; pz >= -804; pz -= 18) {
+    for (const side of [-9.8, 9.8]) {
       const px = pathCenterXAtZ(pz) + side;
       const py = groundHeightAt(px, pz);
       const pGroup = new THREE.Group();
@@ -1199,24 +1604,252 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       pGroup.add(pBase);
 
       const pShaft = new THREE.Mesh(cylGeo, marbleMat);
-      pShaft.scale.set(1.25, 14, 1.25);
-      pShaft.position.y = 8.4;
+      pShaft.scale.set(1.15, 13.5, 1.15);
+      pShaft.position.y = 8.15;
       pGroup.add(pShaft);
+
+      const pCoil = new THREE.Mesh(dragonCoilGeo, goldGlowMat);
+      pCoil.scale.set(0.88, 1.3, 0.88);
+      pCoil.position.y = 1.6;
+      pGroup.add(pCoil);
 
       const pCrown = new THREE.Mesh(boxGeo, goldGlowMat);
       pCrown.scale.set(2.1, 0.8, 2.1);
-      pCrown.position.y = 15.6;
+      pCrown.position.y = 15.1;
       pGroup.add(pCrown);
+
+      // Eternal Mingyue Pearl-Lamp atop each pillar
+      const pearl = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 1), lanternGlowMat);
+      pearl.position.y = 16.4;
+      disposables.push(pearl.geometry);
+      pGroup.add(pearl);
 
       group.add(pGroup);
     }
   }
 
-  // Apex Ascension Altar & Celestial Astrolabe Rings at (0, y, -840)
+  // HEAVENLY COURT FLANKING PALACES, YAOCHI JADE POOLS & BELL/DRUM TOWERS ABOVE THE CLOUD SEA
+  function createHeavenlySidePalace(x: number, y: number, z: number, yaw: number, tiers = 2) {
+    const pg = new THREE.Group();
+    pg.position.set(x, y - 0.2, z);
+    pg.rotation.y = yaw;
+
+    // Deeply grounded white-jade terrace foundation so sloped terrain never leaves floating corners
+    const dais = new THREE.Mesh(boxGeo, marbleMat);
+    dais.scale.set(13.5, 4.4, 12.5);
+    dais.position.y = -0.35;
+    pg.add(dais);
+
+    const hall = new THREE.Mesh(boxGeo, warmPaperMat);
+    hall.scale.set(8.8, 4.4, 7.6);
+    hall.position.y = 4.0;
+    pg.add(hall);
+
+    for (const sx of [-4.8, 0, 4.8]) {
+      for (const sz of [-4.1, 4.1]) {
+        const col = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+        col.scale.set(0.56, 4.8, 0.56);
+        col.position.set(sx, 4.3, sz);
+        pg.add(col);
+      }
+    }
+
+    const r1 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
+    r1.scale.set(2.6, 1.35, 2.4);
+    r1.position.y = 6.7;
+    pg.add(r1);
+
+    if (tiers >= 2) {
+      const upper = new THREE.Mesh(boxGeo, crimsonLacquerMat);
+      upper.scale.set(6.2, 2.5, 5.2);
+      upper.position.y = 8.6;
+      pg.add(upper);
+
+      const r2 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
+      r2.scale.set(1.9, 1.25, 1.8);
+      r2.position.y = 9.95;
+      pg.add(r2);
+    }
+    group.add(pg);
+  }
+
+  // Twin Star-Lord Palaces (z = -646)
+  for (const side of [-1, 1]) {
+    const px = pathCenterXAtZ(-646) + side * 21.5;
+    createHeavenlySidePalace(px, groundHeightAt(pathCenterXAtZ(-646), -646), -646, side * -0.45, 2);
+  }
+
+  // Twin Yaochi Immortal Jade Pool Courtyards (z = -702) — elevated marble basin cleanly above flanking slope
+  for (const side of [-1, 1]) {
+    const px = pathCenterXAtZ(-702) + side * 20.5;
+    const py = groundHeightAt(pathCenterXAtZ(-702), -702);
+    const poolG = new THREE.Group();
+    poolG.position.set(px, py - 0.1, -702);
+
+    const rim = new THREE.Mesh(cylGeo, marbleMat);
+    rim.scale.set(14.5, 4.2, 14.5);
+    rim.position.y = 0.2;
+    poolG.add(rim);
+
+    const water = new THREE.Mesh(new THREE.CircleGeometry(6.4, 24), jadePoolWaterMat);
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 2.34;
+    disposables.push(water.geometry);
+    poolG.add(water);
+
+    const pavilionRoof = new THREE.Mesh(sweptRoofGeo, jadeMat);
+    pavilionRoof.scale.set(1.55, 1.15, 1.55);
+    pavilionRoof.position.y = 7.4;
+    poolG.add(pavilionRoof);
+
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      const col = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+      col.scale.set(0.44, 5.4, 0.44);
+      col.position.set(Math.cos(a) * 3.8, 4.8, Math.sin(a) * 3.8);
+      poolG.add(col);
+    }
+    group.add(poolG);
+  }
+
+  // Twin Heavenly Bell & Drum Watchtowers (z = -760)
+  for (const side of [-1, 1]) {
+    const px = pathCenterXAtZ(-760) + side * 20.0;
+    createHeavenlySidePalace(px, groundHeightAt(pathCenterXAtZ(-760), -760), -760, side * -0.35, 2);
+  }
+
+  // =========================================================================
+  // THE GRAND JADE PALACE (玉皇殿) & LINGXIAO BAODIAN (凌霄宝殿) AT THE APEX
+  // =========================================================================
   const apexY = groundHeightAt(APEX_ALTAR_X, APEX_ALTAR_Z);
   const apexGroup = new THREE.Group();
   apexGroup.position.set(APEX_ALTAR_X, apexY - 0.1, APEX_ALTAR_Z);
 
+  // Grand White-Jade Yutai Courtyard Terrace flanking the Ascension Altar (walkable central path clear!)
+  for (const side of [-1, 1]) {
+    const sideTerrace = new THREE.Mesh(boxGeo, marbleMat);
+    sideTerrace.scale.set(18.0, 4.4, 34.0);
+    sideTerrace.position.set(side * 20.5, -0.85, 2.0);
+    sideTerrace.receiveShadow = true;
+    apexGroup.add(sideTerrace);
+
+    // Carved White-Jade Balustrade Railings edging the central courtyard
+    const rail = new THREE.Mesh(boxGeo, marbleMat);
+    rail.scale.set(0.45, 1.1, 32.0);
+    rail.position.set(side * 11.8, 1.85, 2.0);
+    apexGroup.add(rail);
+
+    // East & West Imperial Wing Halls (Dong / Xi Pei-dian) framing the Jade Palace plaza
+    createHeavenlySidePalace(side * 21.5, apexY + 1.2, APEX_ALTAR_Z + 4.0, side * -Math.PI * 0.5, 2);
+  }
+
+  // LINGXIAO BAODIAN (凌霄宝殿) — Towering Triple-Eaved Golden Sanctum crowning the northern terrace (z = -853)
+  {
+    const palaceZOff = -14.5; // Relative to APEX_ALTAR_Z = -840 -> world Z = -854.5
+    const podium = new THREE.Mesh(boxGeo, marbleMat);
+    podium.scale.set(30.0, 2.2, 13.0);
+    podium.position.set(0, 1.0, palaceZOff);
+    podium.receiveShadow = true;
+    apexGroup.add(podium);
+
+    const upperPodium = new THREE.Mesh(boxGeo, marbleMat);
+    upperPodium.scale.set(22.0, 1.2, 10.5);
+    upperPodium.position.set(0, 2.6, palaceZOff);
+    apexGroup.add(upperPodium);
+
+    // Open-Fronted Crimson Imperial Sanctuary Walls + Warm Lantern Glow
+    const backWall = new THREE.Mesh(boxGeo, crimsonLacquerMat);
+    backWall.scale.set(21.0, 8.6, 1.6);
+    backWall.position.set(0, 7.2, palaceZOff - 4.0);
+    apexGroup.add(backWall);
+
+    const warmSanctum = new THREE.Mesh(boxGeo, warmPaperMat);
+    warmSanctum.scale.set(18.5, 7.4, 0.4);
+    warmSanctum.position.set(0, 7.0, palaceZOff - 3.0);
+    apexGroup.add(warmSanctum);
+
+    // Six Colossal Coiling Golden Dragon Pillars across the Lingxiao Hall Facade
+    for (const px of [-9.5, -5.8, -2.6, 2.6, 5.8, 9.5]) {
+      for (const pz of [palaceZOff + 3.6, palaceZOff - 2.2]) {
+        const col = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+        col.scale.set(0.88, 9.2, 0.88);
+        col.position.set(px, 7.6, pz);
+        apexGroup.add(col);
+        if (pz > palaceZOff) {
+          const coil = new THREE.Mesh(dragonCoilGeo, goldGlowMat);
+          coil.scale.set(0.84, 0.92, 0.84);
+          coil.position.set(px, 3.1, pz);
+          apexGroup.add(coil);
+        }
+      }
+    }
+
+    // Triple-Eaved Swept Imperial Gold-Glazed Roofs of Lingxiao Baodian
+    const roof1 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
+    roof1.scale.set(5.2, 1.5, 2.9);
+    roof1.position.set(0, 12.1, palaceZOff);
+    apexGroup.add(roof1);
+
+    const midTier = new THREE.Mesh(boxGeo, crimsonLacquerMat);
+    midTier.scale.set(17.5, 3.2, 7.4);
+    midTier.position.set(0, 14.5, palaceZOff);
+    apexGroup.add(midTier);
+
+    const roof2 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
+    roof2.scale.set(4.1, 1.45, 2.35);
+    roof2.position.set(0, 16.2, palaceZOff);
+    apexGroup.add(roof2);
+
+    const topTier = new THREE.Mesh(boxGeo, crimsonLacquerMat);
+    topTier.scale.set(12.2, 2.4, 5.4);
+    topTier.position.set(0, 18.2, palaceZOff);
+    apexGroup.add(topTier);
+
+    const roof3 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
+    roof3.scale.set(3.0, 1.5, 1.85);
+    roof3.position.set(0, 19.6, palaceZOff);
+    apexGroup.add(roof3);
+
+    // Golden Roof-Ridge Finials (Chiwen)
+    for (const fx of [-8.2, 8.2]) {
+      const finial = new THREE.Mesh(cylGeo, goldGlowMat);
+      finial.scale.set(0.45, 2.2, 0.45);
+      finial.position.set(fx, 22.8, palaceZOff);
+      apexGroup.add(finial);
+    }
+
+    // Imperial Plaque: 凌霄宝殿 facing south (+Z) prominently on the front eave beam
+    const lingxiaoPlaque = createImperialPlaque('凌霄宝殿', 6.8, 1.95);
+    lingxiaoPlaque.position.set(0, 11.6, palaceZOff + 6.55);
+    apexGroup.add(lingxiaoPlaque);
+
+    // THE NINE-DRAGON JADE THRONE (九龙宝座) inside the Lingxiao Sanctum
+    const throneZ = palaceZOff + 0.4;
+    const throneBase = new THREE.Mesh(boxGeo, marbleMat);
+    throneBase.scale.set(4.6, 1.1, 3.4);
+    throneBase.position.set(0, 3.65, throneZ);
+    apexGroup.add(throneBase);
+
+    const throneSeat = new THREE.Mesh(boxGeo, goldGlowMat);
+    throneSeat.scale.set(2.8, 1.2, 2.2);
+    throneSeat.position.set(0, 4.7, throneZ);
+    apexGroup.add(throneSeat);
+
+    // Nine Ascending Golden Dragon Backrest Arcs
+    const dragonScreen = new THREE.Mesh(boxGeo, crimsonLacquerMat);
+    dragonScreen.scale.set(5.4, 4.4, 0.45);
+    dragonScreen.position.set(0, 6.2, throneZ - 1.15);
+    apexGroup.add(dragonScreen);
+
+    for (let d = -4; d <= 4; d++) {
+      const arc = new THREE.Mesh(dragonCoilGeo, goldGlowMat);
+      arc.scale.set(0.32, 0.44, 0.32);
+      arc.position.set(d * 0.56, 4.3 + (4 - Math.abs(d)) * 0.16, throneZ - 0.9);
+      apexGroup.add(arc);
+    }
+  }
+
+  // Ascension Altar Dais & Celestial Astrolabe Rings at (0, y, -840)
   const dais1 = new THREE.Mesh(cylGeo, marbleMat);
   dais1.scale.set(18, 1.0, 18);
   dais1.position.y = 0.5;
@@ -1246,16 +1879,16 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     color: 0xffe49e,
     emissive: new THREE.Color(0xffc966),
     emissiveIntensity: 0.68,
-    roughness: 0.4,
-    metalness: 0.72,
-    envMapIntensity: 0.55,
+    roughness: 0.44,
+    metalness: 0.66,
+    envMapIntensity: 0.48,
   });
   disposables.push(astroMat);
   for (let r = 0; r < 3; r++) {
     const rGeo = new THREE.TorusGeometry(6.2 + r * 2.4, 0.22, 10, 48);
     disposables.push(rGeo);
     const ring = new THREE.Mesh(rGeo, astroMat);
-    ring.position.y = 10.5;
+    ring.position.y = 11.5;
     ring.rotation.set(r * 0.6, r * 0.9, 0.3);
     astrolabeRings.push(ring);
     apexGroup.add(ring);
@@ -1335,38 +1968,80 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(createRelicShrine(relic.id, relic.x, relic.z));
   }
 
-  // --- SPIRIT UPDRAFT VORTEXES ---
-  const updraftRingGeo = new THREE.TorusGeometry(2.6, 0.08, 8, 32);
-  updraftRingGeo.rotateX(Math.PI / 2);
-  const updraftMat = new THREE.MeshBasicMaterial({
+  // --- SPIRIT UPDRAFT VORTEXES (Soft Ground Glyph + Spiral Mist Wisps; immune to edge-on bars) ---
+  const updraftPadGeo = new THREE.RingGeometry(1.75, 2.25, 32);
+  updraftPadGeo.rotateX(-Math.PI / 2);
+  const updraftPadMat = new THREE.MeshBasicMaterial({
     color: 0x7ef9e0,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.26,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+  const updraftMoteCanvas = document.createElement('canvas');
+  updraftMoteCanvas.width = 64;
+  updraftMoteCanvas.height = 64;
+  const umCtx = updraftMoteCanvas.getContext('2d')!;
+  const umGrad = umCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
+  umGrad.addColorStop(0, 'rgba(180,255,240,1)');
+  umGrad.addColorStop(0.45, 'rgba(126,249,224,0.45)');
+  umGrad.addColorStop(1, 'rgba(126,249,224,0)');
+  umCtx.fillStyle = umGrad;
+  umCtx.fillRect(0, 0, 64, 64);
+  const updraftMoteTex = new THREE.CanvasTexture(updraftMoteCanvas);
+  updraftMoteTex.colorSpace = THREE.SRGBColorSpace;
+
+  const updraftMoteGeo = new THREE.BufferGeometry();
+  const UPDRAFT_MOTE_COUNT = 36;
+  const updraftMotePos = new Float32Array(UPDRAFT_MOTE_COUNT * 3);
+  for (let k = 0; k < UPDRAFT_MOTE_COUNT; k++) {
+    const t = k / UPDRAFT_MOTE_COUNT;
+    const ang = t * Math.PI * 6;
+    const rad = 1.65 + (k % 3) * 0.45;
+    updraftMotePos[k * 3] = Math.cos(ang) * rad;
+    updraftMotePos[k * 3 + 1] = 0.6 + t * 13.5;
+    updraftMotePos[k * 3 + 2] = Math.sin(ang) * rad;
+  }
+  updraftMoteGeo.setAttribute('position', new THREE.BufferAttribute(updraftMotePos, 3));
+  const updraftMoteMat = new THREE.PointsMaterial({
+    size: 0.65,
+    map: updraftMoteTex,
+    color: 0x9efbe6,
+    transparent: true,
+    opacity: 0.62,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  disposables.push(updraftRingGeo, updraftMat);
+  disposables.push(updraftPadGeo, updraftPadMat, updraftMoteTex, updraftMoteGeo, updraftMoteMat);
 
   for (const u of SPIRIT_UPDRAFTS) {
     const ug = new THREE.Group();
     const baseY = groundHeightAt(u.x, u.z);
     ug.position.set(u.x, baseY, u.z);
-    for (let k = 0; k < 4; k++) {
-      const ring = new THREE.Mesh(updraftRingGeo, updraftMat);
-      ring.position.y = 1.5 + k * 3.5;
-      ring.scale.setScalar(0.65 + k * 0.16);
-      ug.add(ring);
-    }
+
+    const pad = new THREE.Mesh(updraftPadGeo, updraftPadMat);
+    pad.position.y = 0.08;
+    ug.add(pad);
+
+    const wisps = new THREE.Points(updraftMoteGeo, updraftMoteMat);
+    ug.add(wisps);
+
     updraftGroups.push(ug);
     group.add(ug);
   }
 
-  // --- LIVING WORLD ---
+  // --- LIVING WORLD & MYTHIC SKY ECOLOGY ---
   const livingWorld = buildLivingWorld();
   group.add(livingWorld.group);
 
+  const mythicSky = createMythicSkyAndEvents();
+  group.add(mythicSky.group);
+
   function update(elapsed: number, discoveredIds: string[], brightnessScale: number) {
     livingWorld.update(elapsed, brightnessScale);
+    mythicSky.update(elapsed, brightnessScale);
 
     for (let i = 0; i < godRayMats.length; i++) {
       godRayMats[i].uniforms.uTime.value = elapsed;
@@ -1401,13 +2076,10 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
 
     for (let i = 0; i < updraftGroups.length; i++) {
       const ug = updraftGroups[i];
-      ug.rotation.y = elapsed * 1.8;
-      for (let c = 0; c < ug.children.length; c++) {
-        const ring = ug.children[c];
-        const cycle = (elapsed * 2.6 + c * 3.5) % 14;
-        ring.position.y = 0.8 + cycle;
-        const s = 0.65 + (cycle / 14) * 0.55;
-        ring.scale.setScalar(s);
+      ug.rotation.y = elapsed * 1.45;
+      const wisps = ug.children[1];
+      if (wisps) {
+        wisps.position.y = (elapsed * 2.2 + i * 1.7) % 3.2;
       }
     }
 
@@ -1430,6 +2102,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     update,
     dispose: () => {
       livingWorld.dispose();
+      mythicSky.dispose();
       disposables.forEach((d) => d.dispose());
     },
   };

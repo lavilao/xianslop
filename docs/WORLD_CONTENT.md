@@ -37,21 +37,23 @@ The terrain, path centerline and height profile are primarily defined in src/gam
 - Stone path slabs, grass and roadside boulders.
 - A village gate and a set of large battlefield swords near the boundary.
 - Several Shendaoist shrine scenes.
+- An ancient Bronze-Jade Star Observatory ruin on the left hillside plateau (Z ~388) with a weathered stepped plinth, standing and fractured pillars, a carved jade stele, stepping-stone road approach, and rotating bronze armillary rings echoing the Immortal Star-Gates and Divine Court.
 
 **Animated scene content / behavior**
 - Villagers and farmers move along short predefined paths.
-- Preachers, shrine wheels and floating scrolls have simple animation.
+- Preachers, shrine wheels, observatory armillary rings, and floating scrolls have simple animation.
 
 **Lore seeds**
 - Shendaoist worship and longevity.
 - A boundary conflict or older war.
 - Mortal life existing beneath spiritual institutions.
+- Shared astronomical armillary/Bagua motifs linking mortal antiquity to the upper heavens.
 
 **Not currently established**
-- A substantial ancient mortal city or civilization with a coherent ruin network.
-- A necropolis, ancient observatory or large forgotten infrastructure network.
+- A substantial ancient mortal city or civilization with a multi-district ruin network.
+- A necropolis or large forgotten hydraulic infrastructure network.
 - A populated market town, trade network or multiple distinct mortal settlements.
-- A functioning historical mystery with connected clues.
+- An interactive multi-site archaeological investigation system.
 
 ### Spiritual Mountain
 
@@ -153,35 +155,33 @@ The terrain, path centerline and height profile are primarily defined in src/gam
 ## Cross-region systems and content
 
 **Implemented**
-- Soulstream spline and approximately 2,400 moving stream particles.
-- Ambient spiritual motes and particle effects.
+- Subtle meandering Soulstream particle current (~2,400 drifting wisps elevated above the path that soften near the camera, without an opaque ribbon line) plus Spirit Pulse directional echo sparks toward the nearest undiscovered relic.
+- Ambient spiritual motes, feather-spark drops, and region-calibrated atmospheric settings (HDR/SDR).
 - Fifteen relic/inscription shrines distributed across the five regions.
 - Twelve spirit updraft locations.
-- Procedural terrain, karst mountain spires, rocks, grass and region-dependent atmospheric settings.
-- Pilgrim movement including walking, jumping, gliding, dash and Spirit Pulse.
-- Cultivation-stage presentation and visual evolution of the pilgrim.
+- Procedural terrain, karst mountain spires, rocks, grass, and sculpted architecture.
+- Pilgrim movement including walking, jumping, mid-air Cloud-Step unlocked at Foundation Establishment, gliding, dash, Spirit Pulse, and focus-based mouse camera controls (Pointer Lock with hover-look fallback).
+- Cultivation-stage visual progression of the pilgrim.
 
 **Important distinction**
 - Relic shrines currently provide a fixed set of lore inscriptions and discovery tracking; they are not a complete archaeological or environmental investigation system.
-- Several inhabitants and duels are animated scene arrangements, not a general-purpose autonomous population or event simulation.
-- Spirit cranes and astral mantas are valuable beginnings, but looping paths do not yet constitute a complete wildlife ecosystem.
+- Several inhabitants, duels, and sky events (including the cyclical Distant Heavenly Tribulation lightning cycle on the remote Spiritual peak) are animated/scripted scene arrangements rather than autonomous simulation agents.
+- Spirit cranes, astral mantas, Celestial Dragons, and Fenghuang follow closed spline flight paths rather than an autonomous reactive wildlife ecosystem.
 
 ## Mythical creature audit
 
 The inspected current source contains:
 - Yao warrior / spirit-beast figures used in staged encounters.
-- Spirit cranes in the terrestrial and underworld regions.
-- Astral mantas in the immortal region.
-- Remains of giant Demon Gods, which are dead environmental landmarks rather than living creatures.
+- Spirit cranes in the terrestrial and underworld regions (looping flight paths).
+- Astral mantas in the immortal region (looping flight paths).
+- Two articulated Chinese Celestial Dragons (*Long*) with sinusoidal swimming waves along closed 3D splines: an Azure Dragon patrolling above Spiritual Mountain and an Imperial Golden Dragon circling the Divine Court (`animated scene content`).
+- Two articulated Auspicious Fenghuang with wing flaps, tail plumes, and subtle falling feather sparks soaring over the Mortal-Spiritual border and Yaochi Jade Pools (`animated scene content`).
+- Remains of giant Demon Gods and fallen Ancient Immortals, which are environmental landmarks rather than living creatures.
 
 The inspected current source does **not** contain implemented living creatures for:
-- Chinese celestial dragons (Long).
-- Fenghuang or phoenix-like celestial birds.
 - Qilin.
-- Qinglong, Zhuque, Baihu or Xuanwu as living beings.
-- A broader set of region-specific mythic megafauna.
-
-A comment describing a dragon-horn-shaped architectural beam is not a dragon creature. Do not count decorative motifs as bestiary content.
+- Baihu or Xuanwu as living beings.
+- Autonomous wildlife migration, nesting, or reactive beast-to-pilgrim ecology.
 
 ## High-value content expansion catalogue
 

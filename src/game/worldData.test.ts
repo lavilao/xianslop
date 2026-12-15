@@ -7,6 +7,7 @@ import {
   REALMS,
   SPIRIT_UPDRAFTS,
   buildSoulStreamWaypoints,
+  findNearestUndiscoveredRelic,
   getRealmBlendAtZ,
   getRealmIndexAtZ,
   groundHeightAt,
@@ -95,3 +96,18 @@ test('spirit updrafts exist across realms beyond mortal valley', () => {
   assert.ok(SPIRIT_UPDRAFTS.length >= 10);
   assert.ok(SPIRIT_UPDRAFTS.every((u) => u.liftAccel > 15 && u.radius > 3));
 });
+
+test('soul stream meanders gracefully above terrain and findNearestUndiscoveredRelic skips discovered shrines', () => {
+  const pts = buildSoulStreamWaypoints();
+  const sample = pts[Math.floor(pts.length * 0.25)];
+  const gY = groundHeightAt(sample.x, sample.z);
+  assert.ok(sample.y >= gY + 3.5);
+
+  const first = RELIC_SECRETS[0];
+  const found = findNearestUndiscoveredRelic(first.x + 2, first.z - 2, []);
+  assert.equal(found?.id, first.id);
+
+  const skipped = findNearestUndiscoveredRelic(first.x + 2, first.z - 2, [first.id]);
+  assert.notEqual(skipped?.id, first.id);
+});
+
