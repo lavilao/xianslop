@@ -5,7 +5,7 @@ import {
   stepSimulation,
   type PlayerInputState,
 } from './simulation';
-import { APEX_ALTAR_Z, RELIC_SECRETS, groundHeightAt } from './worldData';
+import { ANCIENT_CLUES, APEX_ALTAR_Z, RELIC_SECRETS, groundHeightAt } from './worldData';
 
 function idleInput(): PlayerInputState {
   return {
@@ -141,5 +141,22 @@ test('Cloud-Step mid-air leap is locked in Qi Gathering and unlocks at Foundatio
   // Second consecutive mid-air press before landing is blocked
   const events2 = stepSimulation(stage1, midAirInput, 0.016);
   assert.equal(events2.some((e) => e.type === 'cloudStep'), false);
+});
+
+test('Spirit Pulse near Mortal Antiquity clue records field observation without inflating relic count', () => {
+  const sim = createInitialSimulation('playing', 0);
+  const tombClue = ANCIENT_CLUES.find((c) => c.id === 'clue-sealed-tomb-gate')!;
+  sim.x = tombClue.x + 6;
+  sim.z = tombClue.z;
+  sim.y = groundHeightAt(sim.x, sim.z);
+
+  const pulseInput = idleInput();
+  pulseInput.pulseJustPressed = true;
+  const events = stepSimulation(sim, pulseInput, 0.016);
+
+  assert.ok(events.some((e) => e.type === 'clue' && e.clueId === tombClue.id));
+  assert.deepEqual(sim.discoveredClueIds, [tombClue.id]);
+  assert.equal(sim.discoveredRelicIds.length, 0);
+  assert.equal(sim.activeRelicToast?.id, tombClue.id);
 });
 

@@ -20,6 +20,7 @@ const INITIAL_HUD: HudSnapshot = {
   discoveredCount: 0,
   totalRelics: 15,
   discoveredRelicIds: [],
+  discoveredClueIds: [],
   elapsedSeconds: 0,
   activeRelicToast: null,
   activeRealmBanner: null,
@@ -54,6 +55,24 @@ export default function App() {
       ? Number(startZParamRaw)
       : undefined;
 
+  const startXParamRaw =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('x')
+      : null;
+  const parsedStartX =
+    startXParamRaw !== null && startXParamRaw.trim() !== '' && Number.isFinite(Number(startXParamRaw))
+      ? Number(startXParamRaw)
+      : undefined;
+
+  const startYawParamRaw =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('yaw')
+      : null;
+  const parsedStartYaw =
+    startYawParamRaw !== null && startYawParamRaw.trim() !== '' && Number.isFinite(Number(startYawParamRaw))
+      ? Number(startYawParamRaw)
+      : 0;
+
   const [phase, setPhase] = useState<GamePhase>(autostart ? 'playing' : 'title');
   const [hud, setHud] = useState<HudSnapshot>({
     ...INITIAL_HUD,
@@ -84,7 +103,9 @@ export default function App() {
       },
       initialPhase,
       initialRealmIndex,
-      parsedStartZ
+      parsedStartZ,
+      parsedStartX,
+      parsedStartYaw
     );
     engineRef.current = engine;
 
@@ -92,7 +113,7 @@ export default function App() {
       engine.dispose();
       engineRef.current = null;
     };
-  }, [autostart, initialRealmIndex, parsedStartZ]);
+  }, [autostart, initialRealmIndex, parsedStartZ, parsedStartX, parsedStartYaw]);
 
   // Chronicle Journal shortcut [J]
   useEffect(() => {

@@ -147,6 +147,16 @@ export interface ExplorationSite {
   elevationDelta: number;
 }
 
+export interface AncientClue {
+  id: string;
+  realmIndex: number;
+  siteId: string;
+  title: string;
+  observation: string;
+  x: number;
+  z: number;
+}
+
 export const WORLD_Z_MAX = 560;
 export const WORLD_Z_MIN = -860;
 export const APEX_ALTAR_Z = -840;
@@ -336,6 +346,24 @@ export const EXPLORATION_SITES: ExplorationSite[] = [
     elevationDelta: -0.6,
   },
   {
+    id: 'mortal-ancient-aqueduct',
+    realmIndex: 0,
+    name: 'Collapsed Hydraulic Aqueduct & Reservoir',
+    x: pathCenterXAtZ(446) + 46,
+    z: 446,
+    radius: 15,
+    elevationDelta: 0.2,
+  },
+  {
+    id: 'mortal-buried-city',
+    realmIndex: 0,
+    name: 'Sunken Pre-Sect Ceremonial City',
+    x: pathCenterXAtZ(432) - 44,
+    z: 432,
+    radius: 18,
+    elevationDelta: -1.1,
+  },
+  {
     id: 'mortal-sunken-observatory',
     realmIndex: 0,
     name: 'Sunken Bronze-Jade Observatory',
@@ -343,6 +371,15 @@ export const EXPLORATION_SITES: ExplorationSite[] = [
     z: 388,
     radius: 16,
     elevationDelta: 1.8,
+  },
+  {
+    id: 'mortal-sealed-necropolis',
+    realmIndex: 0,
+    name: 'Tomb Road & Sealed Vault Gate',
+    x: pathCenterXAtZ(336) - 38,
+    z: 336,
+    radius: 16,
+    elevationDelta: -0.5,
   },
   {
     id: 'spiritual-herb-hermitage',
@@ -388,6 +425,59 @@ export const EXPLORATION_SITES: ExplorationSite[] = [
     z: -720,
     radius: 16,
     elevationDelta: 0.4,
+  },
+];
+
+export const ANCIENT_CLUES: AncientClue[] = [
+  {
+    id: 'clue-reused-village-stone',
+    realmIndex: 0,
+    siteId: 'mortal-village',
+    title: 'Reused Basalt Foundation',
+    observation:
+      'Set sideways beneath newer village brickwork lies a carved basalt block bearing nine-ringed star script older than any mortal genealogy.',
+    x: pathCenterXAtZ(510) - 10.2,
+    z: 510,
+  },
+  {
+    id: 'clue-aqueduct-sluice',
+    realmIndex: 0,
+    siteId: 'mortal-ancient-aqueduct',
+    title: 'Dry Sluice of the Old Canal',
+    observation:
+      'Moss-choked stone arches and toothed bronze sluice-gates once channeled mountain meltwater across this valley long before wooden cottages stood by the ford.',
+    x: pathCenterXAtZ(446) + 43.5,
+    z: 446,
+  },
+  {
+    id: 'clue-buried-city-altar',
+    realmIndex: 0,
+    siteId: 'mortal-buried-city',
+    title: 'Bronze Mask & Unread Script',
+    observation:
+      'Twin square-browed bronze masks stare from a sunken court predating Shendao and Sect alike; no living scholar can read the script on the fractured ding.',
+    x: pathCenterXAtZ(432) - 44,
+    z: 432,
+  },
+  {
+    id: 'clue-defaced-guardians',
+    realmIndex: 0,
+    siteId: 'mortal-sealed-necropolis',
+    title: 'Chiseled-Flat Guardians',
+    observation:
+      'Six processional statues stand in silent ranks along the western ridge; every face and chest crest was deliberately hammered smooth before moss claimed them.',
+    x: pathCenterXAtZ(336) - 27,
+    z: 342,
+  },
+  {
+    id: 'clue-sealed-tomb-gate',
+    realmIndex: 0,
+    siteId: 'mortal-sealed-necropolis',
+    title: 'Portal Sealed from Within',
+    observation:
+      'Under spirit resonance, nine-ringed star-glyphs wake across the basalt lintel—yet massive bronze locking bolts wedge the vault door shut from the inside.',
+    x: pathCenterXAtZ(336) - 44,
+    z: 335,
   },
 ];
 
@@ -671,6 +761,29 @@ export function findNearestUndiscoveredRelic(
     if (d < bestDist) {
       bestDist = d;
       best = r;
+    }
+  }
+  return best;
+}
+
+/**
+ * Returns the nearest undiscovered ancient clue within maxDist, or null.
+ */
+export function findNearestAncientClue(
+  x: number,
+  z: number,
+  discoveredClueIds: string[],
+  maxDist = 14
+): AncientClue | null {
+  let best: AncientClue | null = null;
+  let bestDist = maxDist;
+  for (let i = 0; i < ANCIENT_CLUES.length; i++) {
+    const c = ANCIENT_CLUES[i];
+    if (discoveredClueIds.includes(c.id)) continue;
+    const d = Math.hypot(c.x - x, c.z - z);
+    if (d < bestDist) {
+      bestDist = d;
+      best = c;
     }
   }
   return best;

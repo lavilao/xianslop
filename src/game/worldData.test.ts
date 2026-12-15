@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ANCIENT_CLUES,
   APEX_ALTAR_Z,
   CULTIVATION_STAGES,
   EXPLORATION_SITES,
@@ -8,6 +9,7 @@ import {
   REALMS,
   SPIRIT_UPDRAFTS,
   buildSoulStreamWaypoints,
+  findNearestAncientClue,
   findNearestUndiscoveredRelic,
   getRealmBlendAtZ,
   getRealmIndexAtZ,
@@ -112,12 +114,30 @@ test('soul stream meanders gracefully above terrain and findNearestUndiscoveredR
   assert.notEqual(skipped?.id, first.id);
 });
 
-test('branching exploration sites span all five realms on walkable plateaus', () => {
-  assert.ok(EXPLORATION_SITES.length >= 6);
+test('branching exploration sites span all five realms on walkable plateaus including Phase 2 Mortal Antiquity ruins', () => {
+  assert.ok(EXPLORATION_SITES.length >= 10);
+  const ids = new Set(EXPLORATION_SITES.map((s) => s.id));
+  assert.ok(ids.has('mortal-buried-city'));
+  assert.ok(ids.has('mortal-sealed-necropolis'));
+  assert.ok(ids.has('mortal-ancient-aqueduct'));
   for (const site of EXPLORATION_SITES) {
     const h = groundHeightAt(site.x, site.z);
     assert.ok(Number.isFinite(h) && h >= 0);
   }
+});
+
+test('Phase 2 ancient clues sit on reachable ground and findNearestAncientClue skips discovered ones', () => {
+  assert.ok(ANCIENT_CLUES.length >= 5);
+  for (const clue of ANCIENT_CLUES) {
+    const h = groundHeightAt(clue.x, clue.z);
+    assert.ok(Number.isFinite(h) && h >= 0);
+  }
+  const first = ANCIENT_CLUES[0];
+  const found = findNearestAncientClue(first.x + 1.5, first.z - 1.5, []);
+  assert.equal(found?.id, first.id);
+
+  const skipped = findNearestAncientClue(first.x + 1.5, first.z - 1.5, [first.id]);
+  assert.notEqual(skipped?.id, first.id);
 });
 
 

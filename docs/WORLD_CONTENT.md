@@ -16,8 +16,8 @@ It is not an exhaustive asset-by-asset technical audit. Re-check the source befo
 
 ## Current world structure
 
-The current world data defines five macro-regions along a broad longitudinal valley with lateral plateaus and 7 branching exploration sites (`EXPLORATION_SITES` in `src/game/worldData.ts`):
-- Mortal Valley: Z 560 to 280 (`mortal-river-pier`, `mortal-sunken-observatory`).
+The current world data defines five macro-regions along a broad longitudinal valley with lateral plateaus and 10 branching exploration sites (`EXPLORATION_SITES` in `src/game/worldData.ts`):
+- Mortal Valley: Z 560 to 280 (`mortal-river-pier`, `mortal-ancient-aqueduct`, `mortal-buried-city`, `mortal-sunken-observatory`, `mortal-sealed-necropolis`).
 - Spiritual Mountain: Z 280 to 0 (`spiritual-herb-hermitage`).
 - Xuan Abyss & Underworld: Z 0 to -280 (`xuan-soul-pier`).
 - Shattered Immortal Cosmos: Z -280 to -560 (`immortal-sanctuary-isle`).
@@ -34,24 +34,29 @@ The terrain (`groundHeightAt` across a 260m-wide valley floor with ±74m explora
 - Stone village plaza flagstones, stone lanterns, sculpted gnarled plum-blossom trees (`buildGnarledTreeGeos`), and rice/tea terrace forms.
 - A meandering valley river (`mortal-river-pier`, Z ~468, X +28) crossed by a stepped stone arch bridge (`buildStoneArchBridgeGroup`) beside a waterside tea pavilion and low-lying drifting river mist.
 - A village gate and large ancient boundary war swords.
-- Several Shendaoist shrine scenes.
-- An ancient Bronze-Jade Star Observatory ruin on the left hillside plateau (`mortal-sunken-observatory`, Z ~388, X -34) with an expanded stepped plaza, 8 standing and fractured bronze-jade pillars, a carved jade stele, causeway stones, and rotating bronze armillary rings echoing the upper heavens.
+- Several Shendaoist shrine scenes, plus two quiet mortal onlookers gazing toward the sunken ruins and dry canal sluice.
+- **Phase 2 Mortal Antiquity Ruins (`src/game/mortalAntiquityBuilder.ts`)**:
+  - **Sunken Pre-Sect Ceremonial City (`mortal-buried-city`, Z ~432, X -44)**: Stepped sunken basalt courtyard, mossy fractured retaining walls, creeping roots, a fractured three-legged bronze *ding* cauldron, and twin monumental bronze-jade ceremonial mask pillars connected northward by worn flagstones to the observatory.
+  - **Ancient Bronze-Jade Star Observatory (`mortal-sunken-observatory`, Z ~388, X -34)**: Stepped plaza, 8 standing and fractured bronze-jade pillars, carved jade stele, causeway stones, and rotating bronze armillary rings echoing the upper heavens.
+  - **Tomb Road & Sealed Vault Gate (`mortal-sealed-necropolis`, Z ~336, X -38)**: Processional ridge avenue lined with 6 deliberately chiseled-flat guardian statues terminating at a cliffside basalt-and-bronze vault door clearly wedged shut by locking bars from within.
+  - **Collapsed Hydraulic Aqueduct & Dry Reservoir (`mortal-ancient-aqueduct`, Z ~446, X +46)**: Five-span stone aqueduct arcade (including a collapsed center arch with fallen masonry) feeding a dry sunken reservoir terrace with toothed bronze sluice gates overlooking the riverbend.
+  - **Reused-Stone Masonry**: Carved nine-ring star-script basalt blocks embedded sideways beneath newer Mortal Village walls (`Z ~510`) and bridge abutments (`Z ~468`).
 
 **Animated scene content / behavior**
 - Villagers and farmers move along short predefined paths.
 - Preachers, shrine wheels, observatory armillary rings, drifting mist sheets, and floating scrolls have simple animation.
+- **Interactive Pulse-Reactive Archaeological Clues (`ANCIENT_CLUES` in `src/game/worldData.ts`)**: Five environmental observations across Mortal Valley (reused village masonry, bronze mask *ding*, dry aqueduct sluice, chiseled-flat guardians, and inside-sealed tomb portal) whose etched nine-ring star-script tablets brighten softly on proximity and flare under Spirit Pulse `[F]`, logging field notes in the Chronicle `[J]` without altering the 15-relic tally or creating combat/quest clutter.
 
 **Lore seeds**
 - Shendaoist worship and longevity.
 - A boundary conflict or older war.
-- Mortal life existing beneath spiritual institutions.
-- Shared astronomical armillary/Bagua motifs linking mortal antiquity to the upper heavens.
+- Mortal life existing over, beside, and reusing stones from an unnamed older civilization.
+- Shared nine-ring star-script and bronze armillary/Bagua motifs linking mortal antiquity to the upper heavens.
 
 **Not currently established**
-- A substantial ancient mortal city or civilization with a multi-district ruin network.
-- A necropolis or large forgotten hydraulic infrastructure network.
-- A populated market town, trade network or multiple distinct mortal settlements.
-- An interactive multi-site archaeological investigation system.
+- A populated market town, inns, workshops, or regional trade network across multiple mortal settlements.
+- Enterable subterranean tomb interiors beyond the sealed portal threshold.
+- Resolution of the lost civilization's identity or fate (kept intentionally unresolved per `WORLD_BIBLE.md`).
 
 ### Spiritual Mountain
 
@@ -249,6 +254,7 @@ For a historical ruin, additionally define its age relative to current settlemen
 The primary files inspected for this inventory are:
 - src/game/worldData.ts
 - src/game/worldBuilder.ts
+- src/game/mortalAntiquityBuilder.ts
 - src/game/xianxiaModels.ts
 - src/game/organicGeo.ts
 - src/game/mythicCreatures.ts

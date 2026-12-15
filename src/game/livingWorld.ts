@@ -494,6 +494,23 @@ export function buildLivingWorld(): LivingWorldRig {
     });
   }
 
+  // Mortal observers living beside ancient ruins they no longer comprehend
+  {
+    const spurX = pathCenterXAtZ(436) - 18.5;
+    const spurY = groundHeightAt(spurX, 436);
+    const wayfarer = createFigure(mortalTunicMat, sectTrimMat, true, strawMat, 1.0);
+    wayfarer.position.set(spurX, spurY, 436);
+    wayfarer.rotation.y = Math.PI * 0.52; // Facing west toward the sunken mask pillars
+    group.add(wayfarer);
+
+    const canalWatcherX = pathCenterXAtZ(455) + 27.5;
+    const canalWatcherY = groundHeightAt(canalWatcherX, 455);
+    const elder = createFigure(mortalTunicMat, mortalApronMat, true, strawMat, 0.96);
+    elder.position.set(canalWatcherX, canalWatcherY, 455);
+    elder.rotation.y = -Math.PI * 0.38; // Facing east toward the dry sluice & aqueduct
+    group.add(elder);
+  }
+
   // Shendaoist Preacher Shrines + Kneeling Listeners
   function createShendaoPreacherShrine(x: number, z: number) {
     const y = groundHeightAt(x, z);

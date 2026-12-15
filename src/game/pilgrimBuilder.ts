@@ -512,6 +512,7 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
     posAttr.needsUpdate = true;
 
     scarfMat.uniforms.uTime.value = elapsed;
+    scarfMat.uniforms.uTime.value = elapsed;
     scarfMat.uniforms.uQiRatio.value = qiRatio;
     scarfMat.uniforms.uActiveFrac.value = activeNodes / MAX_SCARF_NODES;
     scarfMat.uniforms.uBrightnessScale.value = brightnessScale;

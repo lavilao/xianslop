@@ -1,7 +1,7 @@
 import React from 'react';
 import type { DisplayModePreference } from '../game/displayRange';
 import type { HudSnapshot } from '../game/ThreeEngine';
-import { REALMS, RELIC_SECRETS } from '../game/worldData';
+import { ANCIENT_CLUES, REALMS, RELIC_SECRETS } from '../game/worldData';
 
 interface StatusModalProps {
   mode: 'paused' | 'gameover' | 'journal';
@@ -83,6 +83,28 @@ export const StatusModal: React.FC<StatusModalProps> = ({
                       );
                     })}
                   </div>
+                  {realm.index === 0 && (
+                    <div className="mt-3 border-t border-white/10 pt-2.5 space-y-2">
+                      <div className="text-[10px] tracking-[0.2em] text-[#9efbe6]/80 uppercase">
+                        Antiquity Field Notes
+                      </div>
+                      {ANCIENT_CLUES.filter((c) => hud.discoveredClueIds.includes(c.id)).map((clue) => (
+                        <div key={clue.id} className="border-l-2 border-[#7ef9e0]/40 pl-3">
+                          <div className="text-xs font-semibold tracking-wide text-[#d8f7ef]">
+                            {clue.title}
+                          </div>
+                          <div className="font-serif-lore text-sm italic text-[#cfc4ae]">
+                            “{clue.observation}”
+                          </div>
+                        </div>
+                      ))}
+                      {ANCIENT_CLUES.every((c) => !hud.discoveredClueIds.includes(c.id)) && (
+                        <div className="font-serif-lore text-xs italic text-[#cfc4ae]/70">
+                          Explore the valley’s sunken ruins, dry canal arches, and western ridge—or resonate with Spirit Pulse [F] near ancient stone.
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}

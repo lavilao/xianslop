@@ -25,6 +25,7 @@ import {
   buildTraditionalHouseGroup,
 } from './xianxiaModels';
 import { buildLivingWorld } from './livingWorld';
+import { buildMortalAntiquity } from './mortalAntiquityBuilder';
 import { createMythicSkyAndEvents } from './mythicCreatures';
 import type { ProceduralTextureSet } from './textures';
 
@@ -34,7 +35,14 @@ export interface WorldVisualRig {
   updraftGroups: THREE.Group[];
   astrolabeRings: THREE.Mesh[];
   floatingSwords: THREE.Group[];
-  update: (elapsed: number, discoveredIds: string[], brightnessScale: number) => void;
+  update: (
+    elapsed: number,
+    discoveredIds: string[],
+    brightnessScale: number,
+    pulseWaveTimer?: number,
+    playerX?: number,
+    playerZ?: number
+  ) => void;
   dispose: () => void;
 }
 
@@ -717,7 +725,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     { x: -16, z: 536 },
     { x: 15, z: 510 },
     { x: -15, z: 482 },
-    { x: 32, z: 454 },
+    { x: 20, z: 492 },
     { x: -14, z: 426 },
     { x: 15, z: 396 },
     { x: -15, z: 368 },
@@ -1147,6 +1155,35 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(pier);
   }
 
+  // BRANCHING SITE 4: Xuan Soul-Lantern Pier & Abyssal Overlook (z = -140, -28)
+  {
+    const pierZ = -140;
+    const pierX = pathCenterXAtZ(pierZ) - 28;
+    const pierY = groundHeightAt(pierX, pierZ);
+    const pier = new THREE.Group();
+    pier.position.set(pierX, pierY, pierZ);
+
+    const dockDeck = new THREE.Mesh(boxGeo, woodMat);
+    dockDeck.scale.set(8.5, 0.45, 4.2);
+    dockDeck.position.set(-2.5, 0.35, 0);
+    pier.add(dockDeck);
+
+    for (const px of [-6.2, -2.5, 1.0]) {
+      for (const pz of [-1.8, 1.8]) {
+        const post = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+        post.scale.set(0.24, 2.8, 0.24);
+        post.position.set(px, 1.2, pz);
+        pier.add(post);
+
+        const lamp = new THREE.Mesh(octGeo, lanternGlowMat);
+        lamp.scale.setScalar(0.45);
+        lamp.position.set(px, 2.75, pz);
+        pier.add(lamp);
+      }
+    }
+    group.add(pier);
+  }
+
   // Tattered War Banners & Broken Chariot Wheels along the Xuan Ancient Battlefield
   for (let b = 0; b < 18; b++) {
     const bz = -16 - b * 14.0;
@@ -1196,6 +1233,42 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     rootMesh.position.set(cx, baseY - 2.2, iz);
     rootMesh.rotation.y = (iz * 0.45) % (Math.PI * 2);
     group.add(rootMesh);
+  }
+
+  // BRANCHING SITE 5: Immortal Intact Sanctuary Isle, Sacred Peach Tree & Jade Pavilion (z = -410, +34)
+  {
+    const sZ = sanctuaryZ;
+    const sX = sanctuaryX;
+    const sY = groundHeightAt(sX, sZ);
+
+    const sanctRoot = new THREE.Mesh(islandRootGeo, organicVertexMat);
+    sanctRoot.scale.set(1.45, 1.35, 1.55);
+    sanctRoot.position.set(sX, sY - 2.2, sZ);
+    group.add(sanctRoot);
+
+    // Intact Luminous Sacred Peach Tree & Serene Jade Sanctuary Pavilion
+    const sacredTree = createGnarledTree(sX + 6.5, sZ - 4.0, 0x8a3b64, 0xffb3c8, 41, 2.15);
+    group.add(sacredTree);
+
+    const sanctPav = new THREE.Group();
+    sanctPav.position.set(sX - 4.5, sY - 0.1, sZ + 2.0);
+    const sBase = new THREE.Mesh(cylGeo, marbleMat);
+    sBase.scale.set(9.2, 1.2, 9.2);
+    sBase.position.y = 0.5;
+    sanctPav.add(sBase);
+    for (const px of [-2.8, 2.8]) {
+      for (const pz of [-2.8, 2.8]) {
+        const col = new THREE.Mesh(cylGeo, jadeMat);
+        col.scale.set(0.48, 4.8, 0.48);
+        col.position.set(px, 3.0, pz);
+        sanctPav.add(col);
+      }
+    }
+    const sRoof = new THREE.Mesh(sectRoofGeo, organicVertexMat);
+    sRoof.scale.set(1.5, 1.25, 1.5);
+    sRoof.position.y = 5.4;
+    sanctPav.add(sRoof);
+    group.add(sanctPav);
   }
 
   // BRANCHING SITE 5: Immortal Intact Sanctuary Isle, Sacred Peach Tree & Jade Pavilion (z = -410, +34)
@@ -2021,6 +2094,19 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(ug);
   }
 
+  // --- MORTAL ANTIQUITY & LOST CIVILIZATIONS (PHASE 2) ---
+  const mortalAntiquity = buildMortalAntiquity({
+    stoneMat,
+    darkStoneMat,
+    bronzeMat,
+    jadeMat,
+    organicVertexMat,
+    boxGeo,
+    cylGeo,
+    octGeo,
+  });
+  group.add(mortalAntiquity.group);
+
   // --- LIVING WORLD & MYTHIC SKY ECOLOGY ---
   const livingWorld = buildLivingWorld();
   group.add(livingWorld.group);
@@ -2028,7 +2114,15 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const mythicSky = createMythicSkyAndEvents();
   group.add(mythicSky.group);
 
-  function update(elapsed: number, discoveredIds: string[], brightnessScale: number) {
+  function update(
+    elapsed: number,
+    discoveredIds: string[],
+    brightnessScale: number,
+    pulseWaveTimer = 0,
+    playerX = 0,
+    playerZ = 545
+  ) {
+    mortalAntiquity.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ);
     livingWorld.update(elapsed, brightnessScale);
     mythicSky.update(elapsed, brightnessScale);
 
@@ -2094,6 +2188,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     floatingSwords,
     update,
     dispose: () => {
+      mortalAntiquity.dispose();
       livingWorld.dispose();
       mythicSky.dispose();
       disposables.forEach((d) => d.dispose());

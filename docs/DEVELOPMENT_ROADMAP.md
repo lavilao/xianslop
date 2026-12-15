@@ -63,6 +63,8 @@ Exit criteria:
 - It has a clear relationship to nearby settlements and terrain.
 - The mystery is communicated visually and does not rely on an exposition dump.
 
+**Phase 2 status (implemented):** Added `mortal-buried-city` (sunken ceremonial court, moss-draped retaining walls, fractured bronze *ding*, twin Sanxingdui-style mask pillars, and spur trail linking to the Observatory), `mortal-sealed-necropolis` (tomb road with 6 chiseled-flat guardian statues and cliffside vault portal barred from within), `mortal-ancient-aqueduct` (5-span ruined stone aqueduct with collapsed arch and dry bronze-sluice reservoir), reused nine-ring star-script blocks in Mortal Village masonry, and 5 pulse-reactive `ANCIENT_CLUES` with Chronicle field notes.
+
 ## Phase 3 — Mythical creatures and living sky
 
 **Goal:** Make the world's skies, rivers and sacred habitats visibly inhabited by legendary beings.

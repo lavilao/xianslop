@@ -46,6 +46,7 @@ export interface HudSnapshot {
   discoveredCount: number;
   totalRelics: number;
   discoveredRelicIds: string[];
+  discoveredClueIds: string[];
   elapsedSeconds: number;
   activeRelicToast: { title: string; inscription: string } | null;
   activeRealmBanner: { name: string; chineseTitle: string; subtitle: string; rank: string } | null;
@@ -155,12 +156,19 @@ export class ThreeEngine {
     callbacks: ThreeEngineCallbacks,
     initialPhase: GamePhase,
     initialRealmIndex = 0,
-    startZOverride?: number
+    startZOverride?: number,
+    startXOverride?: number,
+    initialYaw = 0
   ) {
     this.container = container;
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareWebGL();
-    this.sim = createInitialSimulation(initialPhase, initialRealmIndex, startZOverride);
+    this.sim = createInitialSimulation(initialPhase, initialRealmIndex, startZOverride, startXOverride);
+    if (Number.isFinite(initialYaw) && initialYaw !== 0) {
+      this.cameraYaw = initialYaw;
+      this.targetCameraYaw = initialYaw;
+      this.sim.facingYaw = initialYaw;
+    }
     this.canvasFocused = initialPhase === 'playing';
     document.body.dataset.state = initialPhase;
     document.body.dataset.pointerLock = 'unlocked';
@@ -774,6 +782,9 @@ export class ThreeEngine {
         this.audio.playRelicAwaken();
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.5, this.sim.z, 0xffe08a, 24);
         this.trauma = Math.min(1, this.trauma + 0.22);
+      } else if (ev.type === 'clue') {
+        this.audio.playSpiritPulse();
+        this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.4, this.sim.z, 0x9efbe6, 14);
       } else if (ev.type === 'realm' && ev.realmIndex !== undefined) {
         this.audio.playRealmAscension(ev.realmIndex);
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.5, this.sim.z, 0xffd875, 28);
@@ -828,7 +839,10 @@ export class ThreeEngine {
     this.worldRig.update(
       this.elapsed,
       this.sim.discoveredRelicIds,
-      this.rangeProfile.shaderBrightness
+      this.rangeProfile.shaderBrightness,
+      this.sim.pulseWaveTimer,
+      this.sim.x,
+      this.sim.z
     );
     this._playerPos.set(this.sim.x, this.sim.y, this.sim.z);
     this.soulStream.update(
@@ -1003,6 +1017,7 @@ export class ThreeEngine {
       discoveredCount: this.sim.discoveredRelicIds.length,
       totalRelics: 15,
       discoveredRelicIds: [...this.sim.discoveredRelicIds],
+      discoveredClueIds: [...this.sim.discoveredClueIds],
       elapsedSeconds: Math.round(this.sim.elapsedSeconds),
       activeRelicToast: this.sim.activeRelicToast
         ? {

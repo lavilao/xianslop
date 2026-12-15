@@ -1,4 +1,5 @@
 import {
+  ANCIENT_CLUES,
   APEX_ALTAR_RADIUS,
   APEX_ALTAR_X,
   APEX_ALTAR_Z,
@@ -37,6 +38,7 @@ export interface SimulationEvent {
     | 'pulse'
     | 'dash'
     | 'relic'
+    | 'clue'
     | 'realm'
     | 'breakthrough'
     | 'updraft'
@@ -46,6 +48,9 @@ export interface SimulationEvent {
   relicId?: string;
   relicTitle?: string;
   relicInscription?: string;
+  clueId?: string;
+  clueTitle?: string;
+  clueObservation?: string;
 }
 
 export interface SimulationState {
@@ -75,6 +80,7 @@ export interface SimulationState {
   cultivationStageName: string;
   cultivationChinese: string;
   discoveredRelicIds: string[];
+  discoveredClueIds: string[];
   activeRelicToast: {
     id: string;
     title: string;
@@ -113,7 +119,8 @@ const PULSE_RELIC_RADIUS = 11.0;
 export function createInitialSimulation(
   phase: GamePhase = 'title',
   startRealmIndex = 0,
-  startZOverride?: number
+  startZOverride?: number,
+  startXOverride?: number
 ): SimulationState {
   const clampedRealm = Math.max(0, Math.min(REALMS.length - 1, startRealmIndex));
   const spawnZs = [545, 265, -15, -295, -575];
@@ -122,7 +129,10 @@ export function createInitialSimulation(
     typeof startZOverride === 'number' && Number.isFinite(startZOverride)
       ? Math.max(WORLD_Z_MIN + 4, Math.min(WORLD_Z_MAX, startZOverride))
       : defaultZ;
-  const spawnX = pathCenterXAtZ(spawnZ);
+  const spawnX =
+    typeof startXOverride === 'number' && Number.isFinite(startXOverride)
+      ? startXOverride
+      : pathCenterXAtZ(spawnZ);
   const spawnY = groundHeightAt(spawnX, spawnZ);
   const startStage = resolveCultivationStage(clampedRealm, clampedRealm * 3, spawnZ, false);
   return {
@@ -152,6 +162,7 @@ export function createInitialSimulation(
     cultivationStageName: startStage.name,
     cultivationChinese: startStage.chinese,
     discoveredRelicIds: [],
+    discoveredClueIds: [],
     activeRelicToast: null,
     activeRealmBanner: null,
     elapsedSeconds: 0,
@@ -416,6 +427,33 @@ export function stepSimulation(
         relicId: relic.id,
         relicTitle: relic.title,
         relicInscription: relic.inscription,
+      });
+      break;
+    }
+  }
+
+  // Check Ancient Archaeological Clues (close contemplation or Spirit Pulse resonance)
+  const clueRadius = pulseActive ? 12.0 : 4.2;
+  for (let i = 0; i < ANCIENT_CLUES.length; i++) {
+    const clue = ANCIENT_CLUES[i];
+    if (state.discoveredClueIds.includes(clue.id)) continue;
+    const dist = Math.hypot(state.x - clue.x, state.z - clue.z);
+    if (dist <= clueRadius) {
+      state.discoveredClueIds.push(clue.id);
+      state.qi = Math.min(state.maxQi, state.qi + 6);
+      if (!state.activeRelicToast || pulseActive) {
+        state.activeRelicToast = {
+          id: clue.id,
+          title: clue.title,
+          inscription: clue.observation,
+          timer: 6.5,
+        };
+      }
+      events.push({
+        type: 'clue',
+        clueId: clue.id,
+        clueTitle: clue.title,
+        clueObservation: clue.observation,
       });
       break;
     }

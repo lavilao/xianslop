@@ -35,6 +35,16 @@ interface FenghuangActor {
   phase: number;
 }
 
+interface FenghuangActor {
+  root: THREE.Group;
+  leftWing: THREE.Group;
+  rightWing: THREE.Group;
+  tailPlumes: THREE.Mesh[];
+  curve: THREE.CatmullRomCurve3;
+  speed: number;
+  phase: number;
+}
+
 const DRAGON_RINGS = 34;
 const DRAGON_RADIAL = 12;
 const FEATHER_MOTES = 64;
