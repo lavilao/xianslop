@@ -261,29 +261,31 @@ export function applyStratifiedRockShader(
   emissiveStrength = 0.08
 ): void {
   const tint = new THREE.Color(emissiveTint);
-  mat.customProgramCacheKey = () => `strat-${strataScale}-${tint.getHexString()}`;
+  mat.customProgramCacheKey = () => `strat2-${strataScale}-${tint.getHexString()}`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uStratScale = { value: strataScale };
     shader.uniforms.uStratTint = { value: tint };
     shader.uniforms.uStratGlow = { value: emissiveStrength };
 
     shader.vertexShader =
-      `varying vec3 vStratWorld;\n` +
+      `varying vec3 vStratWorld;\nvarying vec3 vStratWorldN;\n` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        `#include <begin_vertex>\nvStratWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+        `#include <begin_vertex>\nvStratWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvStratWorldN = normalize(mat3(modelMatrix) * normal);`
       );
 
     shader.fragmentShader =
-      `varying vec3 vStratWorld;\nuniform float uStratScale;\nuniform vec3 uStratTint;\nuniform float uStratGlow;\n` +
+      `varying vec3 vStratWorld;\nvarying vec3 vStratWorldN;\nuniform float uStratScale;\nuniform vec3 uStratTint;\nuniform float uStratGlow;\n` +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          float strataWave = sin(vStratWorld.y * uStratScale + 1.65 * sin(vStratWorld.x * 0.21) + 1.15 * cos(vStratWorld.z * 0.17));
-          float groundMottle = sin(vStratWorld.x * 0.38 + sin(vStratWorld.z * 0.27)) * cos(vStratWorld.z * 0.34 - cos(vStratWorld.x * 0.23));
-          float fineGrain = cos(vStratWorld.y * (uStratScale * 5.4) + vStratWorld.x * 1.4 + strataWave);
-          diffuseColor.rgb *= (0.76 + 0.14 * strataWave + 0.10 * groundMottle + 0.05 * fineGrain);`
+          float strataWave = sin(vStratWorld.y * uStratScale + 1.65 * sin(vStratWorld.x * 0.19) + 1.15 * cos(vStratWorld.z * 0.16));
+          float groundMottle = sin(vStratWorld.x * 0.28 + sin(vStratWorld.z * 0.22)) * cos(vStratWorld.z * 0.26 - cos(vStratWorld.x * 0.19));
+          float slopeFactor = clamp(vStratWorldN.y * 0.5 + 0.5, 0.0, 1.0);
+          float cliffShade = mix(0.74, 1.06, smoothstep(0.35, 0.92, slopeFactor));
+          float fineGrain = cos(vStratWorld.y * (uStratScale * 4.8) + vStratWorld.x * 1.1 + strataWave);
+          diffuseColor.rgb *= cliffShade * (0.82 + 0.11 * strataWave + 0.09 * groundMottle + 0.04 * fineGrain);`
         )
         .replace(
           '#include <emissivemap_fragment>',
@@ -291,6 +293,82 @@ export function applyStratifiedRockShader(
           totalEmissiveRadiance += diffuseColor.rgb * uStratTint * uStratGlow;`
         );
   };
+}
+
+/**
+ * Low-lying drifting mist/cloud sheet shader for riverbeds, bamboo valleys, and abyssal chasms.
+ */
+export function createDriftingMistMaterial(
+  colorHex: number,
+  opacity = 0.28,
+  speed = 0.055
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(colorHex) },
+      uOpacity: { value: opacity },
+      uSpeed: { value: speed },
+      uBrightnessScale: { value: 0.8 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      uniform float uSpeed;
+      uniform float uBrightnessScale;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        for (int i = 0; i < 3; i++) {
+          v += a * noise(p);
+          p *= 2.05;
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec2 p = vWorldPos.xz * 0.032 + vec2(uTime * uSpeed, -uTime * uSpeed * 0.65);
+        float w = fbm(p);
+        float w2 = fbm(p * 1.8 - vec2(uTime * uSpeed * 0.5, uTime * uSpeed * 0.4));
+        float mist = smoothstep(0.32, 0.78, w * 0.65 + w2 * 0.35);
+        float radial = smoothstep(0.0, 0.25, vUv.x) * smoothstep(1.0, 0.75, vUv.x)
+                     * smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.75, vUv.y);
+        float alpha = mist * radial * uOpacity;
+        gl_FragColor = vec4(uColor * (0.95 + 0.15 * uBrightnessScale), alpha);
+      }
+    `,
+  });
 }
 
 /**

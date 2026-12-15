@@ -39,19 +39,34 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
 
   const disposables: { dispose: () => void }[] = [];
 
-  // 1. Flowing Layered Xianxia Robe (LatheGeometry, bottom-center at y=0, rim-lit matte cloth)
+  // 1. Flowing Layered Xianxia Hanfu Robe (pleated silhouette, bottom-center at y=0, rim-lit matte cloth)
   const robePts = [
     new THREE.Vector2(0.0, 0.02),
-    new THREE.Vector2(0.6, 0.04),
-    new THREE.Vector2(0.46, 0.55),
-    new THREE.Vector2(0.31, 1.08),
-    new THREE.Vector2(0.36, 1.38),
-    new THREE.Vector2(0.24, 1.56),
+    new THREE.Vector2(0.64, 0.04),
+    new THREE.Vector2(0.56, 0.28),
+    new THREE.Vector2(0.45, 0.62),
+    new THREE.Vector2(0.30, 1.06),
+    new THREE.Vector2(0.35, 1.38),
+    new THREE.Vector2(0.22, 1.56),
     new THREE.Vector2(0.0, 1.58),
   ];
-  const robeGeo = new THREE.LatheGeometry(robePts, 20);
+  const robeGeo = new THREE.LatheGeometry(robePts, 24);
+  // Subtle pleated drapery folds around the lower skirt
+  const robePos = robeGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < robePos.count; i++) {
+    const px = robePos.getX(i);
+    const py = robePos.getY(i);
+    const pz = robePos.getZ(i);
+    if (py < 1.05 && py > 0.04) {
+      const ang = Math.atan2(pz, px);
+      const fold = 1.0 + Math.sin(ang * 9) * 0.055 * (1.0 - py / 1.05);
+      robePos.setXYZ(i, px * fold, py, pz * fold);
+    }
+  }
+  robeGeo.computeVertexNormals();
+
   const robeMat = new THREE.MeshStandardMaterial({
-    color: 0xa62a28,
+    color: 0x9c2626,
     roughness: 0.9,
     metalness: 0.0,
     envMapIntensity: 0.16,
@@ -62,41 +77,90 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   bodyGroup.add(robeMesh);
   disposables.push(robeGeo, robeMat);
 
-  // 1b. Curved Flared Xianxia Sleeves
+  // 1b. Curved Flared Xianxia Wide Sleeves + Ivory Trim Cuffs
   const sleevesBuilder = new OrganicMeshBuilder();
   for (const sx of [-1, 1]) {
     sleevesBuilder.addTube(
       [
-        new THREE.Vector3(sx * 0.28, 1.38, 0.0),
+        new THREE.Vector3(sx * 0.26, 1.38, 0.0),
         new THREE.Vector3(sx * 0.48, 1.12, 0.08),
-        new THREE.Vector3(sx * 0.56, 0.85, 0.16),
+        new THREE.Vector3(sx * 0.56, 0.82, 0.16),
       ],
-      (t) => 0.12 + t * 0.1,
-      (_t, _a, out) => out.setHex(0xffffff),
+      (t) => 0.11 + t * 0.12,
+      (t, _a, out) => out.setHex(t > 0.78 ? 0xf2e3c6 : 0xffffff),
       8
     );
   }
   const sleevesGeo = sleevesBuilder.build();
-  const sleevesMesh = new THREE.Mesh(sleevesGeo, robeMat);
+  const sleevesMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    color: 0x9c2626,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.16,
+  });
+  applyRimLitOrganicShader(sleevesMat, 0xffd79e, 0.34);
+  const sleevesMesh = new THREE.Mesh(sleevesGeo, sleevesMat);
   sleevesMesh.castShadow = true;
   bodyGroup.add(sleevesMesh);
-  disposables.push(sleevesGeo);
+  disposables.push(sleevesGeo, sleevesMat);
 
-  // 2. Ivory Inner Surcoat & Gold Trim Sash
-  const sashGeo = new THREE.CylinderGeometry(0.33, 0.35, 0.22, 16);
+  // 2. Woven Gold Waist Sash & Hanging Jade Pendant Ribbon
+  const sashGeo = new THREE.CylinderGeometry(0.315, 0.335, 0.22, 18);
   const sashMat = new THREE.MeshStandardMaterial({
-    color: 0xe6c87a,
-    roughness: 0.52,
-    metalness: 0.45,
-    envMapIntensity: 0.42,
+    color: 0xe2c275,
+    roughness: 0.55,
+    metalness: 0.38,
+    envMapIntensity: 0.36,
   });
   const sashMesh = new THREE.Mesh(sashGeo, sashMat);
-  sashMesh.position.y = 1.08;
+  sashMesh.position.y = 1.07;
   bodyGroup.add(sashMesh);
-  disposables.push(sashGeo, sashMat);
 
-  // 3. Shoulder Mantle / Cloak Drape
-  const mantleGeo = new THREE.CylinderGeometry(0.26, 0.5, 0.4, 18, 1, true);
+  // Diagonal Jiaoling cross-collar golden trim & flowing front pendant ribbon
+  const trimBuilder = new OrganicMeshBuilder();
+  trimBuilder.addTube(
+    [
+      new THREE.Vector3(-0.18, 1.54, 0.18),
+      new THREE.Vector3(0.04, 1.32, 0.31),
+      new THREE.Vector3(0.14, 1.12, 0.31),
+    ],
+    () => 0.038,
+    (_t, _a, out) => out.setHex(0xe8ca7d),
+    6
+  );
+  trimBuilder.addTube(
+    [
+      new THREE.Vector3(0.18, 1.54, 0.18),
+      new THREE.Vector3(-0.02, 1.33, 0.30),
+    ],
+    () => 0.036,
+    (_t, _a, out) => out.setHex(0xf3e8d2),
+    6
+  );
+  trimBuilder.addCurvedRibOrBlade(
+    [
+      new THREE.Vector3(0.0, 1.04, 0.34),
+      new THREE.Vector3(0.0, 0.62, 0.44),
+      new THREE.Vector3(0.0, 0.24, 0.52),
+    ],
+    (t) => 0.08 + t * 0.04,
+    () => 0.02,
+    new THREE.Vector3(0, 0, 1),
+    (t, out) => out.setHex(0xf2e3c6).lerp(new THREE.Color(0xdcb464), t)
+  );
+  const trimGeo = trimBuilder.build();
+  const trimMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.72,
+    metalness: 0.18,
+    envMapIntensity: 0.25,
+  });
+  bodyGroup.add(new THREE.Mesh(trimGeo, trimMat));
+  disposables.push(sashGeo, sashMat, trimGeo, trimMat);
+
+  // 3. Ivory Shoulder Shawl / Yun-Jian Cloud Collar Mantle
+  const mantleGeo = new THREE.CylinderGeometry(0.24, 0.52, 0.38, 20, 1, true);
   const mantleMat = new THREE.MeshStandardMaterial({
     color: 0xf2e7d3,
     roughness: 0.88,
@@ -110,29 +174,40 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   bodyGroup.add(mantleMesh);
   disposables.push(mantleGeo, mantleMat);
 
-  // 4. Head & Veiled Collar
-  const headGeo = new THREE.SphereGeometry(0.22, 14, 12);
-  const headMat = new THREE.MeshStandardMaterial({
-    color: 0x221e2b,
-    roughness: 0.82,
+  // 4. Serene Draped Collar, Tucked Hair & Soft Shaded Visage Silhouette (eliminates black void gap)
+  const collarGeo = new THREE.CylinderGeometry(0.18, 0.26, 0.26, 14);
+  const collarMat = new THREE.MeshStandardMaterial({
+    color: 0xdfd0ba,
+    roughness: 0.85,
     metalness: 0.0,
     envMapIntensity: 0.15,
   });
-  const headMesh = new THREE.Mesh(headGeo, headMat);
-  headMesh.position.y = 1.72;
-  bodyGroup.add(headMesh);
-  disposables.push(headGeo, headMat);
+  const collarMesh = new THREE.Mesh(collarGeo, collarMat);
+  collarMesh.position.y = 1.62;
+  bodyGroup.add(collarMesh);
 
-  // 5. Iconic Conical Xianxia Traveler Hat (Douli)
+  const headGeo = new THREE.SphereGeometry(0.19, 14, 12);
+  const headMat = new THREE.MeshStandardMaterial({
+    color: 0x3b3145,
+    roughness: 0.82,
+    metalness: 0.0,
+    envMapIntensity: 0.14,
+  });
+  const headMesh = new THREE.Mesh(headGeo, headMat);
+  headMesh.position.y = 1.75;
+  bodyGroup.add(headMesh);
+  disposables.push(collarGeo, collarMat, headGeo, headMat);
+
+  // 5. Iconic Woven Douli Hat + Flowing Semi-Translucent Silk Weimao Veil
   const hatPts = [
-    new THREE.Vector2(0.0, 0.3),
-    new THREE.Vector2(0.18, 0.24),
-    new THREE.Vector2(0.46, 0.09),
+    new THREE.Vector2(0.0, 0.30),
+    new THREE.Vector2(0.19, 0.24),
+    new THREE.Vector2(0.47, 0.09),
     new THREE.Vector2(0.68, 0.0),
     new THREE.Vector2(0.66, -0.02),
     new THREE.Vector2(0.0, 0.22),
   ];
-  const hatGeo = new THREE.LatheGeometry(hatPts, 20);
+  const hatGeo = new THREE.LatheGeometry(hatPts, 22);
   const hatMat = new THREE.MeshStandardMaterial({
     color: 0xd9b87c,
     map: textures.woodMap,
@@ -145,7 +220,23 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   hatMesh.position.y = 1.82;
   hatMesh.castShadow = true;
   bodyGroup.add(hatMesh);
-  disposables.push(hatGeo, hatMat);
+
+  // Translucent silk Weimao curtain hanging gracefully from hat rim down past shoulders
+  const veilGeo = new THREE.CylinderGeometry(0.63, 0.56, 0.42, 22, 1, true);
+  const veilMat = new THREE.MeshStandardMaterial({
+    color: 0xf6ebd6,
+    roughness: 0.86,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.44,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  applyRimLitOrganicShader(veilMat, 0xffe2a8, 0.28);
+  const veilMesh = new THREE.Mesh(veilGeo, veilMat);
+  veilMesh.position.y = 1.62;
+  bodyGroup.add(veilMesh);
+  disposables.push(hatGeo, hatMat, veilGeo, veilMat);
 
   // 6. Waist Spirit Jade Lantern (emits gentle personal glow)
   const lanternGeo = new THREE.OctahedronGeometry(0.13, 0);
@@ -164,12 +255,12 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   playerLight.position.set(0, 1.6, 0);
   root.add(playerLight);
 
-  // 7. Cultivation Breakthrough Aura: Orbiting Golden Core (stage >= 2) & Nascent Soul / Dao Halo (stage >= 3)
+  // 7. Cultivation Breakthrough Aura: Orbiting Golden Core (stage >= 2) & Delicate Feitian Back-Halo (stage >= 3)
   const haloGroup = new THREE.Group();
-  haloGroup.position.set(0, 1.55, 0.28);
-  const haloRingGeo = new THREE.TorusGeometry(0.62, 0.035, 8, 36);
+  haloGroup.position.set(0, 1.36, 0.36);
+  const haloRingGeo = new THREE.TorusGeometry(0.36, 0.015, 8, 36);
   const haloMat = new THREE.MeshBasicMaterial({
-    color: 0xffe58f,
+    color: 0xffd982,
     transparent: true,
     opacity: 0.0,
     blending: THREE.AdditiveBlending,
@@ -178,7 +269,7 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   const haloRing = new THREE.Mesh(haloRingGeo, haloMat);
   haloGroup.add(haloRing);
 
-  const goldenCoreGeo = new THREE.OctahedronGeometry(0.14, 1);
+  const goldenCoreGeo = new THREE.OctahedronGeometry(0.11, 1);
   const goldenCoreMat = new THREE.MeshBasicMaterial({
     color: 0xffd86b,
     transparent: true,
@@ -203,7 +294,7 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   const contactShadow = new THREE.Mesh(csGeo, csMat);
   disposables.push(csGeo, csMat);
 
-  // 9. Animated World-Space Spirit Scarf Ribbon
+  // 9. Animated World-Space Spirit Scarf Ribbon (Diegetic Qi Meter with Xianxia Cloud Runes)
   const scarfNodes: THREE.Vector3[] = [];
   for (let i = 0; i < MAX_SCARF_NODES; i++) {
     scarfNodes.push(new THREE.Vector3(0, 1.4, 176 + i * 0.2));
@@ -235,7 +326,9 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
     transparent: true,
     depthWrite: false,
     uniforms: {
-      uColorBase: { value: new THREE.Color(0xb82929) },
+      uTime: { value: 0 },
+      uColorBase: { value: new THREE.Color(0x8e2226) },
+      uColorTrim: { value: new THREE.Color(0xe3bd6b) },
       uColorGlow: { value: new THREE.Color(0x7ef9e0) },
       uQiRatio: { value: 1.0 },
       uActiveFrac: { value: 0.3 },
@@ -249,7 +342,9 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uTime;
       uniform vec3 uColorBase;
+      uniform vec3 uColorTrim;
       uniform vec3 uColorGlow;
       uniform float uQiRatio;
       uniform float uActiveFrac;
@@ -259,10 +354,21 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
         if (vUv.y > uActiveFrac) discard;
         float normY = vUv.y / max(0.05, uActiveFrac);
         float edge = 1.0 - abs(vUv.x - 0.5) * 2.0;
-        float glowMask = smoothstep(1.0 - uQiRatio, 1.0, 1.0 - normY * 0.7);
-        vec3 col = mix(uColorBase, uColorGlow * (1.15 * uBrightnessScale), glowMask * 0.82);
-        float alpha = smoothstep(1.0, 0.82, normY) * (0.75 + 0.25 * edge);
-        gl_FragColor = vec4(col, alpha);
+
+        // Gold border trim along left/right ribbon edges
+        float borderBand = smoothstep(0.14, 0.24, edge);
+        // Embroidered Xianxia cloud-rune diamond segments along the scarf length
+        float segWave = abs(sin(normY * 26.0)) * cos((vUv.x - 0.5) * 8.0);
+        float runeSigil = smoothstep(0.45, 0.78, segWave);
+
+        // Diegetic Qi fullness: illuminated from shoulder (normY=0) out to uQiRatio
+        float qiLit = smoothstep(uQiRatio + 0.08, uQiRatio - 0.08, normY);
+        float pulse = 0.85 + 0.15 * sin(uTime * 3.2 - normY * 10.0);
+
+        vec3 cloth = mix(uColorTrim, uColorBase, borderBand);
+        vec3 litColor = mix(cloth, uColorGlow * (1.28 * uBrightnessScale), qiLit * (0.42 + 0.55 * runeSigil) * pulse);
+        float alpha = smoothstep(1.0, 0.82, normY) * (0.78 + 0.22 * edge);
+        gl_FragColor = vec4(litColor, alpha);
       }
     `,
   });
@@ -405,6 +511,7 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
     }
     posAttr.needsUpdate = true;
 
+    scarfMat.uniforms.uTime.value = elapsed;
     scarfMat.uniforms.uQiRatio.value = qiRatio;
     scarfMat.uniforms.uActiveFrac.value = activeNodes / MAX_SCARF_NODES;
     scarfMat.uniforms.uBrightnessScale.value = brightnessScale;

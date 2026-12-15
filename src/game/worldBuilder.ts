@@ -3,18 +3,27 @@ import {
   OrganicMeshBuilder,
   applyRimLitOrganicShader,
   applyStratifiedRockShader,
+  createDriftingMistMaterial,
   createFlowingRiverMaterial,
   createGodRayMaterial,
 } from './organicGeo';
 import {
   APEX_ALTAR_X,
   APEX_ALTAR_Z,
+  EXPLORATION_SITES,
   RELIC_SECRETS,
   SPIRIT_UPDRAFTS,
   getRealmIndexAtZ,
   groundHeightAt,
   pathCenterXAtZ,
 } from './worldData';
+import {
+  buildBambooClumpGeo,
+  buildChineseRoofGeo,
+  buildGnarledTreeGeos,
+  buildStoneArchBridgeGroup,
+  buildTraditionalHouseGroup,
+} from './xianxiaModels';
 import { buildLivingWorld } from './livingWorld';
 import { createMythicSkyAndEvents } from './mythicCreatures';
 import type { ProceduralTextureSet } from './textures';
@@ -38,6 +47,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const floatingSwords: THREE.Group[] = [];
   const godRayMats: THREE.ShaderMaterial[] = [];
   const waterfallMats: THREE.ShaderMaterial[] = [];
+  const mistMats: THREE.ShaderMaterial[] = [];
 
   // Calibrated matte & subtle-sheen materials (zero plastic glare)
   const stoneMat = new THREE.MeshStandardMaterial({
@@ -120,12 +130,12 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const jadePoolWaterMat = createFlowingRiverMaterial(0x165a5e, 0x3bd4c2, 0xbefcf0, 0.35);
   waterfallMats.push(jadePoolWaterMat);
   const warmPaperMat = new THREE.MeshStandardMaterial({
-    color: 0xffe2a8,
-    emissive: new THREE.Color(0xffb95e),
-    emissiveIntensity: 0.72,
-    roughness: 0.88,
+    color: 0xd9a86c,
+    emissive: new THREE.Color(0xc47a32),
+    emissiveIntensity: 0.36,
+    roughness: 0.9,
     metalness: 0.0,
-    envMapIntensity: 0.1,
+    envMapIntensity: 0.08,
   });
   const lanternGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd17a });
   const contactShadowMat = new THREE.MeshBasicMaterial({
@@ -226,11 +236,11 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   }
 
   // =========================================================================
-  // 1. CONTINUOUS SCULPTED FIVE-REALM TERRAIN (STRATIFIED SHADER)
+  // 1. CONTINUOUS SCULPTED FIVE-REALM TERRAIN (WIDENED OPEN VALLEYS + BRANCHING SITES)
   // =========================================================================
-  const terrainWidth = 160;
+  const terrainWidth = 260;
   const terrainLength = 1480;
-  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 84, 460);
+  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 120, 480);
   terrainGeo.rotateX(-Math.PI / 2);
   terrainGeo.translate(0, 0, -150);
 
@@ -238,6 +248,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const colors = new Float32Array(posAttr.count * 3);
   const cTmp = new THREE.Color();
   const cPath = new THREE.Color();
+  const sanctuarySite = EXPLORATION_SITES.find((s) => s.id === 'immortal-sanctuary-isle');
+  const sanctuaryX = sanctuarySite ? sanctuarySite.x : pathCenterXAtZ(-410) + 34;
+  const sanctuaryZ = sanctuarySite ? sanctuarySite.z : -410;
 
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
@@ -248,31 +261,53 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
 
     const rIdx = getRealmIndexAtZ(vz);
     const distFromPath = Math.abs(vxWorld - cx);
-    if (vz < -286 && vz > -556 && distFromPath > 17.5) {
-      y -= 140;
+    const distSanctuary = Math.hypot(vxWorld - sanctuaryX, vz - sanctuaryZ);
+    const onSanctuaryIsle = distSanctuary < 19.5;
+    let finalX = vxWorld;
+    if (vz < -286 && vz > -556 && distFromPath > 15.5 && !onSanctuaryIsle) {
+      const sign = vxWorld >= cx ? 1 : -1;
+      if (distSanctuary < 27) {
+        const st = (distSanctuary - 19.5) / 7.5;
+        finalX = sanctuaryX + (vxWorld - sanctuaryX) * (1 - st * 0.45);
+        y -= Math.pow(st, 1.2) * 16.0;
+      } else {
+        const edgeT = Math.min(1, (distFromPath - 15.5) / 13.5);
+        // Taper inward beneath the floating causeway so it reads as an asteroid keel over open space
+        finalX = cx + sign * (15.5 * (1 - edgeT * 0.82));
+        y -= Math.pow(edgeT, 1.15) * 18.0;
+      }
     }
-    posAttr.setXYZ(i, vxWorld, y, vz);
-    const onPath = Math.max(0, 1 - distFromPath / 4.4);
+    posAttr.setXYZ(i, finalX, y, vz);
+
+    let trailBlend = Math.max(0, 1 - distFromPath / 5.2);
+    for (let s = 0; s < EXPLORATION_SITES.length; s++) {
+      const site = EXPLORATION_SITES[s];
+      const sx = site.x;
+      const sd = Math.hypot(vxWorld - sx, vz - site.z);
+      if (sd < site.radius * 1.15) {
+        trailBlend = Math.max(trailBlend, (1 - sd / (site.radius * 1.15)) * 0.72);
+      }
+    }
 
     if (rIdx === 0) {
-      cTmp.setHex(0x63513a);
-      cPath.setHex(0x9a886b);
+      cTmp.setHex(0x52613b); // Lush painterly meadow moss-earth
+      cPath.setHex(0xa8916c); // Warm packed pilgrim trail
     } else if (rIdx === 1) {
-      cTmp.setHex(0x284d3e);
-      cPath.setHex(0x64826f);
+      cTmp.setHex(0x274d3e);
+      cPath.setHex(0x6b8b76);
     } else if (rIdx === 2) {
       cTmp.setHex(0x1f1d30);
-      cPath.setHex(0x474566);
+      cPath.setHex(0x4b496b);
     } else if (rIdx === 3) {
       cTmp.setHex(0x1f253f);
-      cPath.setHex(0xd2dae8);
+      cPath.setHex(0xd4dceb);
     } else {
       cTmp.setHex(0x887ba3);
       cPath.setHex(0xe8e0f4);
     }
 
-    const rockTint = Math.min(0.25, Math.max(0, (distFromPath - 7) * 0.012));
-    cTmp.lerp(cPath, onPath * 0.72);
+    const rockTint = Math.min(0.25, Math.max(0, (distFromPath - 12) * 0.01));
+    cTmp.lerp(cPath, trailBlend * 0.74);
     cTmp.offsetHSL(0, 0, rockTint * 0.22);
 
     colors[i * 3] = cTmp.r;
@@ -299,200 +334,39 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   // Shared primitive helpers for structural cores
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const cylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
+  const octGeo = new THREE.OctahedronGeometry(0.5, 0);
   const shadowDiscGeo = new THREE.CircleGeometry(1.0, 20);
   shadowDiscGeo.rotateX(-Math.PI / 2);
-  disposables.push(boxGeo, cylGeo, shadowDiscGeo);
 
-  // Solid Continuous Sculpted Swept-Eave Roof Geometry (no gaps between ribs, true Xianxia flying eaves)
-  function buildSweptEaveRoofGeometry(width = 5.4, depth = 4.6, peakH = 1.65): THREE.BufferGeometry {
-    const segU = 14;
-    const segV = 12;
-    const positions: number[] = [];
-    const colors: number[] = [];
-    const indices: number[] = [];
-    const cRoofEdge = new THREE.Color(0x232a3d);
-    const cRoofPeak = new THREE.Color(0x465270);
-    const cTmpRoof = new THREE.Color();
+  // True 4-sided Concave Flying-Eave Chinese Roofs (Xieshan / Wudian)
+  const villageRoofGeo = buildChineseRoofGeo(3.8, 3.1, 1.85, 0.3, 0x202736, 0x45536b, 0xc7954a);
+  const sectRoofGeo = buildChineseRoofGeo(3.6, 3.6, 2.15, 0.34, 0x164a3e, 0x3da88c, 0xe8c068);
+  const imperialRoofGeo = buildChineseRoofGeo(4.0, 3.4, 2.35, 0.36, 0xb87b1e, 0xf2c95c, 0xfff0b0);
+  const sweptRoofGeo = villageRoofGeo;
+  disposables.push(boxGeo, cylGeo, octGeo, shadowDiscGeo, villageRoofGeo, sectRoofGeo, imperialRoofGeo);
 
-    // Top surface + underside thickness
-    const layers = [0, -0.18];
-    for (let l = 0; l < 2; l++) {
-      const yOff = layers[l];
-      const baseIdx = l * (segU + 1) * (segV + 1);
-      for (let iv = 0; iv <= segV; iv++) {
-        const fv = iv / segV - 0.5;
-        const z = fv * depth;
-        const cornerLift = Math.pow(Math.abs(fv) * 2, 1.9) * 0.34;
-        for (let iu = 0; iu <= segU; iu++) {
-          const fu = iu / segU - 0.5;
-          const flare = 1 + Math.pow(Math.abs(fv) * 2, 2.0) * 0.1;
-          const x = fu * width * flare;
-          const arch = (1 - Math.pow(Math.abs(fu) * 2, 1.32)) * peakH;
-          const wingCurl = Math.pow(Math.abs(fu) * 2, 2.3) * 0.48 + cornerLift;
-          const tileRipple = l === 0 ? Math.sin(fu * Math.PI * 16) * 0.035 : 0;
-          positions.push(x, arch + wingCurl + yOff + tileRipple, z);
-
-          const shade = (1 - Math.abs(fu) * 1.35) * (l === 0 ? 1.0 : 0.65);
-          cTmpRoof.copy(cRoofEdge).lerp(cRoofPeak, Math.max(0, Math.min(1, shade)));
-          colors.push(cTmpRoof.r, cTmpRoof.g, cTmpRoof.b);
-        }
-      }
-      for (let iv = 0; iv < segV; iv++) {
-        for (let iu = 0; iu < segU; iu++) {
-          const a = baseIdx + iv * (segU + 1) + iu;
-          const b = a + 1;
-          const c = a + (segU + 1);
-          const d = c + 1;
-          if (l === 0) indices.push(a, c, b, b, c, d);
-          else indices.push(a, b, c, b, d, c);
-        }
-      }
-    }
-
-    // Stitch perimeter rim so roof has solid eaves
-    const topBase = 0;
-    const botBase = (segU + 1) * (segV + 1);
-    for (let iu = 0; iu < segU; iu++) {
-      // Front & Back edges
-      const t0 = topBase + iu;
-      const b0 = botBase + iu;
-      indices.push(t0, t0 + 1, b0, b0, t0 + 1, b0 + 1);
-      const tEnd = topBase + segV * (segU + 1) + iu;
-      const bEnd = botBase + segV * (segU + 1) + iu;
-      indices.push(tEnd, bEnd, tEnd + 1, bEnd, bEnd + 1, tEnd + 1);
-    }
-    for (let iv = 0; iv < segV; iv++) {
-      // Left & Right gable edges
-      const tL = topBase + iv * (segU + 1);
-      const bL = botBase + iv * (segU + 1);
-      const tLNext = tL + (segU + 1);
-      const bLNext = bL + (segU + 1);
-      indices.push(tL, bL, tLNext, bL, bLNext, tLNext);
-
-      const tR = tL + segU;
-      const bR = bL + segU;
-      const tRNext = tLNext + segU;
-      const bRNext = bLNext + segU;
-      indices.push(tR, tRNext, bR, bR, tRNext, bRNext);
-    }
-
-    const roofGeo = new THREE.BufferGeometry();
-    roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    roofGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    roofGeo.setIndex(indices);
-    roofGeo.computeVertexNormals();
-
-    // Add curved golden ridge beam on top
-    const ridgeB = new OrganicMeshBuilder();
-    const ridgePts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 8; i++) {
-      const u = i / 8 - 0.5;
-      ridgePts.push(new THREE.Vector3(0, peakH + 0.08 + Math.pow(Math.abs(u) * 2, 2.2) * 0.36, u * depth * 1.06));
-    }
-    ridgeB.addTube(
-      ridgePts,
-      (t) => 0.14 - Math.abs(t - 0.5) * 0.05,
-      (_t, _a, out) => out.setHex(0xc4954c),
-      7
-    );
-    const ridgeGeo = ridgeB.build();
-
-    // Merge ridge into roofGeo cleanly
-    const posA = roofGeo.attributes.position as THREE.BufferAttribute;
-    const colA = roofGeo.attributes.color as THREE.BufferAttribute;
-    const idxA = roofGeo.index!;
-    const posB = ridgeGeo.attributes.position as THREE.BufferAttribute;
-    const colB = ridgeGeo.attributes.color as THREE.BufferAttribute;
-    const idxB = ridgeGeo.index!;
-
-    const mergedPos = new Float32Array((posA.count + posB.count) * 3);
-    mergedPos.set(posA.array as Float32Array, 0);
-    mergedPos.set(posB.array as Float32Array, posA.count * 3);
-
-    const mergedCol = new Float32Array((colA.count + colB.count) * 3);
-    mergedCol.set(colA.array as Float32Array, 0);
-    mergedCol.set(colB.array as Float32Array, colA.count * 3);
-
-    const mergedIdx: number[] = [];
-    for (let i = 0; i < idxA.count; i++) mergedIdx.push(idxA.getX(i));
-    for (let i = 0; i < idxB.count; i++) mergedIdx.push(posA.count + idxB.getX(i));
-
-    roofGeo.dispose();
-    ridgeGeo.dispose();
-
-    const finalGeo = new THREE.BufferGeometry();
-    finalGeo.setAttribute('position', new THREE.BufferAttribute(mergedPos, 3));
-    finalGeo.setAttribute('color', new THREE.BufferAttribute(mergedCol, 3));
-    finalGeo.setIndex(mergedIdx);
-    finalGeo.computeVertexNormals();
-    return finalGeo;
-  }
-  const sweptRoofGeo = buildSweptEaveRoofGeometry(5.6, 4.8, 1.75);
-  disposables.push(sweptRoofGeo);
-
-  // Helper: Organic Xianxia Village House with solid swept eaves & recessed warm lattice doors
+  // Sculpted Traditional Xianxia Village Dwelling (grounded stone plinth, lattice screens, curved tile roof)
   function createVillageHouse(x: number, z: number, yaw: number, scale = 1): THREE.Group {
-    const g = new THREE.Group();
+    const g = buildTraditionalHouseGroup(
+      {
+        stoneMat,
+        woodMat,
+        crimsonMat: crimsonLacquerMat,
+        warmPaperMat,
+        roofMat: organicVertexMat,
+        lanternMat: lanternGlowMat,
+      },
+      {
+        boxGeo,
+        cylGeo,
+        roofGeo: villageRoofGeo,
+        octGeo,
+      },
+      scale * 0.86
+    );
     const y = groundHeightAt(x, z);
-    g.position.set(x, y - 0.12, z);
+    g.position.set(x, y - 0.14, z);
     g.rotation.y = yaw;
-    g.scale.setScalar(scale);
-
-    // Sculpted mossy boulder foundation
-    const plinthBuilder = new OrganicMeshBuilder();
-    plinthBuilder.addSculptedBoulder(new THREE.Vector3(0, -0.35, 0), 2.5, 1.35, 2.2, 0.16, 0x45403a, 0x7c7468, 2, x + z, true);
-    const plinthGeo = plinthBuilder.build();
-    disposables.push(plinthGeo);
-    const plinth = new THREE.Mesh(plinthGeo, organicVertexMat);
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
-    g.add(plinth);
-
-    // Timber hall walls
-    const walls = new THREE.Mesh(boxGeo, woodMat);
-    walls.scale.set(3.6, 2.35, 3.3);
-    walls.position.y = 1.95;
-    walls.castShadow = true;
-    walls.receiveShadow = true;
-    g.add(walls);
-
-    // Recessed glowing paper shoji doors (only on front/back faces, flush inside columns)
-    const shojiFront = new THREE.Mesh(boxGeo, warmPaperMat);
-    shojiFront.scale.set(1.5, 1.45, 3.34);
-    shojiFront.position.y = 1.72;
-    g.add(shojiFront);
-
-    // Timber door lintel & mullions across shoji
-    const mullion = new THREE.Mesh(boxGeo, woodMat);
-    mullion.scale.set(0.14, 1.5, 3.38);
-    mullion.position.y = 1.72;
-    g.add(mullion);
-
-    // Crimson lacquered corner columns
-    for (const sx of [-1.82, 1.82]) {
-      for (const sz of [-1.62, 1.62]) {
-        const col = new THREE.Mesh(cylGeo, crimsonLacquerMat);
-        col.scale.set(0.24, 2.55, 0.24);
-        col.position.set(sx, 2.0, sz);
-        col.castShadow = true;
-        g.add(col);
-      }
-    }
-
-    // Swept flying-eave roof
-    const roof = new THREE.Mesh(sweptRoofGeo, organicVertexMat);
-    roof.position.y = 3.2;
-    roof.castShadow = true;
-    roof.receiveShadow = true;
-    g.add(roof);
-
-    // Hanging glowing paper lantern under front eave
-    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), lanternGlowMat);
-    lantern.scale.set(1, 1.35, 1);
-    lantern.position.set(0, 2.75, 2.15);
-    disposables.push(lantern.geometry);
-    g.add(lantern);
-
     return g;
   }
 
@@ -546,9 +420,10 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     gateMesh.receiveShadow = true;
     g.add(gateMesh);
 
-    // Swept upper roof canopy
-    const cap = new THREE.Mesh(sweptRoofGeo, isDivine ? goldGlowMat : organicVertexMat);
-    cap.scale.set(2.15, 0.95, 0.85);
+    // Swept upper roof canopy matched to realm roof style
+    const gateRoofGeo = isDivine ? imperialRoofGeo : isJade ? sectRoofGeo : villageRoofGeo;
+    const cap = new THREE.Mesh(gateRoofGeo, organicVertexMat);
+    cap.scale.set(1.68, 0.95, 0.72);
     cap.position.set(0, 8.95, 0);
     cap.castShadow = true;
     g.add(cap);
@@ -675,64 +550,20 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     return g;
   }
 
-  // Helper: Gnarled Organic Xianxia Tree (TubeGeometry trunk + twisted limbs + organic blossom clusters)
-  function createGnarledTree(x: number, z: number, leafBotHex: number, leafTopHex: number, seed: number): THREE.Group {
+  // Helper: Multi-fork Gnarled Organic Xianxia Tree (rounded blossom/needle clusters, never flat discs)
+  function createGnarledTree(x: number, z: number, leafBotHex: number, leafTopHex: number, seed: number, scale = 1.0): THREE.Group {
     const g = new THREE.Group();
     const y = groundHeightAt(x, z);
-    g.position.set(x, y - 0.15, z);
+    g.position.set(x, y - 0.16, z);
+    g.scale.setScalar(scale);
 
-    const trunkBuilder = new OrganicMeshBuilder();
-    const lean = ((seed % 2 === 0 ? 1 : -1) * 0.85);
-    const trunkPts = [
-      new THREE.Vector3(0, -0.3, 0),
-      new THREE.Vector3(lean * 0.25, 1.3, 0.15),
-      new THREE.Vector3(lean * 0.65, 2.8, -0.2),
-      new THREE.Vector3(lean * 0.4, 4.1, 0.1),
-    ];
-    trunkBuilder.addTube(
-      trunkPts,
-      (t) => 0.44 * (1 - t * 0.68),
-      (t, _a, out) => out.setHex(0x3a261a).lerp(new THREE.Color(0x5c3e2c), t),
-      8
-    );
-    // Two sweeping branches
-    trunkBuilder.addTube(
-      [
-        new THREE.Vector3(lean * 0.55, 2.6, -0.1),
-        new THREE.Vector3(lean * 1.45, 3.3, 0.55),
-        new THREE.Vector3(lean * 2.1, 3.65, 0.85),
-      ],
-      (t) => 0.22 * (1 - t * 0.72),
-      (_t, _a, out) => out.setHex(0x4d3324),
-      6
-    );
-    trunkBuilder.addTube(
-      [
-        new THREE.Vector3(lean * 0.45, 3.0, 0.05),
-        new THREE.Vector3(-lean * 0.7, 3.65, -0.7),
-        new THREE.Vector3(-lean * 1.4, 3.9, -1.0),
-      ],
-      (t) => 0.2 * (1 - t * 0.72),
-      (_t, _a, out) => out.setHex(0x4d3324),
-      6
-    );
-    const trunkGeo = trunkBuilder.build();
-    disposables.push(trunkGeo);
+    const { trunkGeo, canopyGeo } = buildGnarledTreeGeos(leafBotHex, leafTopHex, seed);
+    disposables.push(trunkGeo, canopyGeo);
+
     const trunkMesh = new THREE.Mesh(trunkGeo, organicVertexMat);
     trunkMesh.castShadow = true;
     g.add(trunkMesh);
 
-    const canopyBuilder = new OrganicMeshBuilder();
-    const puffs = [
-      { pos: new THREE.Vector3(lean * 0.4, 4.35, 0.1), rx: 1.85, ry: 0.95, rz: 1.75 },
-      { pos: new THREE.Vector3(lean * 1.95, 3.85, 0.8), rx: 1.45, ry: 0.78, rz: 1.35 },
-      { pos: new THREE.Vector3(-lean * 1.3, 4.05, -0.9), rx: 1.35, ry: 0.75, rz: 1.3 },
-    ];
-    puffs.forEach((pf, idx) => {
-      canopyBuilder.addSculptedBoulder(pf.pos, pf.rx, pf.ry, pf.rz, 0.28, leafBotHex, leafTopHex, 2, seed + idx * 3.1);
-    });
-    const canopyGeo = canopyBuilder.build();
-    disposables.push(canopyGeo);
     const canopyMesh = new THREE.Mesh(canopyGeo, organicFoliageMat);
     canopyMesh.castShadow = true;
     g.add(canopyMesh);
@@ -886,7 +717,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     { x: -16, z: 536 },
     { x: 15, z: 510 },
     { x: -15, z: 482 },
-    { x: 16, z: 454 },
+    { x: 32, z: 454 },
     { x: -14, z: 426 },
     { x: 15, z: 396 },
     { x: -15, z: 368 },
@@ -899,22 +730,22 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(createGnarledTree(tx, ts.z, 0x7d3234, 0xd97268, i + 1));
   });
 
-  // Sculpted Irregular Natural Stone Path Slabs across Mortal -> Space (z = 552..-558)
+  // Natural Mortal Village Square Flagstones ONLY inside the village plaza (z = 552..498)
   const slabBuilder = new OrganicMeshBuilder();
-  slabBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 1.32, 0.14, 0.78, 0.18, 0x6f6c66, 0xa8a196, 1, 7.1, true);
+  slabBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 1.35, 0.12, 0.85, 0.14, 0x6f6c66, 0xa8a196, 1, 7.1, true);
   const slabGeo = slabBuilder.build();
-  const slabCount = 314;
-  const slabInst = new THREE.InstancedMesh(slabGeo, organicVertexMat, slabCount);
+  const villageSlabCount = 16;
+  const slabInst = new THREE.InstancedMesh(slabGeo, organicVertexMat, villageSlabCount);
   const slabDummy = new THREE.Object3D();
-  for (let i = 0; i < slabCount; i++) {
-    const sz = 552 - i * 3.55;
-    const sx = pathCenterXAtZ(sz) + Math.sin(i * 1.45) * 0.55;
+  for (let i = 0; i < villageSlabCount; i++) {
+    const sz = 552 - i * 3.5;
+    const sx = pathCenterXAtZ(sz) + Math.sin(i * 1.45) * 0.45;
     const sy = groundHeightAt(sx, sz);
     const nextCx = pathCenterXAtZ(sz - 1.8);
-    const yaw = Math.atan2(nextCx - pathCenterXAtZ(sz), -1.8) + Math.sin(i * 2.1) * 0.14;
+    const yaw = Math.atan2(nextCx - pathCenterXAtZ(sz), -1.8) + Math.sin(i * 2.1) * 0.12;
     slabDummy.position.set(sx, sy + 0.02, sz);
     slabDummy.rotation.set(0, yaw, 0);
-    slabDummy.scale.set(0.88 + (i % 3) * 0.14, 1, 0.85 + (i % 2) * 0.18);
+    slabDummy.scale.set(0.92 + (i % 3) * 0.12, 1, 0.88 + (i % 2) * 0.15);
     slabDummy.updateMatrix();
     slabInst.setMatrixAt(i, slabDummy.matrix);
   }
@@ -924,6 +755,56 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   group.add(slabInst);
   disposables.push(slabGeo);
 
+  // BRANCHING SITE 1: Reed-Crossing River, Arched Stone Bridge & Tea Pier (z = 468, +28)
+  {
+    const pierZ = 468;
+    const riverCx = pathCenterXAtZ(pierZ) + 21;
+    const riverY = groundHeightAt(riverCx, pierZ) + 0.08;
+    const riverMat = createFlowingRiverMaterial(0x1b4d52, 0x459c9c, 0xc2f5ee, 0.52);
+    const riverGeo = new THREE.PlaneGeometry(11.5, 68, 1, 1);
+    const riverMesh = new THREE.Mesh(riverGeo, riverMat);
+    riverMesh.rotation.x = -Math.PI / 2;
+    riverMesh.rotation.z = 0.08;
+    riverMesh.position.set(riverCx, riverY, pierZ);
+    group.add(riverMesh);
+    waterfallMats.push(riverMat);
+    disposables.push(riverGeo, riverMat);
+
+    const bridge = buildStoneArchBridgeGroup(15.5, 4.0, 2.35, stoneMat, jadeMat, disposables);
+    bridge.position.set(riverCx, riverY + 0.06, pierZ);
+    bridge.rotation.y = Math.PI * 0.5 + 0.08;
+    group.add(bridge);
+
+    // Lakeside Tea Pavilion on the eastern bank (+29)
+    const pavX = pathCenterXAtZ(pierZ) + 31;
+    const pavY = groundHeightAt(pavX, pierZ);
+    const pav = new THREE.Group();
+    pav.position.set(pavX, pavY - 0.1, pierZ - 2);
+    for (const cx of [-2.0, 2.0]) {
+      for (const cz of [-2.0, 2.0]) {
+        const p = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+        p.scale.set(0.32, 3.6, 0.32);
+        p.position.set(cx, 1.8, cz);
+        pav.add(p);
+      }
+    }
+    const pRoof = new THREE.Mesh(villageRoofGeo, organicVertexMat);
+    pRoof.scale.set(0.95, 0.9, 0.95);
+    pRoof.position.y = 3.55;
+    pav.add(pRoof);
+    group.add(pav);
+
+    // Low drifting mist sheet above riverbend
+    const riverMistMat = createDriftingMistMaterial(0xe8dfd0, 0.22, 0.04);
+    const riverMistGeo = new THREE.PlaneGeometry(46, 76, 1, 1);
+    const riverMist = new THREE.Mesh(riverMistGeo, riverMistMat);
+    riverMist.rotation.x = -Math.PI / 2;
+    riverMist.position.set(riverCx, riverY + 1.35, pierZ);
+    group.add(riverMist);
+    mistMats.push(riverMistMat);
+    disposables.push(riverMistGeo, riverMistMat);
+  }
+
   // Village Entry Waygate & Mortal Boundary War Relics
   group.add(createRealmGate(502, false, false));
   for (let i = 0; i < 10; i++) {
@@ -932,45 +813,43 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(createGiantSword(sx, sz, 4.6, 0.25 - (i % 2) * 0.4, 0.18, i * 0.9));
   }
 
-  // Ancient Mortal Bronze-Jade Star Observatory (Antiquity Ruin at z = 388, left hillside plateau)
-  // Visually bridges Mortal antiquity with Immortal Star-Gates & Divine Court Bagua arrays
+  // BRANCHING SITE 2: Ancient Mortal Bronze-Jade Star Observatory & Sunken Ceremonial Plaza (z = 388, -34)
   const obsZ = 388;
   const obsCx = pathCenterXAtZ(obsZ);
-  const obsX = obsCx - 21.5;
+  const obsX = obsCx - 34;
   const obsY = groundHeightAt(obsX, obsZ);
   const obsGroup = new THREE.Group();
   obsGroup.position.set(obsX, obsY, obsZ);
 
-  // Deeply grounded stepped stone terrace so slopes never expose floating edges
   const obsFoundation = new THREE.Mesh(cylGeo, darkStoneMat);
-  obsFoundation.scale.set(6.4, 6.2, 6.4);
-  obsFoundation.position.y = -2.35;
+  obsFoundation.scale.set(9.2, 5.2, 9.2);
+  obsFoundation.position.y = -2.25;
   obsFoundation.receiveShadow = true;
   obsGroup.add(obsFoundation);
 
   const obsUpperPlinth = new THREE.Mesh(cylGeo, stoneMat);
-  obsUpperPlinth.scale.set(4.8, 1.3, 4.8);
-  obsUpperPlinth.position.y = 0.72;
+  obsUpperPlinth.scale.set(6.8, 1.15, 6.8);
+  obsUpperPlinth.position.y = 0.58;
   obsUpperPlinth.receiveShadow = true;
   obsGroup.add(obsUpperPlinth);
 
-  // Ring of 6 ancient carved stone pillars (some intact, some fractured/tilted by age)
-  for (let p = 0; p < 6; p++) {
-    const ang = (p / 6) * Math.PI * 2 + 0.25;
-    const px = Math.cos(ang) * 4.15;
-    const pz = Math.sin(ang) * 4.15;
+  // Ring of 8 ancient carved stone pillars & ruined aqueduct lintels
+  for (let p = 0; p < 8; p++) {
+    const ang = (p / 8) * Math.PI * 2 + 0.2;
+    const px = Math.cos(ang) * 5.6;
+    const pz = Math.sin(ang) * 5.6;
     const intact = p % 2 === 0;
-    const pHeight = intact ? 4.6 : 2.3 + (p % 3) * 0.45;
+    const pHeight = intact ? 5.2 : 2.6 + (p % 3) * 0.45;
     const pillar = new THREE.Mesh(cylGeo, stoneMat);
-    pillar.scale.set(0.46, pHeight, 0.46);
-    pillar.position.set(px, 0.9 + pHeight * 0.48, pz);
-    pillar.rotation.set(intact ? 0.03 : 0.14 * ((p % 2) - 0.5), ang, intact ? 0 : 0.12);
+    pillar.scale.set(0.52, pHeight, 0.52);
+    pillar.position.set(px, 0.75 + pHeight * 0.48, pz);
+    pillar.rotation.set(intact ? 0.02 : 0.14 * ((p % 2) - 0.5), ang, intact ? 0 : 0.12);
     pillar.castShadow = true;
     obsGroup.add(pillar);
 
     if (intact) {
-      const capOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), jadeMat);
-      capOrb.position.set(px, 0.9 + pHeight + 0.28, pz);
+      const capOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), jadeMat);
+      capOrb.position.set(px, 0.75 + pHeight + 0.3, pz);
       disposables.push(capOrb.geometry);
       obsGroup.add(capOrb);
     }
@@ -978,54 +857,54 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
 
   // Central Star-Alignment Jade Stele & Tilted Bronze Armillary Sphere
   const stele = new THREE.Mesh(boxGeo, darkStoneMat);
-  stele.scale.set(1.35, 3.2, 0.42);
-  stele.position.set(0, 2.3, -1.6);
+  stele.scale.set(1.45, 3.4, 0.44);
+  stele.position.set(0, 2.3, -2.0);
   stele.castShadow = true;
   obsGroup.add(stele);
 
   const steleRune = new THREE.Mesh(boxGeo, jadeMat);
-  steleRune.scale.set(0.75, 2.1, 0.48);
-  steleRune.position.set(0, 2.35, -1.6);
+  steleRune.scale.set(0.82, 2.2, 0.5);
+  steleRune.position.set(0, 2.35, -2.0);
   obsGroup.add(steleRune);
 
   const armillaryPedestal = new THREE.Mesh(cylGeo, bronzeMat);
-  armillaryPedestal.scale.set(0.72, 1.4, 0.72);
-  armillaryPedestal.position.set(0, 1.75, 0.4);
+  armillaryPedestal.scale.set(0.76, 1.5, 0.76);
+  armillaryPedestal.position.set(0, 1.75, 0.5);
   obsGroup.add(armillaryPedestal);
 
-  const obsOuterRingGeo = new THREE.TorusGeometry(2.15, 0.14, 10, 36);
-  const obsInnerRingGeo = new THREE.TorusGeometry(1.52, 0.11, 8, 32);
-  const obsJadeRingGeo = new THREE.TorusGeometry(0.95, 0.08, 8, 24);
+  const obsOuterRingGeo = new THREE.TorusGeometry(2.35, 0.15, 10, 36);
+  const obsInnerRingGeo = new THREE.TorusGeometry(1.65, 0.12, 8, 32);
+  const obsJadeRingGeo = new THREE.TorusGeometry(1.02, 0.09, 8, 24);
   disposables.push(obsOuterRingGeo, obsInnerRingGeo, obsJadeRingGeo);
 
   const obsOuterRing = new THREE.Mesh(obsOuterRingGeo, bronzeMat);
-  obsOuterRing.position.set(0, 3.85, 0.4);
+  obsOuterRing.position.set(0, 4.05, 0.5);
   obsOuterRing.rotation.set(0.45, 0.35, 0.2);
   astrolabeRings.push(obsOuterRing);
   obsGroup.add(obsOuterRing);
 
   const obsInnerRing = new THREE.Mesh(obsInnerRingGeo, bronzeMat);
-  obsInnerRing.position.set(0, 3.85, 0.4);
+  obsInnerRing.position.set(0, 4.05, 0.5);
   obsInnerRing.rotation.set(1.1, -0.5, 0.4);
   astrolabeRings.push(obsInnerRing);
   obsGroup.add(obsInnerRing);
 
   const obsJadeRing = new THREE.Mesh(obsJadeRingGeo, jadeMat);
-  obsJadeRing.position.set(0, 3.85, 0.4);
+  obsJadeRing.position.set(0, 4.05, 0.5);
   obsJadeRing.rotation.set(0.2, 0.9, 0.8);
   astrolabeRings.push(obsJadeRing);
   obsGroup.add(obsJadeRing);
 
   group.add(obsGroup);
 
-  // Weathered stepping stones leading from Mortal Road up toward the Star Observatory
-  for (let s = 0; s < 5; s++) {
-    const stepT = s / 4;
-    const sx = obsCx - 6.8 - stepT * 9.5;
-    const sz = obsZ + Math.sin(stepT * Math.PI) * 1.4;
+  // Ruined aqueduct stone pillars & causeway stones leading from Mortal Road west to the Sunken Observatory
+  for (let s = 0; s < 6; s++) {
+    const stepT = s / 5;
+    const sx = obsCx - 7.5 - stepT * 19.5;
+    const sz = obsZ + Math.sin(stepT * Math.PI) * 2.1;
     const sy = groundHeightAt(sx, sz);
     const stepStone = new THREE.Mesh(cylGeo, stoneMat);
-    stepStone.scale.set(1.15, 0.45, 0.95);
+    stepStone.scale.set(1.35, 0.42, 1.1);
     stepStone.position.set(sx, sy + 0.02, sz);
     stepStone.rotation.y = 0.2 * s;
     stepStone.receiveShadow = true;
@@ -1069,13 +948,13 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   waterfallMats.push(wfMat);
   disposables.push(wfGeo, wfMat);
 
-  // Multi-Tier Swept-Eave Jade Sect Courtyard Pavilion at z = 148
+  // Multi-Tier Concave-Eave Jade Sect Courtyard Pavilion at z = 148
   const sectZ = 148;
   const sectCx = pathCenterXAtZ(sectZ);
   const sectBase = new THREE.Group();
   sectBase.position.set(sectCx - 11.4, groundHeightAt(sectCx - 11.4, sectZ) - 0.1, sectZ);
   const sectPlinthBuilder = new OrganicMeshBuilder();
-  sectPlinthBuilder.addSculptedBoulder(new THREE.Vector3(0, 0.2, 0), 5.8, 1.0, 5.8, 0.1, 0x878d96, 0xe8e4dc, 2, 148, true);
+  sectPlinthBuilder.addSculptedBoulder(new THREE.Vector3(0, 0.2, 0), 6.2, 1.0, 6.2, 0.08, 0x878d96, 0xe8e4dc, 2, 148, true);
   const sectPlinthGeo = sectPlinthBuilder.build();
   disposables.push(sectPlinthGeo);
   const sectPlinth = new THREE.Mesh(sectPlinthGeo, organicVertexMat);
@@ -1096,15 +975,57 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   sectSanctuary.position.y = 2.8;
   sectBase.add(sectSanctuary);
 
-  const sectRoof1 = new THREE.Mesh(sweptRoofGeo, jadeMat);
-  sectRoof1.scale.set(2.15, 1.35, 2.25);
+  const sectRoof1 = new THREE.Mesh(sectRoofGeo, organicVertexMat);
+  sectRoof1.scale.set(1.75, 1.35, 1.75);
   sectRoof1.position.y = 6.0;
   sectBase.add(sectRoof1);
-  const sectRoof2 = new THREE.Mesh(sweptRoofGeo, jadeMat);
-  sectRoof2.scale.set(1.4, 1.15, 1.45);
+  const sectRoof2 = new THREE.Mesh(sectRoofGeo, organicVertexMat);
+  sectRoof2.scale.set(1.18, 1.15, 1.18);
   sectRoof2.position.y = 8.4;
   sectBase.add(sectRoof2);
   group.add(sectBase);
+
+  // BRANCHING SITE 3: Cloud-Bridge Herb Hermitage & Steaming Elixir Cauldron (z = 165, +32)
+  {
+    const hZ = 165;
+    const hX = pathCenterXAtZ(hZ) + 32;
+    const hY = groundHeightAt(hX, hZ);
+    const bridge = buildStoneArchBridgeGroup(17.5, 3.6, 2.2, stoneMat, jadeMat, disposables);
+    bridge.position.set(pathCenterXAtZ(hZ) + 17.5, groundHeightAt(pathCenterXAtZ(hZ) + 17.5, hZ) + 0.4, hZ);
+    bridge.rotation.y = Math.PI * 0.5;
+    group.add(bridge);
+
+    const herm = new THREE.Group();
+    herm.position.set(hX, hY - 0.1, hZ);
+    const hDeck = new THREE.Mesh(cylGeo, stoneMat);
+    hDeck.scale.set(10.5, 2.2, 10.5);
+    hDeck.position.y = -0.3;
+    herm.add(hDeck);
+
+    for (const px of [-2.8, 2.8]) {
+      for (const pz of [-2.8, 2.8]) {
+        const p = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+        p.scale.set(0.45, 4.6, 0.45);
+        p.position.set(px, 2.6, pz);
+        herm.add(p);
+      }
+    }
+    const hRoof = new THREE.Mesh(sectRoofGeo, organicVertexMat);
+    hRoof.scale.set(1.35, 1.2, 1.35);
+    hRoof.position.y = 4.9;
+    herm.add(hRoof);
+
+    // Glowing Bronze Elixir Cauldron inside Hermitage
+    const cauldron = new THREE.Mesh(cylGeo, bronzeMat);
+    cauldron.scale.set(1.45, 1.25, 1.45);
+    cauldron.position.set(0, 1.45, 0);
+    herm.add(cauldron);
+    const elixirCore = new THREE.Mesh(octGeo, jadeMat);
+    elixirCore.scale.set(0.85, 0.85, 0.85);
+    elixirCore.position.set(0, 2.35, 0);
+    herm.add(elixirCore);
+    group.add(herm);
+  }
 
   // Secondary Outer Mountain Watch-Pavilion at z = 68
   const watchCx = pathCenterXAtZ(68) + 12.2;
@@ -1118,8 +1039,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       watchG.add(p);
     }
   }
-  const watchRoof = new THREE.Mesh(sweptRoofGeo, jadeMat);
-  watchRoof.scale.set(1.5, 1.1, 1.5);
+  const watchRoof = new THREE.Mesh(sectRoofGeo, organicVertexMat);
+  watchRoof.scale.set(1.18, 1.05, 1.18);
   watchRoof.position.y = 4.6;
   watchG.add(watchRoof);
   group.add(watchG);
@@ -1135,63 +1056,48 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(swordG);
   }
 
-  // Curved Bamboo Grove + Overhead Leaf Canopies across Spiritual Realm (z = 272 to 12)
-  const bambooCount = 420;
-  const bambooBuilder = new OrganicMeshBuilder();
-  bambooBuilder.addTube(
-    [
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0.18, 4.0, 0.05),
-      new THREE.Vector3(0.45, 8.2, -0.05),
-      new THREE.Vector3(0.75, 11.8, 0.12),
-    ],
-    (t) => 0.18 * (1 - t * 0.45) * (0.94 + 0.06 * Math.sin(t * 28)),
-    (t, _a, out) => out.setHex(0x236348).lerp(new THREE.Color(0x52b886), t),
-    6
-  );
-  const bambooGeo = bambooBuilder.build();
-  const bambooInst = new THREE.InstancedMesh(bambooGeo, organicFoliageMat, bambooCount);
+  // Sumi-e Jointed Bamboo Clumps + Drooping Feathered Leaf Sprays (NO UFO pancakes!)
+  const { culmGeo, leafGeo } = buildBambooClumpGeo();
+  const clumpCount = 155;
+  const bambooCulmInst = new THREE.InstancedMesh(culmGeo, organicFoliageMat, clumpCount);
+  const bambooLeafInst = new THREE.InstancedMesh(leafGeo, organicFoliageMat, clumpCount);
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < bambooCount; i++) {
+  for (let i = 0; i < clumpCount; i++) {
     const bz = 14 + ((i * 79) % 256);
     const side = i % 2 === 0 ? -1 : 1;
-    const offset = 7.5 + ((i * 37) % 24);
+    const offset = 8.2 + ((i * 37) % 22);
     const bx = pathCenterXAtZ(bz) + side * offset;
     const by = groundHeightAt(bx, bz);
     dummy.position.set(bx, by - 0.25, bz);
-    dummy.rotation.set(((i % 5) - 2) * 0.03, (i * 1.1) % (Math.PI * 2), ((i % 7) - 3) * 0.03);
-    const s = 0.85 + ((i * 23) % 30) / 100;
-    dummy.scale.set(s, 0.85 + ((i * 19) % 45) / 100, s);
+    dummy.rotation.set(((i % 5) - 2) * 0.025, (i * 1.1) % (Math.PI * 2), ((i % 7) - 3) * 0.025);
+    const s = 0.82 + ((i * 23) % 35) / 100;
+    dummy.scale.set(s, 0.85 + ((i * 19) % 40) / 100, s);
     dummy.updateMatrix();
-    bambooInst.setMatrixAt(i, dummy.matrix);
+    bambooCulmInst.setMatrixAt(i, dummy.matrix);
+    bambooLeafInst.setMatrixAt(i, dummy.matrix);
   }
-  bambooInst.instanceMatrix.needsUpdate = true;
-  bambooInst.computeBoundingSphere();
-  bambooInst.castShadow = true;
-  group.add(bambooInst);
-  disposables.push(bambooGeo);
+  bambooCulmInst.instanceMatrix.needsUpdate = true;
+  bambooCulmInst.computeBoundingSphere();
+  bambooCulmInst.castShadow = true;
+  bambooLeafInst.instanceMatrix.needsUpdate = true;
+  bambooLeafInst.computeBoundingSphere();
+  group.add(bambooCulmInst, bambooLeafInst);
+  disposables.push(culmGeo, leafGeo);
 
-  // Soft overhead Bamboo Leaf Canopies
-  const leafClusterBuilder = new OrganicMeshBuilder();
-  leafClusterBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 2.8, 0.72, 2.6, 0.34, 0x265c44, 0x67c294, 2, 9.3);
-  const leafClusterGeo = leafClusterBuilder.build();
-  const canopyCount = 96;
-  const bambooCanopyInst = new THREE.InstancedMesh(leafClusterGeo, organicFoliageMat, canopyCount);
-  for (let i = 0; i < canopyCount; i++) {
-    const bz = 16 + (i / canopyCount) * 250;
-    const side = i % 2 === 0 ? -1 : 1;
-    const bx = pathCenterXAtZ(bz) + side * (9.5 + ((i * 29) % 16));
-    const by = groundHeightAt(bx, bz) + 9.5 + (i % 3) * 1.4;
-    dummy.position.set(bx, by, bz);
-    dummy.rotation.set(0, i * 1.3, 0);
-    dummy.scale.setScalar(0.85 + (i % 4) * 0.22);
-    dummy.updateMatrix();
-    bambooCanopyInst.setMatrixAt(i, dummy.matrix);
+  // Soft Drifting Valley Mist across Spiritual Bamboo Chasm & Xuan Yellow Springs
+  for (const mSpec of [
+    { x: pathCenterXAtZ(165) + 12, y: groundHeightAt(pathCenterXAtZ(165), 165) + 2.2, z: 165, w: 72, d: 95, col: 0xdff5ec, op: 0.22 },
+    { x: pathCenterXAtZ(-140) + 14, y: groundHeightAt(pathCenterXAtZ(-140), -140) - 3.6, z: -140, w: 74, d: 180, col: 0x7291b8, op: 0.24 },
+  ]) {
+    const mMat = createDriftingMistMaterial(mSpec.col, mSpec.op, 0.05);
+    const mGeo = new THREE.PlaneGeometry(mSpec.w, mSpec.d, 1, 1);
+    const mMesh = new THREE.Mesh(mGeo, mMat);
+    mMesh.rotation.x = -Math.PI / 2;
+    mMesh.position.set(mSpec.x, mSpec.y, mSpec.z);
+    group.add(mMesh);
+    mistMats.push(mMat);
+    disposables.push(mGeo, mMat);
   }
-  bambooCanopyInst.instanceMatrix.needsUpdate = true;
-  bambooCanopyInst.computeBoundingSphere();
-  group.add(bambooCanopyInst);
-  disposables.push(leafClusterGeo);
 
   // --- POPULATE REALM 2: XUAN ABYSS, ANCIENT BATTLEFIELD & WAR RUINS (z = 0..-280) ---
   group.add(createRealmGate(0, true, false));
@@ -1210,6 +1116,35 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   for (const s of colossalSwords) {
     const cx = pathCenterXAtZ(s.z);
     group.add(createGiantSword(cx + s.x, s.z, s.h, s.tx, s.tz, s.yaw));
+  }
+
+  // BRANCHING SITE 4: Xuan Soul-Lantern Pier & Abyssal Overlook (z = -140, -28)
+  {
+    const pierZ = -140;
+    const pierX = pathCenterXAtZ(pierZ) - 28;
+    const pierY = groundHeightAt(pierX, pierZ);
+    const pier = new THREE.Group();
+    pier.position.set(pierX, pierY, pierZ);
+
+    const dockDeck = new THREE.Mesh(boxGeo, woodMat);
+    dockDeck.scale.set(8.5, 0.45, 4.2);
+    dockDeck.position.set(-2.5, 0.35, 0);
+    pier.add(dockDeck);
+
+    for (const px of [-6.2, -2.5, 1.0]) {
+      for (const pz of [-1.8, 1.8]) {
+        const post = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+        post.scale.set(0.24, 2.8, 0.24);
+        post.position.set(px, 1.2, pz);
+        pier.add(post);
+
+        const lamp = new THREE.Mesh(octGeo, lanternGlowMat);
+        lamp.scale.setScalar(0.45);
+        lamp.position.set(px, 2.75, pz);
+        pier.add(lamp);
+      }
+    }
+    group.add(pier);
   }
 
   // Tattered War Banners & Broken Chariot Wheels along the Xuan Ancient Battlefield
@@ -1261,6 +1196,42 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     rootMesh.position.set(cx, baseY - 2.2, iz);
     rootMesh.rotation.y = (iz * 0.45) % (Math.PI * 2);
     group.add(rootMesh);
+  }
+
+  // BRANCHING SITE 5: Immortal Intact Sanctuary Isle, Sacred Peach Tree & Jade Pavilion (z = -410, +34)
+  {
+    const sZ = sanctuaryZ;
+    const sX = sanctuaryX;
+    const sY = groundHeightAt(sX, sZ);
+
+    const sanctRoot = new THREE.Mesh(islandRootGeo, organicVertexMat);
+    sanctRoot.scale.set(1.45, 1.35, 1.55);
+    sanctRoot.position.set(sX, sY - 2.2, sZ);
+    group.add(sanctRoot);
+
+    // Intact Luminous Sacred Peach Tree & Serene Jade Sanctuary Pavilion
+    const sacredTree = createGnarledTree(sX + 6.5, sZ - 4.0, 0x8a3b64, 0xffb3c8, 41, 2.15);
+    group.add(sacredTree);
+
+    const sanctPav = new THREE.Group();
+    sanctPav.position.set(sX - 4.5, sY - 0.1, sZ + 2.0);
+    const sBase = new THREE.Mesh(cylGeo, marbleMat);
+    sBase.scale.set(9.2, 1.2, 9.2);
+    sBase.position.y = 0.5;
+    sanctPav.add(sBase);
+    for (const px of [-2.8, 2.8]) {
+      for (const pz of [-2.8, 2.8]) {
+        const col = new THREE.Mesh(cylGeo, jadeMat);
+        col.scale.set(0.48, 4.8, 0.48);
+        col.position.set(px, 3.0, pz);
+        sanctPav.add(col);
+      }
+    }
+    const sRoof = new THREE.Mesh(sectRoofGeo, organicVertexMat);
+    sRoof.scale.set(1.5, 1.25, 1.5);
+    sRoof.position.y = 5.4;
+    sanctPav.add(sRoof);
+    group.add(sanctPav);
   }
 
   // Two Cleaved & Tilted Ruined Immortal Palace Courtyards in Outer Space (z = -345 & z = -485)
@@ -1572,13 +1543,13 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     upperHall.position.set(0, 9.6, 0);
     nGate.add(upperHall);
 
-    const roof1 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
-    roof1.scale.set(4.0, 1.1, 1.8);
+    const roof1 = new THREE.Mesh(imperialRoofGeo, organicVertexMat);
+    roof1.scale.set(2.4, 1.15, 1.35);
     roof1.position.set(0, 8.4, 0);
     nGate.add(roof1);
 
-    const roof2 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
-    roof2.scale.set(2.9, 1.15, 1.35);
+    const roof2 = new THREE.Mesh(imperialRoofGeo, organicVertexMat);
+    roof2.scale.set(1.85, 1.15, 1.08);
     roof2.position.set(0, 10.8, 0);
     nGate.add(roof2);
 
@@ -1640,10 +1611,15 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     dais.position.y = -0.35;
     pg.add(dais);
 
-    const hall = new THREE.Mesh(boxGeo, warmPaperMat);
+    const hall = new THREE.Mesh(boxGeo, crimsonLacquerMat);
     hall.scale.set(8.8, 4.4, 7.6);
     hall.position.y = 4.0;
     pg.add(hall);
+
+    const lattice = new THREE.Mesh(boxGeo, warmPaperMat);
+    lattice.scale.set(6.4, 2.9, 7.72);
+    lattice.position.y = 3.85;
+    pg.add(lattice);
 
     for (const sx of [-4.8, 0, 4.8]) {
       for (const sz of [-4.1, 4.1]) {
@@ -1654,8 +1630,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       }
     }
 
-    const r1 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
-    r1.scale.set(2.6, 1.35, 2.4);
+    const r1 = new THREE.Mesh(imperialRoofGeo, organicVertexMat);
+    r1.scale.set(1.65, 1.35, 1.75);
     r1.position.y = 6.7;
     pg.add(r1);
 
@@ -1665,8 +1641,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       upper.position.y = 8.6;
       pg.add(upper);
 
-      const r2 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
-      r2.scale.set(1.9, 1.25, 1.8);
+      const r2 = new THREE.Mesh(imperialRoofGeo, organicVertexMat);
+      r2.scale.set(1.25, 1.2, 1.32);
       r2.position.y = 9.95;
       pg.add(r2);
     }
@@ -1679,43 +1655,43 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     createHeavenlySidePalace(px, groundHeightAt(pathCenterXAtZ(-646), -646), -646, side * -0.45, 2);
   }
 
-  // Twin Yaochi Immortal Jade Pool Courtyards (z = -702) — elevated marble basin cleanly above flanking slope
+  // BRANCHING SITES 6 & 7: Twin Yaochi Star-Lotus Gardens & Jade Pools (z = -720, ±32)
   for (const side of [-1, 1]) {
-    const px = pathCenterXAtZ(-702) + side * 20.5;
-    const py = groundHeightAt(pathCenterXAtZ(-702), -702);
+    const px = pathCenterXAtZ(-720) + side * 32;
+    const py = groundHeightAt(px, -720);
     const poolG = new THREE.Group();
-    poolG.position.set(px, py - 0.1, -702);
+    poolG.position.set(px, py - 0.1, -720);
 
     const rim = new THREE.Mesh(cylGeo, marbleMat);
-    rim.scale.set(14.5, 4.2, 14.5);
-    rim.position.y = 0.2;
+    rim.scale.set(18.0, 2.2, 18.0);
+    rim.position.y = -0.2;
     poolG.add(rim);
 
-    const water = new THREE.Mesh(new THREE.CircleGeometry(6.4, 24), jadePoolWaterMat);
+    const water = new THREE.Mesh(new THREE.CircleGeometry(7.8, 28), jadePoolWaterMat);
     water.rotation.x = -Math.PI / 2;
-    water.position.y = 2.34;
+    water.position.y = 0.94;
     disposables.push(water.geometry);
     poolG.add(water);
 
-    const pavilionRoof = new THREE.Mesh(sweptRoofGeo, jadeMat);
-    pavilionRoof.scale.set(1.55, 1.15, 1.55);
-    pavilionRoof.position.y = 7.4;
+    const pavilionRoof = new THREE.Mesh(sectRoofGeo, organicVertexMat);
+    pavilionRoof.scale.set(1.45, 1.2, 1.45);
+    pavilionRoof.position.y = 6.2;
     poolG.add(pavilionRoof);
 
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
       const col = new THREE.Mesh(cylGeo, crimsonLacquerMat);
-      col.scale.set(0.44, 5.4, 0.44);
-      col.position.set(Math.cos(a) * 3.8, 4.8, Math.sin(a) * 3.8);
+      col.scale.set(0.46, 5.4, 0.46);
+      col.position.set(Math.cos(a) * 3.8, 3.5, Math.sin(a) * 3.8);
       poolG.add(col);
     }
     group.add(poolG);
   }
 
-  // Twin Heavenly Bell & Drum Watchtowers (z = -760)
+  // Twin Heavenly Bell & Drum Watchtowers (z = -775)
   for (const side of [-1, 1]) {
-    const px = pathCenterXAtZ(-760) + side * 20.0;
-    createHeavenlySidePalace(px, groundHeightAt(pathCenterXAtZ(-760), -760), -760, side * -0.35, 2);
+    const px = pathCenterXAtZ(-775) + side * 22.0;
+    createHeavenlySidePalace(px, groundHeightAt(pathCenterXAtZ(-775), -775), -775, side * -0.35, 2);
   }
 
   // =========================================================================
@@ -1733,19 +1709,17 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     sideTerrace.receiveShadow = true;
     apexGroup.add(sideTerrace);
 
-    // Carved White-Jade Balustrade Railings edging the central courtyard
     const rail = new THREE.Mesh(boxGeo, marbleMat);
     rail.scale.set(0.45, 1.1, 32.0);
     rail.position.set(side * 11.8, 1.85, 2.0);
     apexGroup.add(rail);
 
-    // East & West Imperial Wing Halls (Dong / Xi Pei-dian) framing the Jade Palace plaza
     createHeavenlySidePalace(side * 21.5, apexY + 1.2, APEX_ALTAR_Z + 4.0, side * -Math.PI * 0.5, 2);
   }
 
-  // LINGXIAO BAODIAN (凌霄宝殿) — Towering Triple-Eaved Golden Sanctum crowning the northern terrace (z = -853)
+  // LINGXIAO BAODIAN (凌霄宝殿) — Towering Triple-Eaved Concave Golden Sanctum (z = -853)
   {
-    const palaceZOff = -14.5; // Relative to APEX_ALTAR_Z = -840 -> world Z = -854.5
+    const palaceZOff = -14.5;
     const podium = new THREE.Mesh(boxGeo, marbleMat);
     podium.scale.set(30.0, 2.2, 13.0);
     podium.position.set(0, 1.0, palaceZOff);
@@ -1784,10 +1758,10 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       }
     }
 
-    // Triple-Eaved Swept Imperial Gold-Glazed Roofs of Lingxiao Baodian
-    const roof1 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
-    roof1.scale.set(5.2, 1.5, 2.9);
-    roof1.position.set(0, 12.1, palaceZOff);
+    // Triple-Eaved Concave Wudian Imperial Roofs of Lingxiao Baodian
+    const roof1 = new THREE.Mesh(imperialRoofGeo, organicVertexMat);
+    roof1.scale.set(3.45, 1.5, 1.85);
+    roof1.position.set(0, 12.0, palaceZOff);
     apexGroup.add(roof1);
 
     const midTier = new THREE.Mesh(boxGeo, crimsonLacquerMat);
@@ -1795,9 +1769,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     midTier.position.set(0, 14.5, palaceZOff);
     apexGroup.add(midTier);
 
-    const roof2 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
-    roof2.scale.set(4.1, 1.45, 2.35);
-    roof2.position.set(0, 16.2, palaceZOff);
+    const roof2 = new THREE.Mesh(imperialRoofGeo, organicVertexMat);
+    roof2.scale.set(2.75, 1.4, 1.48);
+    roof2.position.set(0, 16.1, palaceZOff);
     apexGroup.add(roof2);
 
     const topTier = new THREE.Mesh(boxGeo, crimsonLacquerMat);
@@ -1805,16 +1779,16 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     topTier.position.set(0, 18.2, palaceZOff);
     apexGroup.add(topTier);
 
-    const roof3 = new THREE.Mesh(sweptRoofGeo, imperialRoofMat);
-    roof3.scale.set(3.0, 1.5, 1.85);
-    roof3.position.set(0, 19.6, palaceZOff);
+    const roof3 = new THREE.Mesh(imperialRoofGeo, organicVertexMat);
+    roof3.scale.set(2.05, 1.45, 1.15);
+    roof3.position.set(0, 19.5, palaceZOff);
     apexGroup.add(roof3);
 
     // Golden Roof-Ridge Finials (Chiwen)
-    for (const fx of [-8.2, 8.2]) {
+    for (const fx of [-4.2, 4.2]) {
       const finial = new THREE.Mesh(cylGeo, goldGlowMat);
-      finial.scale.set(0.45, 2.2, 0.45);
-      finial.position.set(fx, 22.8, palaceZOff);
+      finial.scale.set(0.42, 1.8, 0.42);
+      finial.position.set(fx, 23.0, palaceZOff);
       apexGroup.add(finial);
     }
 
@@ -1835,7 +1809,6 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     throneSeat.position.set(0, 4.7, throneZ);
     apexGroup.add(throneSeat);
 
-    // Nine Ascending Golden Dragon Backrest Arcs
     const dragonScreen = new THREE.Mesh(boxGeo, crimsonLacquerMat);
     dragonScreen.scale.set(5.4, 4.4, 0.45);
     dragonScreen.position.set(0, 6.2, throneZ - 1.15);
@@ -1938,14 +1911,30 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       spireInst.setColorAt(i, sColor);
       continue;
     }
-    const minDist = rIdx === 2 ? 48 : 30;
-    const distOut = minDist + ((i * 53) % 36);
+    const minDist = rIdx === 2 ? 58 : 54;
+    const distOut = minDist + ((i * 53) % 44);
     const sx = pathCenterXAtZ(sz) + side * distOut;
+    let overlapsSite = false;
+    for (let s = 0; s < EXPLORATION_SITES.length; s++) {
+      const site = EXPLORATION_SITES[s];
+      const siteX = site.x;
+      if (Math.hypot(sx - siteX, sz - site.z) < site.radius + 14) {
+        overlapsSite = true;
+        break;
+      }
+    }
+    if (overlapsSite) {
+      dummy.position.set(0, -500, sz);
+      dummy.scale.setScalar(0.001);
+      dummy.updateMatrix();
+      spireInst.setMatrixAt(i, dummy.matrix);
+      continue;
+    }
     const sy = groundHeightAt(sx, sz) - 6;
     dummy.position.set(sx, sy, sz);
     dummy.rotation.set(0, (i * 0.77) % (Math.PI * 2), ((i % 3) - 1) * 0.06);
-    const scaleXZ = 0.85 + ((i * 31) % 70) / 100;
-    const scaleY = 0.85 + ((i * 47) % 90) / 100;
+    const scaleXZ = 0.9 + ((i * 31) % 70) / 100;
+    const scaleY = 0.9 + ((i * 47) % 90) / 100;
     dummy.scale.set(scaleXZ, scaleY, scaleXZ);
     dummy.updateMatrix();
     spireInst.setMatrixAt(i, dummy.matrix);
@@ -1969,12 +1958,12 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   }
 
   // --- SPIRIT UPDRAFT VORTEXES (Soft Ground Glyph + Spiral Mist Wisps; immune to edge-on bars) ---
-  const updraftPadGeo = new THREE.RingGeometry(1.75, 2.25, 32);
+  const updraftPadGeo = new THREE.RingGeometry(1.15, 1.42, 32);
   updraftPadGeo.rotateX(-Math.PI / 2);
   const updraftPadMat = new THREE.MeshBasicMaterial({
     color: 0x7ef9e0,
     transparent: true,
-    opacity: 0.26,
+    opacity: 0.16,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -2050,6 +2039,10 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     for (let i = 0; i < waterfallMats.length; i++) {
       waterfallMats[i].uniforms.uTime.value = elapsed;
       waterfallMats[i].uniforms.uBrightnessScale.value = brightnessScale;
+    }
+    for (let i = 0; i < mistMats.length; i++) {
+      mistMats[i].uniforms.uTime.value = elapsed;
+      mistMats[i].uniforms.uBrightnessScale.value = brightnessScale;
     }
 
     relicMeshes.forEach((entry, id) => {

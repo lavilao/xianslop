@@ -335,9 +335,9 @@ export function stepSimulation(
   state.z += state.vz * dt;
   state.y += state.vy * dt;
 
-  // Natural corridor boundary soft push-back (keep pilgrim inside scenic bounds)
+  // Wide valley & archipelago boundary soft push-back so branching plateaus/islands are freely explorable
   const pathCx = pathCenterXAtZ(state.z);
-  const maxCorridorOffset = 34;
+  const maxCorridorOffset = 74;
   if (state.x < pathCx - maxCorridorOffset) {
     state.x = pathCx - maxCorridorOffset;
     if (state.vx < 0) state.vx = 0;

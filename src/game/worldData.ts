@@ -137,6 +137,16 @@ export interface PathWaypoint {
   z: number;
 }
 
+export interface ExplorationSite {
+  id: string;
+  realmIndex: number;
+  name: string;
+  x: number;
+  z: number;
+  radius: number;
+  elevationDelta: number;
+}
+
 export const WORLD_Z_MAX = 560;
 export const WORLD_Z_MIN = -860;
 export const APEX_ALTAR_Z = -840;
@@ -315,55 +325,150 @@ export function baseElevationAtZ(z: number): number {
   return Math.max(0, h);
 }
 
+export const EXPLORATION_SITES: ExplorationSite[] = [
+  {
+    id: 'mortal-river-pier',
+    realmIndex: 0,
+    name: 'Reed-Crossing Ferry Pier',
+    x: pathCenterXAtZ(468) + 28,
+    z: 468,
+    radius: 15,
+    elevationDelta: -0.6,
+  },
+  {
+    id: 'mortal-sunken-observatory',
+    realmIndex: 0,
+    name: 'Sunken Bronze-Jade Observatory',
+    x: pathCenterXAtZ(388) - 34,
+    z: 388,
+    radius: 16,
+    elevationDelta: 1.8,
+  },
+  {
+    id: 'spiritual-herb-hermitage',
+    realmIndex: 1,
+    name: 'Cloud-Bridge Herb Hermitage',
+    x: pathCenterXAtZ(165) + 32,
+    z: 165,
+    radius: 14,
+    elevationDelta: 4.2,
+  },
+  {
+    id: 'xuan-soul-pier',
+    realmIndex: 2,
+    name: 'Lantern Pier of Still Memory',
+    x: pathCenterXAtZ(-140) - 28,
+    z: -140,
+    radius: 14,
+    elevationDelta: -1.5,
+  },
+  {
+    id: 'immortal-sanctuary-isle',
+    realmIndex: 3,
+    name: 'Unbroken Jade Sanctuary Isle',
+    x: pathCenterXAtZ(-410) + 34,
+    z: -410,
+    radius: 15,
+    elevationDelta: 1.4,
+  },
+  {
+    id: 'divine-star-garden-w',
+    realmIndex: 4,
+    name: 'Western Star-Lotus Garden',
+    x: pathCenterXAtZ(-720) - 32,
+    z: -720,
+    radius: 16,
+    elevationDelta: 0.4,
+  },
+  {
+    id: 'divine-star-garden-e',
+    realmIndex: 4,
+    name: 'Eastern Star-Lotus Garden',
+    x: pathCenterXAtZ(-720) + 32,
+    z: -720,
+    radius: 16,
+    elevationDelta: 0.4,
+  },
+];
+
 /**
  * Deterministic terrain height at any (x, z) world position.
- * Keeps the winding main pilgrimage path smooth & flat across +-5.5m,
- * while raising dramatic ridges, bamboo hills, and canyon walls on the flanks.
+ * Opens sweeping valleys, terraced side-destinations, and floating side-islands
+ * instead of pinching the world into a narrow canyon corridor.
  */
 export function groundHeightAt(x: number, z: number): number {
   const cx = pathCenterXAtZ(z);
   const dx = Math.abs(x - cx);
   const baseY = baseElevationAtZ(z);
 
-  // Immortal realm (z in [-556, -286]) has floating island gap drops off-path in outer space!
-  const inImmortal = z < -286 && z > -556;
-  const pathClearance = 5.5;
-
-  if (inImmortal) {
-    const islandWidth = 15.8 + Math.sin(z * 0.085) * 3.5;
-    if (dx <= islandWidth) {
-      const edgeDrop = Math.max(0, dx - 9.2) * 0.12;
-      const micro =
-        Math.sin(x * 0.22) * Math.cos(z * 0.22) * 0.28 * Math.min(1, Math.max(0, (dx - 4) / 6));
-      return baseY - edgeDrop + micro;
+  // Check optional branching exploration plateaus / islands first for smooth walkable blending
+  let siteBlendWeight = 0;
+  let siteTargetY = baseY;
+  for (let i = 0; i < EXPLORATION_SITES.length; i++) {
+    const s = EXPLORATION_SITES[i];
+    const dist = Math.hypot(x - s.x, z - s.z);
+    if (dist < s.radius + 7) {
+      const t = dist <= s.radius ? 1 : Math.max(0, 1 - (dist - s.radius) / 7);
+      const smooth = t * t * (3 - 2 * t);
+      if (smooth > siteBlendWeight) {
+        siteBlendWeight = smooth;
+        siteTargetY = baseElevationAtZ(s.z) + s.elevationDelta;
+      }
     }
-    return baseY - 16 - (dx - islandWidth) * 0.85;
   }
 
-  // Xuan Abyss & Underworld (z in [-276, -4]): dramatic flanking chasms down to Yellow Springs & Abyssal Rift!
+  // Immortal realm (z in [-556, -286]) has floating main archipelago + optional side Sanctuary Isle
+  const inImmortal = z < -286 && z > -556;
+  if (inImmortal) {
+    const islandWidth = 17.5 + Math.sin(z * 0.085) * 3.8;
+    let mainY: number;
+    if (dx <= islandWidth) {
+      const edgeDrop = Math.max(0, dx - 10.5) * 0.11;
+      const micro =
+        Math.sin(x * 0.22) * Math.cos(z * 0.22) * 0.26 * Math.min(1, Math.max(0, (dx - 5) / 6));
+      mainY = baseY - edgeDrop + micro;
+    } else {
+      mainY = baseY - 17 - (dx - islandWidth) * 0.85;
+    }
+    return siteBlendWeight > 0
+      ? mainY * (1 - siteBlendWeight) + siteTargetY * siteBlendWeight
+      : mainY;
+  }
+
+  // Xuan Abyss & Underworld (z in [-276, -4]): wide Yellow Springs basin flanking the road
   const inXuanChasm = z < -4 && z > -276;
-  if (inXuanChasm && dx > 14.5) {
-    const abyssDrop = Math.min(28, (dx - 14.5) * 1.55);
-    const jag = Math.sin(x * 0.24 + z * 0.14) * 1.6;
-    return baseY - abyssDrop + jag;
+  if (inXuanChasm && dx > 19.0) {
+    const abyssDrop = Math.min(24, (dx - 19.0) * 1.15);
+    const jag = Math.sin(x * 0.18 + z * 0.12) * 1.2;
+    const chasmY = baseY - abyssDrop + jag;
+    return siteBlendWeight > 0
+      ? chasmY * (1 - siteBlendWeight) + siteTargetY * siteBlendWeight
+      : chasmY;
   }
 
-  // Natural rolling hills & canyon ridges outside the walkable corridor
+  // Wide open valley basins (Mortal Valley & Divine Apex wide; Spiritual Mountain broad terraced flanks)
+  const rIdx = getRealmIndexAtZ(z);
+  const pathClearance = rIdx === 0 || rIdx === 4 ? 16.5 : 11.5;
   const offPath = Math.max(0, dx - pathClearance);
-  const ridgeBlend = Math.min(1, offPath / 14);
+  const ridgeBlend = Math.min(1, offPath / 28);
+  const ridgeScale = rIdx === 0 ? 0.55 : rIdx === 4 ? 0.42 : 0.88;
   const ridgeHeight =
-    (Math.sin(x * 0.07 + z * 0.028) * 5.2 +
-      Math.cos(x * 0.13 - z * 0.05) * 3.1 +
-      Math.pow(offPath * 0.14, 1.35) * 1.45) *
-    ridgeBlend;
+    (Math.sin(x * 0.055 + z * 0.024) * 4.4 +
+      Math.cos(x * 0.11 - z * 0.04) * 2.5 +
+      Math.pow(offPath * 0.085, 1.3) * 1.2) *
+    ridgeBlend *
+    ridgeScale;
 
-  const gentlePocket = Math.min(1, Math.max(0, (dx - 16) / 14));
+  const gentlePocket = Math.min(1, Math.max(0, (dx - (pathClearance + 14)) / 18));
   const softSide =
-    (Math.sin(x * 0.16 + z * 0.09) * 0.75 + offPath * 0.08) *
-    Math.min(1, offPath / 5) *
+    (Math.sin(x * 0.14 + z * 0.08) * 0.65 + offPath * 0.05) *
+    Math.min(1, offPath / 7) *
     (1 - gentlePocket);
 
-  return baseY + softSide + ridgeHeight * gentlePocket;
+  const terrainY = baseY + softSide + ridgeHeight * gentlePocket;
+  return siteBlendWeight > 0
+    ? terrainY * (1 - siteBlendWeight) + siteTargetY * siteBlendWeight
+    : terrainY;
 }
 
 export const RELIC_SECRETS: RelicSecret[] = [

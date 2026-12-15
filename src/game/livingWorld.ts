@@ -739,11 +739,11 @@ export function buildLivingWorld(): LivingWorldRig {
     group.add(lily);
   }
 
-  // ABYSSAL RIFT VISTA (West Chasm): 240m Animated Demon Rift + Sculpted Chained Abyssal Spires
+  // ABYSSAL RIFT VISTA (West Chasm beyond the Xuan Soul-Lantern Pier): 240m Animated Demon Rift
   const abyssBaseY = underworldBaseY - 1.4;
-  const abyssRift = new THREE.Mesh(new THREE.PlaneGeometry(22, 240, 1, 1), abyssLavaMat);
+  const abyssRift = new THREE.Mesh(new THREE.PlaneGeometry(24, 240, 1, 1), abyssLavaMat);
   abyssRift.rotation.x = -Math.PI / 2;
-  abyssRift.position.set(pathCenterXAtZ(-140) - 22.0, abyssBaseY, -140);
+  abyssRift.position.set(pathCenterXAtZ(-140) - 46.0, abyssBaseY, -140);
   group.add(abyssRift);
   disposables.push(abyssRift.geometry);
 
@@ -759,7 +759,7 @@ export function buildLivingWorld(): LivingWorldRig {
 
   for (let p = 0; p < 10; p++) {
     const pz = -28 - p * 23;
-    const px = pathCenterXAtZ(pz) - 21.0 - (p % 2) * 3.5;
+    const px = pathCenterXAtZ(pz) - 44.0 - (p % 2) * 4.5;
     const spire = new THREE.Mesh(abyssSpireGeo, demonOrganicMat);
     spire.position.set(px, abyssBaseY - 0.5, pz);
     spire.rotation.z = (p % 2 === 0 ? 1 : -1) * 0.2;
@@ -1167,14 +1167,14 @@ export function buildLivingWorld(): LivingWorldRig {
   }
 
   // Mix of Ancient Gods, Demon Gods & Fallen True Immortals drifting in Outer Space
-  createDeadDemonGodTitan(pathCenterXAtZ(-332) - 25, groundHeightAt(pathCenterXAtZ(-332), -332) - 0.6, -332, 1.75, 0.24, 0.72, -0.1, 'ancient_god_colossus');
-  createDeadDemonGodTitan(pathCenterXAtZ(-348) + 21, groundHeightAt(pathCenterXAtZ(-348), -348) + 6.0, -348, 2.15, 0.22, -0.72, 0.16, 'skull_ribs');
-  createDeadDemonGodTitan(pathCenterXAtZ(-378) - 22, groundHeightAt(pathCenterXAtZ(-378), -378) + 7.5, -378, 2.15, 0.24, 0.58, -0.22, 'fallen_immortal_sovereign');
-  createDeadDemonGodTitan(pathCenterXAtZ(-410) + 21, groundHeightAt(pathCenterXAtZ(-410), -410) + 5.5, -410, 2.1, -0.32, -0.65, 0.38, 'severed_claw');
-  createDeadDemonGodTitan(pathCenterXAtZ(-444) - 23, groundHeightAt(pathCenterXAtZ(-444), -444) + 8.5, -444, 2.25, -0.16, 0.62, 0.18, 'ancient_god_head_arm');
-  createDeadDemonGodTitan(pathCenterXAtZ(-476) + 23, groundHeightAt(pathCenterXAtZ(-476), -476) + 10.0, -476, 2.05, 0.35, -0.85, -0.28, 'void_wyrm');
-  createDeadDemonGodTitan(pathCenterXAtZ(-506) - 21, groundHeightAt(pathCenterXAtZ(-506), -506) + 8.5, -506, 2.2, 0.18, 0.55, -0.26, 'fallen_immortal_maiden');
-  createDeadDemonGodTitan(pathCenterXAtZ(-538) + 22, groundHeightAt(pathCenterXAtZ(-538), -538) + 10.5, -538, 2.25, 0.14, -0.58, -0.22, 'impaled_sovereign');
+  createDeadDemonGodTitan(pathCenterXAtZ(-332) - 32, groundHeightAt(pathCenterXAtZ(-332), -332) + 1.5, -332, 1.85, 0.24, 0.72, -0.1, 'ancient_god_colossus');
+  createDeadDemonGodTitan(pathCenterXAtZ(-348) + 29, groundHeightAt(pathCenterXAtZ(-348), -348) + 8.0, -348, 2.2, 0.22, -0.72, 0.16, 'skull_ribs');
+  createDeadDemonGodTitan(pathCenterXAtZ(-378) - 31, groundHeightAt(pathCenterXAtZ(-378), -378) + 9.0, -378, 2.2, 0.24, 0.58, -0.22, 'fallen_immortal_sovereign');
+  createDeadDemonGodTitan(pathCenterXAtZ(-414) + 56, groundHeightAt(pathCenterXAtZ(-414), -414) + 11.5, -414, 2.2, -0.32, -0.65, 0.38, 'severed_claw');
+  createDeadDemonGodTitan(pathCenterXAtZ(-444) - 33, groundHeightAt(pathCenterXAtZ(-444), -444) + 10.0, -444, 2.25, -0.16, 0.62, 0.18, 'ancient_god_head_arm');
+  createDeadDemonGodTitan(pathCenterXAtZ(-476) + 31, groundHeightAt(pathCenterXAtZ(-476), -476) + 11.0, -476, 2.1, 0.35, -0.85, -0.28, 'void_wyrm');
+  createDeadDemonGodTitan(pathCenterXAtZ(-506) - 30, groundHeightAt(pathCenterXAtZ(-506), -506) + 9.5, -506, 2.2, 0.18, 0.55, -0.26, 'fallen_immortal_maiden');
+  createDeadDemonGodTitan(pathCenterXAtZ(-538) + 32, groundHeightAt(pathCenterXAtZ(-538), -538) + 11.5, -538, 2.25, 0.14, -0.58, -0.22, 'impaled_sovereign');
 
   // =========================================================================
   // 5. SLOPWATER-STYLE FLOCKING SPIRIT CRANES & ASTRAL MANTAS (InstancedMesh Boids)

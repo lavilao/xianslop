@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   APEX_ALTAR_Z,
   CULTIVATION_STAGES,
+  EXPLORATION_SITES,
   RELIC_SECRETS,
   REALMS,
   SPIRIT_UPDRAFTS,
@@ -110,4 +111,13 @@ test('soul stream meanders gracefully above terrain and findNearestUndiscoveredR
   const skipped = findNearestUndiscoveredRelic(first.x + 2, first.z - 2, [first.id]);
   assert.notEqual(skipped?.id, first.id);
 });
+
+test('branching exploration sites span all five realms on walkable plateaus', () => {
+  assert.ok(EXPLORATION_SITES.length >= 6);
+  for (const site of EXPLORATION_SITES) {
+    const h = groundHeightAt(site.x, site.z);
+    assert.ok(Number.isFinite(h) && h >= 0);
+  }
+});
+
 

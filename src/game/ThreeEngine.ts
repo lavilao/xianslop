@@ -702,8 +702,8 @@ export class ThreeEngine {
     this.elapsed += dt;
 
     if (this.sim.phase === 'playing') {
-      // Keyboard orbit fallback (Q/E or J/L) + edge-pan when unlocked
-      if (this.keysHeld.has('KeyQ') || this.keysHeld.has('KeyJ')) this.targetCameraYaw += 1.8 * dt;
+      // Keyboard orbit fallback (Q/R or L) + edge-pan when unlocked
+      if (this.keysHeld.has('KeyQ')) this.targetCameraYaw += 1.8 * dt;
       if (this.keysHeld.has('KeyR') || this.keysHeld.has('KeyL')) this.targetCameraYaw -= 1.8 * dt;
       if (!this.isPointerLocked && this.edgeTurnRate !== 0) {
         this.targetCameraYaw += this.edgeTurnRate * dt;
