@@ -16,8 +16,8 @@ export interface SoulStreamSystem {
   dispose: () => void;
 }
 
-const STREAM_PARTICLES = 2400;
-const AMBIENT_MOTES = 460;
+const STREAM_PARTICLES = 1600;
+const AMBIENT_MOTES = 260;
 const BURST_POOL_SIZE = 160;
 
 export function createSoulStreamSystem(): SoulStreamSystem {
@@ -27,18 +27,6 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   const rawPts = buildSoulStreamWaypoints();
   const curvePts = rawPts.map((p) => new THREE.Vector3(p.x, p.y, p.z));
   const curve = new THREE.CatmullRomCurve3(curvePts, false, 'catmullrom', 0.5);
-
-  // Subtle glowing spirit-ribbon core line beneath the souls for readable horizon guidance
-  const ribbonGeo = new THREE.TubeGeometry(curve, 520, 0.12, 5, false);
-  const ribbonMat = new THREE.MeshBasicMaterial({
-    color: 0x9efbe6,
-    transparent: true,
-    opacity: 0.24,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
-  group.add(ribbonMesh);
 
   // Flowing Soul Particles
   const streamGeo = new THREE.BufferGeometry();
@@ -58,9 +46,9 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     const t = i / STREAM_PARTICLES;
     progressArr[i] = t;
     phaseArr[i] = ((i * 1.6180339) % 1) * Math.PI * 2;
-    radiusArr[i] = 0.28 + ((i * 73) % 100) / 100 * 1.3;
+    radiusArr[i] = 0.34 + ((i * 73) % 100) / 100 * 1.15;
     speedArr[i] = 0.0038 + ((i * 29) % 100) / 100 * 0.0028;
-    sizes[i] = 0.55 + ((i * 41) % 100) / 100 * 1.15;
+    sizes[i] = 0.46 + ((i * 41) % 100) / 100 * 0.86;
 
     curve.getPointAt(t, tmpPos);
     positions[i * 3] = tmpPos.x;
@@ -110,9 +98,13 @@ export function createSoulStreamSystem(): SoulStreamSystem {
         float pulseDist = distance(position, uPulseOrigin);
         float waveRing = exp(-abs(pulseDist - uPulseAge * 26.0) * 0.22) * step(uPulseAge, 1.5);
         float flicker = 0.72 + 0.28 * sin(uTime * 3.0 + aPhase);
-        vAlpha = flicker + waveRing * 0.9;
-        float distScale = 220.0 / max(2.0, -mvPosition.z);
-        gl_PointSize = clamp(aSize * (1.0 + waveRing * 1.1) * distScale * uPixelRatio, 2.0, 42.0);
+        float depth = max(0.5, -mvPosition.z);
+        // Souls near the lens fade out so the stream glints at a distance
+        // instead of crowding the centre of the frame.
+        float nearFade = smoothstep(4.0, 18.0, depth);
+        vAlpha = flicker * nearFade + waveRing * 0.55 * smoothstep(2.0, 8.0, depth);
+        float distScale = 115.0 / max(6.0, depth);
+        gl_PointSize = clamp(aSize * (1.0 + waveRing * 0.7) * distScale * uPixelRatio, 1.4, 9.0);
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -126,8 +118,8 @@ export function createSoulStreamSystem(): SoulStreamSystem {
         if (d > 0.5) discard;
         float core = smoothstep(0.5, 0.0, d);
         float hot = smoothstep(0.22, 0.0, d);
-        vec3 col = vColor * (0.95 * uBrightnessScale) + vec3(0.45 * uBrightnessScale) * hot;
-        gl_FragColor = vec4(col, core * vAlpha * 0.85);
+        vec3 col = vColor * (0.72 * uBrightnessScale) + vec3(0.2 * uBrightnessScale) * hot;
+        gl_FragColor = vec4(col, core * vAlpha * 0.62);
       }
     `,
   });
@@ -166,11 +158,11 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   softDiscTex.colorSpace = THREE.SRGBColorSpace;
 
   const moteMat = new THREE.PointsMaterial({
-    size: 0.48,
+    size: 0.32,
     map: softDiscTex,
     vertexColors: true,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.42,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -287,7 +279,6 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     streamMat.uniforms.uTime.value = elapsed;
     streamMat.uniforms.uPulseAge.value += dt;
     streamMat.uniforms.uBrightnessScale.value = brightnessScale;
-    ribbonMat.opacity = 0.14 * brightnessScale;
 
     // Advance Soul Stream particles along the spline
     const posAttr = streamGeo.attributes.position as THREE.BufferAttribute;
@@ -372,8 +363,6 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     triggerPulseWave,
     update,
     dispose: () => {
-      ribbonGeo.dispose();
-      ribbonMat.dispose();
       streamGeo.dispose();
       streamMat.dispose();
       moteGeo.dispose();

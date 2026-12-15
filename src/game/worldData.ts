@@ -724,10 +724,14 @@ export function buildSoulStreamWaypoints(): PathWaypoint[] {
   const pts: PathWaypoint[] = [];
   for (let z = 552; z >= -844; z -= 12) {
     const cx = pathCenterXAtZ(z);
-    const groundY = groundHeightAt(cx, z);
-    const arch = 2.2 + Math.sin(z * 0.05) * 0.7;
+    // Drift beside the road, not down its middle: the souls should be a quiet
+    // companion at the edge of the path, not a line drawn through the camera.
+    const sideDrift = 4.8 + Math.sin(z * 0.045 + 0.6) * 1.9;
+    const sx = cx + sideDrift;
+    const groundY = groundHeightAt(sx, z);
+    const arch = 1.5 + Math.sin(z * 0.05) * 0.4;
     pts.push({
-      x: cx + Math.sin(z * 0.07) * 0.95,
+      x: sx,
       y: groundY + arch,
       z,
     });
