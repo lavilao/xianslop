@@ -192,6 +192,14 @@ For each major species define:
 
 A static statue, model or looping flight animation alone does not establish a living ecosystem.
 
+### Implemented sightings
+
+These two creatures are implemented with deterministic behaviour (see docs/WORLD_CONTENT.md for exact status):
+- **Yunhe Long** rides the spirit current above Spiritual Mountain on a long, intermittent crossing of the valley. Its habitat is the open air over the sect valley, and it is absent between crossings.
+- **Wutong Fenghuang** roosts in a wutong grove on the Mortal Valley hillside and leaves the perch to soar over the slope before returning. The grove is its established habitat.
+
+These placements are implementation choices, not final canon. Their wider ecology, relationships to sects and mortals, sound cues and migration are still open.
+
 ## Four Symbols and directional mythology
 
 The Four Symbols (Qinglong, Zhuque, Baihu and Xuanwu) are a promising way to connect mythology, directions, constellations, architecture and ancient mortal ruins.

@@ -65,6 +65,8 @@ Exit criteria:
 
 ## Phase 3 — Mythical creatures and living sky
 
+**Status:** Partly started. The priority vertical slice (one Yunhe Long sighting and one Wutong Fenghuang sighting, each with a habitat, a cycle and distance activation) is implemented in `src/game/skyLifeData.ts` and `src/game/skyLife.ts`. Follow-up items below remain open, including sound cues and any migration or resting behaviour beyond the current cycles.
+
 **Goal:** Make the world's skies, rivers and sacred habitats visibly inhabited by legendary beings.
 
 Priority vertical slice:

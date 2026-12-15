@@ -711,7 +711,8 @@ export class ThreeEngine {
     this.worldRig.update(
       this.elapsed,
       this.sim.discoveredRelicIds,
-      this.rangeProfile.shaderBrightness
+      this.rangeProfile.shaderBrightness,
+      this.sim.z
     );
     this.landmarks.update(this.elapsed, this.rangeProfile.shaderBrightness);
     this.realmLife.update(this.elapsed, this.rangeProfile.shaderBrightness);

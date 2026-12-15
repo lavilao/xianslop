@@ -21,6 +21,7 @@ import {
 } from './worldData';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildLivingWorld } from './livingWorld';
+import { buildSkyLife } from './skyLife';
 
 /**
  * Batch static props that share a material into one mesh per 120 m road chunk.
@@ -79,7 +80,7 @@ export interface WorldVisualRig {
   updraftGroups: THREE.Group[];
   astrolabeRings: THREE.Mesh[];
   floatingSwords: THREE.Group[];
-  update: (elapsed: number, discoveredIds: string[], brightnessScale: number) => void;
+  update: (elapsed: number, discoveredIds: string[], brightnessScale: number, viewerZ?: number) => void;
   dispose: () => void;
 }
 
@@ -1681,18 +1682,24 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const livingWorld = buildLivingWorld();
   group.add(livingWorld.group);
 
+  // --- SKY LIFE: mythical creatures with their own habitats ---
+  const skyLife = buildSkyLife();
+  group.add(skyLife.group);
+
   // Batch every static prop that shares a material, chunked along the road so
   // frustum culling still works. Animated rigs are left alone.
   batchStaticGeometry(group, [
     livingWorld.group,
+    skyLife.group,
     ...updraftGroups,
     ...floatingSwords,
     ...astrolabeRings,
     ...Array.from(relicMeshes.values()).map((e) => e.group),
   ]);
 
-  function update(elapsed: number, discoveredIds: string[], brightnessScale: number) {
+  function update(elapsed: number, discoveredIds: string[], brightnessScale: number, viewerZ = 0) {
     livingWorld.update(elapsed, brightnessScale);
+    skyLife.update(elapsed, brightnessScale, viewerZ);
 
     for (let i = 0; i < godRayMats.length; i++) {
       godRayMats[i].uniforms.uTime.value = elapsed;
@@ -1756,6 +1763,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     update,
     dispose: () => {
       livingWorld.dispose();
+      skyLife.dispose();
       disposables.forEach((d) => d.dispose());
     },
   };

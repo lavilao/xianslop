@@ -174,9 +174,16 @@ The inspected current source contains:
 - Astral mantas in the immortal region.
 - Remains of giant Demon Gods, which are dead environmental landmarks rather than living creatures.
 
-The inspected current source does **not** contain implemented living creatures for:
-- Chinese celestial dragons (Long).
-- Fenghuang or phoenix-like celestial birds.
+### Sky life (implemented)
+
+`src/game/skyLifeData.ts` and `src/game/skyLife.ts` add two autonomous sky creatures. Their state comes from elapsed time and habitat only, never from the player.
+
+- **Yunhe Long (云河蛟龙)** — Spiritual Mountain. A serpentine Chinese celestial dragon, about 70 m long with antlers, whiskers, mane, four limbs and a drifting pearl. It crosses a fixed aerial route over the valley (Z 248 to 42) on a 150 s cycle: 66 s crossing, then 84 s absent. It fades in and out at the cloud ends of the route. It is a fully procedural mesh: instanced body segments and dorsal fins, animated limbs and a sculpted head.
+- **Wutong Fenghuang (梧桐凤凰)** — Mortal Valley. A celestial bird roosting in an old wutong grove on the hillside west of the road (Z 430, 55 m off the path). The grove is new habitat geometry (six wutong trees). On a 104 s cycle the bird perches for 30 s, flies a 48 s loop that climbs over the hillside with terrain clearance, then perches again. Wings fold on the perch and spread in flight; the tail carries five eye-tipped plumes.
+- Distance activation: a creature rig is hidden and not animated when the viewer is more than ~150-230 m from its habitat. Both use shared geometry and materials and add about 20 draw calls in total.
+- Not implemented: audio cues, nesting or feeding, migration between habitats, reaction to the pilgrim, Qilin, Four Symbols or any other living mythical species. The creatures are non-interactive and cannot be attacked.
+
+Still **not** implemented as living creatures:
 - Qilin.
 - Qinglong, Zhuque, Baihu or Xuanwu as living beings.
 - A broader set of region-specific mythic megafauna.
