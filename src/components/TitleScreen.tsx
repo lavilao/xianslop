@@ -153,7 +153,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Bottom flat borderless control hints */}
       <div className="flex justify-center">
         <p className="hud-text-shadow text-center text-xs tracking-[0.14em] text-[#e6dcc8]/90 uppercase">
-          WASD Move · Drag Orbit · Space Leap / Qi Glide · Shift Wind Step · F Spirit Pulse · Esc Pause
+          WASD Move · Mouse Look · Space Leap / Qi Glide · Shift Wind Step · F Spirit Pulse · Esc Pause
         </p>
       </div>
     </div>

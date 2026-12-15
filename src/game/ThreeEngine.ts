@@ -335,6 +335,8 @@ export class ThreeEngine {
 
     const canvas = this.renderer.domElement;
     canvas.addEventListener('pointerdown', this.onPointerDown);
+    // Look follows the pointer over the scene; no button needs to be held.
+    canvas.addEventListener('pointerenter', this.onPointerEnter);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
     canvas.addEventListener('wheel', this.onWheel, { passive: true });
@@ -438,14 +440,23 @@ export class ThreeEngine {
     this.lastPointerY = e.clientY;
   };
 
+  private onPointerEnter = (e: PointerEvent) => {
+    // Sync the anchor so the first move over the scene is not read as a jump
+    // from wherever the pointer last was on the HUD.
+    this.lastPointerX = e.clientX;
+    this.lastPointerY = e.clientY;
+  };
+
   private onPointerMove = (e: PointerEvent) => {
-    if (!this.isDraggingCamera || this.sim.phase !== 'playing') return;
+    if (this.sim.phase !== 'playing') return;
+    const overScene = e.target === this.renderer.domElement;
+    if (!overScene && !this.isDraggingCamera) return;
     const dx = e.clientX - this.lastPointerX;
     const dy = e.clientY - this.lastPointerY;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
-    this.cameraYaw -= dx * 0.0055;
-    this.cameraPitch = Math.max(-0.1, Math.min(0.85, this.cameraPitch + dy * 0.0045));
+    this.cameraYaw -= dx * 0.0038;
+    this.cameraPitch = Math.max(-0.1, Math.min(0.85, this.cameraPitch + dy * 0.0032));
   };
 
   private onPointerUp = () => {
@@ -1091,6 +1102,7 @@ export class ThreeEngine {
 
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('pointerdown', this.onPointerDown);
+    canvas.removeEventListener('pointerenter', this.onPointerEnter);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
     canvas.removeEventListener('wheel', this.onWheel);
