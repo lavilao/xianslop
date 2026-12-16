@@ -1,0 +1,33 @@
+; Engine configuration file.
+; Soulstream - a pilgrimage through monumental Xianxia landscapes.
+
+config_version=5
+
+[application]
+
+config/name="Soulstream"
+config/description="A contemplative pilgrimage across a vast Xianxia valley - crimson maples, glowing lanterns, a celestial dragon overhead, and a runic gate that waits for all five shrines. Remake of the Three.js prototype, rebuilt in Godot 4."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "Forward Plus")
+config/icon="res://icon.svg"
+
+[autoload]
+
+GameState="*res://scripts/game_state.gd"
+Ambience="*res://scripts/audio_synth.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+
+[physics]
+
+3d/default_gravity=14.0
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/defaults/default_clear_color=Color(0.07, 0.09, 0.14, 1)
