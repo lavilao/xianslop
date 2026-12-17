@@ -14,6 +14,10 @@ var soul_stream: SoulStream
 var pilgrim: Pilgrim
 var camera: Camera3D
 var hud: GameHud
+var realm_life: RealmLife
+var audio: AudioDirector
+var _next_step_stride := 2.4
+var _step_parity := 0
 
 var cam_yaw := 0.0
 var cam_pitch := 0.24
@@ -48,6 +52,14 @@ func _ready() -> void:
 	add_child(soul_stream)
 	soul_stream.setup()
 
+	realm_life = RealmLife.new()
+	add_child(realm_life)
+	realm_life.setup()
+
+	audio = AudioDirector.new()
+	add_child(audio)
+	audio.setup()
+
 	pilgrim = Pilgrim.new()
 	add_child(pilgrim)
 	pilgrim.setup()
@@ -66,6 +78,9 @@ func _ready() -> void:
 	hud.resume_requested.connect(_resume_game)
 	hud.title_requested.connect(_return_to_title)
 	hud.restart_requested.connect(_restart_game)
+	if String(_params.get("mute", "0")) == "1":
+		audio.set_muted(true)
+		hud.set_muted(true)
 
 	var autostart := String(_params.get("autostart", "0")) == "1"
 	var realm_param := int(String(_params.get("realm", "0")))
@@ -81,6 +96,9 @@ func _ready() -> void:
 		cam_dist = float(String(_params.get("dist")))
 	if _params.has("t"):
 		elapsed = float(String(_params.get("t")))
+	if _params.has("x"):
+		sim.x = clampf(float(String(_params.get("x"))), WorldData.path_center_x(sim.z) - 44.0, WorldData.path_center_x(sim.z) + 44.0)
+		sim.y = WorldData.ground_height_at(sim.x, sim.z)
 	if autostart:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -219,6 +237,7 @@ func _process(delta: float) -> void:
 		}
 		var events: Array = sim.step(input, dt)
 		_handle_events(events)
+		_track_footsteps()
 	_jump_queued = false
 	_dash_queued = false
 	_pulse_queued = false
@@ -228,6 +247,8 @@ func _process(delta: float) -> void:
 	sky_life.update(elapsed, sim.z, Vector3(sim.x, sim.y, sim.z))
 	soul_stream.update(dt, elapsed, Vector3(sim.x, sim.y, sim.z), _cam_pos, 0.85)
 	pilgrim.update_pilgrim(sim, dt, elapsed, _cam_pos)
+	realm_life.update(elapsed, sim.z)
+	audio.update(dt, WorldData.get_realm_blend_at_z(sim.z), sim.gliding and sim.phase == "playing" and not _journal_open, sim.phase == "title")
 	_update_ambient(dt)
 	hud.update_hud(sim, dt, sim.phase == "title", sim.phase == "paused")
 
@@ -307,25 +328,44 @@ func _handle_events(events: Array) -> void:
 		var feet := Vector3(sim.x, sim.y, sim.z)
 		match type:
 			"jump":
+				audio.play("jump", -9.0, 0.96)
 				soul_stream.spawn_burst(feet, stream_col, 8)
 			"land":
+				audio.play("land", -6.0)
 				soul_stream.spawn_burst(feet, accent, 10)
 			"dash":
+				audio.play("dash", -3.0)
 				soul_stream.spawn_burst(feet + Vector3(0, 0.4, 0), accent, 12)
 			"pulse":
+				audio.play("pulse", -4.0)
 				soul_stream.trigger_pulse(feet, accent)
 				hud.refresh_journal(sim)
 			"relic":
+				audio.play("relic", -1.5)
 				soul_stream.spawn_burst(Vector3(sim.x, sim.y + 1.5, sim.z), accent, 28)
 				hud.refresh_journal(sim)
 			"breakthrough":
 				var stage: Dictionary = WorldData.CULTIVATION_STAGES[int(ev["cultivation_stage_index"])]
 				hud.show_breakthrough(stage)
 				soul_stream.spawn_burst(feet + Vector3(0, 1.2, 0), Color("#ffe9ae"), 30)
+				audio.play("breakthrough", 0.0)
+			"realm":
+				audio.play("realm", -5.0)
 			"updraft":
+				audio.play("updraft", -7.0)
 				soul_stream.spawn_burst(feet, stream_col, 14)
 			"victory":
+				audio.play("victory", 0.0)
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _track_footsteps() -> void:
+	if sim.stride_distance < _next_step_stride - 2.4:
+		_next_step_stride = 2.4
+	if sim.grounded and sim.stride_distance >= _next_step_stride:
+		_next_step_stride += 2.4
+		_step_parity = 1 - _step_parity
+		audio.play("footstep", -11.0, 0.92 if _step_parity == 0 else 1.08)
 
 
 func _handle_key(keycode: int) -> void:
@@ -348,6 +388,9 @@ func _handle_key(keycode: int) -> void:
 		KEY_R:
 			if sim.phase == "gameover":
 				_restart_game()
+		KEY_M:
+			audio.set_muted(not audio.muted)
+			hud.set_muted(audio.muted)
 		KEY_SPACE:
 			if sim.phase == "playing":
 				_jump_queued = true
@@ -365,6 +408,7 @@ func _handle_key(keycode: int) -> void:
 func _teleport_to_realm(realm_index: int) -> void:
 	sim = SimState.new("playing", clampi(realm_index, 0, 4), null)
 	_cam_ready = false
+	_next_step_stride = 2.4
 	hud._hint_timer = 0.0
 
 
@@ -428,6 +472,7 @@ func _restart_game() -> void:
 	cam_pitch = 0.24
 	cam_dist = 9.5
 	_cam_ready = false
+	_next_step_stride = 2.4
 	hud._hint_timer = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -449,6 +494,7 @@ func _publish_debug() -> void:
 		"stage": sim.cultivation_stage_name, "relics": sim.discovered_relic_ids.size(),
 		"qi": snappedf(sim.qi, 0.1), "elapsed": snappedf(elapsed, 0.1),
 		"journal": _journal_open, "paused": sim.phase == "paused",
+		"muted": audio.muted, "audio": audio.debug(), "realm_life": realm_life.debug(sim.z),
 	}
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.__soulstream = %s;" % JSON.stringify(info))

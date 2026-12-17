@@ -21,4 +21,8 @@ echo "== Web export"
 mkdir -p "$ROOT/build/web"
 rm -f "$ROOT"/build/web/index.*
 "$GODOT" --headless --path "$ROOT/godot" --export-release "Web" ../build/web/index.html 2>&1 | grep -E "DONE.*savepack|ERROR" | grep -v fontconfig || true
+# Browsers request /favicon.ico on their own; serve the export icon there so the console stays clean.
+if [ -f "$ROOT/build/web/index.png" ]; then
+	cp "$ROOT/build/web/index.png" "$ROOT/build/web/favicon.ico"
+fi
 ls -la "$ROOT/build/web"

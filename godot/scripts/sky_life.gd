@@ -12,8 +12,11 @@ var dragon_holder: Node3D
 var dragon_model: Node3D
 var dragon_pearl: MeshInstance3D
 var fenghuang_holder: Node3D
-var fenghuang_model: Node3D
-var fenghuang_plumes: Array = []
+var fenghuang_body: Node3D
+var fenghuang_head: Node3D
+var fenghuang_wing_r: Node3D
+var fenghuang_wing_l: Node3D
+var fenghuang_tails: Array = []
 var cranes: Array = []
 var spirit_koi: Array = []
 var astral_koi: Array = []
@@ -71,20 +74,146 @@ func _build_dragon() -> void:
 	dragon_holder.add_child(dragon_pearl)
 
 
+func _phoenix_mat() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.62
+	m.metallic = 0.05
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.34, 0.12)
+	m.emission_energy_multiplier = 0.32
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+## Procedural Wutong Fenghuang: a vermilion-and-gold firebird with a crested
+## head, a nine-feather wing fan on each side and six long tail plumes with
+## peacock-like gold eyes. Replaces the interim tinted peacock model.
 func _build_fenghuang() -> void:
 	fenghuang_holder = Node3D.new()
 	fenghuang_holder.name = "WutongFenghuang"
 	add_child(fenghuang_holder)
-	fenghuang_model = MeshLib.make_creature("peacock", 6.5, Color(1.0, 0.5, 0.26), 0.45, Color(1.0, 0.35, 0.12))
-	MeshLib.set_cast_shadow(fenghuang_model, false)
-	if FENGHUANG_YAW_FIX != 0.0:
-		fenghuang_model.rotation_degrees.y = FENGHUANG_YAW_FIX
-	fenghuang_holder.add_child(fenghuang_model)
-	for i in 6:
-		var plume := _unshaded_glow(0.42 - i * 0.04, Color(1.0, 0.62, 0.26), 1.7)
-		plume.position = Vector3(sin(i * 1.7) * 0.7, 0.2 + i * 0.12, 3.0 + i * 1.5)
-		fenghuang_holder.add_child(plume)
-		fenghuang_plumes.append(plume)
+	var mat := _phoenix_mat()
+	var vermilion := Color(0xe2451f)
+	var flame := Color(0xf2762b)
+	var gold := Color(0xffc24a)
+	var deep := Color(0xb8281a)
+
+	fenghuang_body = Node3D.new()
+	fenghuang_body.name = "PhoenixBody"
+	fenghuang_body.scale = Vector3(0.8, 0.8, 0.8)
+	fenghuang_holder.add_child(fenghuang_body)
+
+	var mk := MeshKit.new()
+	mk.sphere(0.95, vermilion, Vector3(0, 0, 0), Vector3(0.75, 0.72, 1.75), 8, 12)
+	mk.sphere(0.62, flame, Vector3(0, 0.1, -1.0), Vector3(0.95, 0.95, 0.9), 6, 10)
+	mk.sphere(0.32, vermilion, Vector3(0, 0.62, -1.42))
+	mk.sphere(0.26, flame, Vector3(0, 1.05, -1.68))
+	mk.sphere(0.22, vermilion, Vector3(0, 1.42, -1.86))
+	# Shoulder coverts and a darker back ridge.
+	mk.sphere(0.5, gold, Vector3(0.55, 0.4, -0.2), Vector3(0.7, 0.45, 1.2), 5, 8)
+	mk.sphere(0.5, gold, Vector3(-0.55, 0.4, -0.2), Vector3(0.7, 0.45, 1.2), 5, 8)
+	mk.box(Vector3(0.42, 0.22, 1.5), deep, Vector3(0, 0.58, 0.55), Vector3(-0.12, 0, 0))
+	# Legs and talons tucked back under the body.
+	for lx in [-0.26, 0.26]:
+		mk.cyl(0.07, 0.09, 0.8, deep, Vector3(lx, -0.72, 0.55), Vector3(0.75, 0, 0))
+		mk.cone(0.12, 0.34, gold, Vector3(lx, -1.0, 0.92), Vector3(1.3, 0, 0), 5)
+	var body_mi := MeshInstance3D.new()
+	body_mi.name = "BodyMesh"
+	body_mi.mesh = mk.commit()
+	body_mi.material_override = mat
+	body_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fenghuang_body.add_child(body_mi)
+
+	# Head with swept-back crest, beak and bright eyes.
+	fenghuang_head = Node3D.new()
+	fenghuang_head.name = "PhoenixHead"
+	fenghuang_head.position = Vector3(0, 1.6, -1.96)
+	fenghuang_body.add_child(fenghuang_head)
+	mk = MeshKit.new()
+	mk.sphere(0.3, flame, Vector3.ZERO, Vector3(1.0, 0.95, 1.1), 6, 10)
+	mk.cone(0.11, 0.6, gold, Vector3(0, -0.04, -0.5), Vector3(-PI * 0.5, 0, 0), 6)
+	mk.box(Vector3(0.09, 1.0, 0.16), gold, Vector3(0, 0.42, 0.34), Vector3(-0.95, 0, 0))
+	mk.box(Vector3(0.08, 0.82, 0.14), vermilion, Vector3(0.16, 0.36, 0.38), Vector3(-1.05, 0.15, 0.2))
+	mk.box(Vector3(0.08, 0.82, 0.14), vermilion, Vector3(-0.16, 0.36, 0.38), Vector3(-1.05, -0.15, -0.2))
+	mk.octa(0.09, Color(0xfff3c0), Vector3(0.2, 0.04, -0.2))
+	mk.octa(0.09, Color(0xfff3c0), Vector3(-0.2, 0.04, -0.2))
+	var head_mi := MeshInstance3D.new()
+	head_mi.name = "HeadMesh"
+	head_mi.mesh = mk.commit()
+	head_mi.material_override = mat
+	head_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fenghuang_head.add_child(head_mi)
+
+	# Wings: a fan of nine long feathers, mirror-built for the left side.
+	var wmk := MeshKit.new()
+	var n := 9
+	for k in n:
+		var u := float(k) / float(n - 1)
+		var ang := -0.5 + u * 1.15
+		var length := 2.0 + 2.9 * u
+		var d := Vector3(cos(ang), 0.0, sin(ang))
+		var col := gold.lerp(flame, 0.35 + 0.35 * u).lerp(vermilion, 0.55 * u)
+		var c := d * (length * 0.5 + 0.45) + Vector3(0, 0.02 + 0.05 * sin(u * 5.0), 0)
+		wmk.box(Vector3(length, 0.09, 0.46 - 0.12 * u), col, c, Vector3(0, -ang, 0.07 + 0.05 * u))
+		wmk.box(Vector3(0.5, 0.08, 0.26), gold, d * (length + 0.6) + Vector3(0, 0.06, 0), Vector3(0, -ang, 0.12))
+	var wing_mesh := wmk.commit()
+	fenghuang_wing_r = Node3D.new()
+	fenghuang_wing_r.name = "WingR"
+	fenghuang_wing_r.position = Vector3(0.7, 0.32, -0.25)
+	fenghuang_body.add_child(fenghuang_wing_r)
+	var wr := MeshInstance3D.new()
+	wr.mesh = wing_mesh
+	wr.material_override = mat
+	wr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fenghuang_wing_r.add_child(wr)
+	fenghuang_wing_l = Node3D.new()
+	fenghuang_wing_l.name = "WingL"
+	fenghuang_wing_l.position = Vector3(-0.7, 0.32, -0.25)
+	fenghuang_wing_l.scale = Vector3(-1, 1, 1)
+	fenghuang_body.add_child(fenghuang_wing_l)
+	var wl := MeshInstance3D.new()
+	wl.mesh = wing_mesh
+	wl.material_override = mat
+	wl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fenghuang_wing_l.add_child(wl)
+
+	# Tail: six long plumes with gold eyes at the tips.
+	for k in 6:
+		var tk := MeshKit.new()
+		var segs := 8
+		var length := 4.2 + float(k % 3) * 0.9
+		var spread := (float(k) - 2.5) * 0.14
+		var pts: Array = []
+		for s in segs + 1:
+			var u2 := float(s) / float(segs)
+			pts.append(Vector3(sin(u2 * 3.2 + float(k) * 0.6) * 0.34 + spread * u2 * 3.4, sin(u2 * PI) * 0.55 - u2 * u2 * 0.5, u2 * length))
+		for s in segs:
+			var p0: Vector3 = pts[s]
+			var p1: Vector3 = pts[s + 1]
+			var u0 := float(s) / float(segs)
+			var w0 := 0.42 * (1.0 - u0 * 0.6)
+			var col2 := gold.lerp(vermilion, clampf(u0 * 1.5, 0.0, 1.0))
+			if u0 > 0.55:
+				col2 = col2.lerp(deep, (u0 - 0.55) / 0.45)
+			var dirv := p1 - p0
+			var yaw := atan2(dirv.x, dirv.z)
+			var pitch := -asin(clampf(dirv.normalized().y, -1.0, 1.0))
+			tk.box(Vector3(w0, 0.07, dirv.length() + 0.05), col2, (p0 + p1) * 0.5, Vector3(pitch, yaw, 0))
+		var tip: Vector3 = pts[segs]
+		tk.octa(0.3, gold, tip + Vector3(0, 0.05, 0.1), Vector3(0.85, 0.12, 1.25))
+		tk.octa(0.17, Color(0x2aa8a0), tip + Vector3(0, 0.14, 0.16), Vector3(0.85, 0.12, 1.25))
+		tk.cone(0.12, 0.7, gold, tip + Vector3(0, 0.1, 0.55), Vector3(PI * 0.5, 0, 0), 5)
+		var tnode := Node3D.new()
+		tnode.name = "Tail%d" % k
+		tnode.position = Vector3((float(k) - 2.5) * 0.12, 0.1, 1.35)
+		var tmi := MeshInstance3D.new()
+		tmi.mesh = tk.commit()
+		tmi.material_override = mat
+		tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tnode.add_child(tmi)
+		fenghuang_body.add_child(tnode)
+		fenghuang_tails.append({"node": tnode, "spread": spread, "index": k})
 
 
 func _build_cranes() -> void:
@@ -193,18 +322,29 @@ func _update_fenghuang(elapsed: float, viewer_z: float) -> void:
 	fenghuang_holder.visible = true
 	var st: Dictionary = WorldData.fenghuang_state_at(def, elapsed)
 	var flying: bool = st["phase"] == "flying"
+	var open: float = float(st.get("wing_open", 1.0 if flying else 0.0))
 	fenghuang_holder.position = Vector3(st["x"], st["y"], st["z"])
 	fenghuang_holder.rotation = Vector3(0, _yaw_for_dir(st["heading_x"], st["heading_z"]), 0)
-	fenghuang_model.rotation_degrees.z = deg_to_rad(sin(elapsed * 2.6) * 6.0) if flying else 0.0
-	for i in fenghuang_plumes.size():
-		var plume: MeshInstance3D = fenghuang_plumes[i]
-		plume.position = Vector3(
-			sin(elapsed * 2.2 + i * 0.9) * (0.5 + i * 0.25),
-			0.15 + i * 0.14 + sin(elapsed * 3.1 + i) * 0.25,
-			2.6 + i * (1.4 if flying else 0.5) + sin(elapsed * 1.7 - i * 0.8) * 0.5)
-		var sc: float = 1.0 if flying else 0.45
-		plume.scale = Vector3(sc, sc, sc)
-		_set_transparency(plume, 0.0)
+	var flap: float = sin(elapsed * 2.6) if flying else 0.0
+	fenghuang_body.position.y = sin(elapsed * 1.4) * 0.18 * (1.0 if flying else 0.4)
+	fenghuang_body.rotation.x = (-0.12 if flying else 0.05) + sin(elapsed * 1.1) * 0.04
+	var fold_angle: float = (1.0 - open) * 1.05 + flap * 0.42 * open
+	fenghuang_wing_r.rotation.z = fold_angle
+	fenghuang_wing_l.rotation.z = -fold_angle
+	var wing_len: float = 0.55 + 0.45 * open
+	fenghuang_wing_r.scale = Vector3(wing_len, 1.0, 1.0)
+	fenghuang_wing_l.scale = Vector3(-wing_len, 1.0, 1.0)
+	fenghuang_head.rotation.x = sin(elapsed * 1.3 + 0.5) * 0.1 - (0.12 if flying else -0.05)
+	for t in fenghuang_tails:
+		var node: Node3D = t["node"]
+		var k: int = int(t["index"])
+		var spread: float = float(t["spread"])
+		var wave: float = sin(elapsed * 2.0 + float(k) * 0.7)
+		node.rotation = Vector3(
+			(0.32 - 0.3 * open) + sin(elapsed * 1.7 + float(k)) * 0.08 - 0.1 * open,
+			spread * (0.8 + 0.9 * open) + wave * 0.12 * open,
+			sin(elapsed * 1.5 + float(k) * 0.9) * 0.08)
+		node.scale = Vector3.ONE * (0.72 + 0.28 * open)
 
 
 func _update_cranes(elapsed: float, viewer_z: float) -> void:

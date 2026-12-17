@@ -30,6 +30,7 @@ var lbl_relics: Label
 var lbl_progress: Label
 var qi_bar: ProgressBar
 var lbl_hint: Label
+var lbl_sound: Label
 var banner_box: VBoxContainer
 var lbl_banner_name: Label
 var lbl_banner_cn: Label
@@ -138,7 +139,7 @@ func _build_title() -> void:
 	var spacer2 := Control.new()
 	spacer2.custom_minimum_size = Vector2(0, 18)
 	vb.add_child(spacer2)
-	vb.add_child(_label("WASD walk   ·   Mouse look   ·   Space leap, hold to glide   ·   Shift Wind Step\nE Spirit Pulse   ·   J Chronicle   ·   Esc pause", font_body, 16, SOFT, HORIZONTAL_ALIGNMENT_CENTER))
+	vb.add_child(_label("WASD walk   ·   Mouse look   ·   Space leap, hold to glide   ·   Shift Wind Step\nE Spirit Pulse   ·   J Chronicle   ·   M sound on/off   ·   Esc pause", font_body, 16, SOFT, HORIZONTAL_ALIGNMENT_CENTER))
 	vb.add_child(_label("A Godot 4 pilgrimage. Architecture and wildlife models: CC0 (see CREDITS.md).", font_body, 13, Color(0.75, 0.7, 0.62, 0.8), HORIZONTAL_ALIGNMENT_CENTER))
 
 
@@ -204,8 +205,11 @@ func _build_hud() -> void:
 	var spacer2 := Control.new()
 	spacer2.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(spacer2)
-	lbl_hint = _label("WASD walk  ·  Mouse look  ·  Space leap / glide  ·  Shift Wind Step  ·  E Spirit Pulse  ·  J Chronicle  ·  Esc pause", font_body, 15, Color(0.88, 0.84, 0.76, 0.85), HORIZONTAL_ALIGNMENT_CENTER)
+	lbl_hint = _label("WASD walk  ·  Mouse look  ·  Space leap / glide  ·  Shift Wind Step  ·  E Spirit Pulse  ·  J Chronicle  ·  M sound  ·  Esc pause", font_body, 15, Color(0.88, 0.84, 0.76, 0.85), HORIZONTAL_ALIGNMENT_CENTER)
 	vb.add_child(lbl_hint)
+	lbl_sound = _label("Sound muted  ·  press M to unmute", font_body, 14, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	lbl_sound.visible = false
+	vb.add_child(lbl_sound)
 
 
 func _build_banner_and_toast() -> void:
@@ -361,6 +365,10 @@ func show_breakthrough(stage: Dictionary) -> void:
 func set_journal_open(open: bool) -> void:
 	_journal_open = open
 	journal_root.visible = open
+
+
+func set_muted(muted: bool) -> void:
+	lbl_sound.visible = muted
 
 
 func update_hud(sim: SimState, delta: float, title_active: bool, paused: bool) -> void:

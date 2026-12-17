@@ -187,5 +187,13 @@ tests (335 checks). CC0 architecture, creature and prop models are integrated fo
 look. See `docs/GODOT_REWRITE.md` and `godot/README.md` for the exact status, and
 `godot/CREDITS.md` for model and font licences.
 
-Still open after the rewrite: audio, staged NPC vignettes (villagers, disciples, duels, ferries),
-a bespoke Fenghuang model, GPU performance measurements, and the wider expansion phases above.
+The living world and audio pass is also implemented: all 15 stage pads carry their staged
+vignettes with figures and motion, roadside villagers, sect drill formations, ten duels and four
+soul-ferry boats are in place, the Fenghuang is a procedural vermilion firebird, and all audio
+(five realm ambience beds, footsteps, jump/land/dash/pulse, relic chime, breakthrough swell,
+realm gong, glide wind, ascension hymn) is synthesised in code with an M mute toggle. The test
+suite now has 484 checks. See `docs/GODOT_REWRITE.md`.
+
+Still open after the rewrite: save/persistence, touch controls, dialogue or interaction with
+vignette figures, music and per-channel volume controls, GPU performance measurements, and the
+wider expansion phases above.

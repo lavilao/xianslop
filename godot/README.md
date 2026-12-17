@@ -1,9 +1,9 @@
 # Soulstream: Five Realms — Godot 4 project
 
 This folder contains the Godot 4.8 rewrite of Soulstream: Five Realms. It ports the world model,
-movement simulation, soul stream, sky life and five-realm progression from the original
-TypeScript prototype into GDScript, and adds CC0 architecture, creature and prop models for the
-look and ambient of the world.
+movement simulation, soul stream, sky life, five-realm progression, the 15 staged vignettes and
+the roadside life from the original TypeScript prototype into GDScript, adds CC0 architecture,
+creature and prop models for the look of the world, and synthesises all of its audio in code.
 
 ## Run
 
@@ -33,6 +33,7 @@ headers are needed.
 | Space | Leap; hold in the air to Qi Glide; release early for a short hop |
 | Shift / Q | Wind Step dash (Qinggong), costs 15 qi |
 | E / F | Spirit Pulse: shockwave ring, restores qi near the stream, widens relic discovery to 11 m |
+| M | Mute / unmute all sound (Master bus); a "Sound muted" line shows while muted |
 | J | Chronicle journal (relics, realms, cultivation stage) |
 | Esc | Pause / resume |
 | Enter / click | Begin from the title; R walks again after the Apex Altar |
@@ -40,8 +41,10 @@ headers are needed.
 
 ## URL / command-line parameters
 
-The main scene reads `?autostart=1&realm=N&z=Z&yaw=R&pitch=R&dist=M&t=S` from the browser
-query string (web) or `--key=value` user arguments (desktop). Credited for review and testing.
+The main scene reads `?autostart=1&realm=N&z=Z&x=X&yaw=R&pitch=R&dist=M&t=S&mute=1` from the
+browser query string (web) or `--key=value` user arguments (desktop). `x` places the pilgrim at a
+lateral offset (clamped to the corridor) so a stage pad can be framed for review; `mute=1` starts
+muted. Credited for review and testing.
 
 ## Architecture
 
@@ -51,28 +54,43 @@ query string (web) or `--key=value` user arguments (desktop). Credited for revie
 | `scripts/sim_state.gd` | Pure pilgrimage simulation: movement, jump/coyote/buffer, glide, dash, pulse, updrafts, relics, realm transitions, cultivation stages, Apex victory |
 | `scripts/world_build.gd` | Terrain mesh, karst spires and far peaks (MultiMesh), procedural trees, CC0 landmark architecture, Cloud-Top Palace, shrines, updrafts, valley mist |
 | `scripts/mesh_lib.gd` | Procedural low-poly meshes and GLB loading / scaling / tint helpers |
-| `scripts/sky_life.gd` | Yunhe Long dragon, Wutong Fenghuang, spirit cranes, spirit koi, astral koi, wish lanterns |
+| `scripts/sky_life.gd` | Yunhe Long dragon, procedural Wutong Fenghuang (vermilion firebird with flapping wings and six tail plumes), spirit cranes, spirit koi, astral koi, wish lanterns |
+| `scripts/realm_life.gd` | Living world: all 15 stage-pad vignettes (figures, props, banners, motes, soul-flame beacons) plus roadside villagers, sect drill formations, ten duels and four soul-ferry boats |
+| `scripts/mesh_kit.gd` | Vertex-coloured mesh builder (boxes, cylinders, cones, spheres, octahedra, tori, lathes, ribbons) used by figures, props and the phoenix |
+| `scripts/audio_synth.gd` | Procedural audio synthesis: five looping realm ambience beds and eleven event one-shots as 16-bit mono PCM |
+| `scripts/audio_director.gd` | Audio playback: cross-fades the realm beds with the atmosphere blend, runs the glide wind loop, a one-shot pool and the Master-bus mute |
 | `scripts/soul_stream.gd` | Soul-stream spline ribbon, 620 stream motes, ambient motes, pulse bursts and shockwave ring |
 | `scripts/pilgrim.gd` | Robed pilgrim, walk bob, glide lean, camera-facing luminous scarf ribbon |
 | `scripts/hud.gd` | Title screen, HUD, realm banner, relic toast, breakthrough line, journal, pause and ascension overlays |
 | `scripts/main.gd` | Environment / sky / sun / fog / atmosphere blend, camera rig, input, wiring |
-| `shaders/` | Sky, terrain, mist, spire, mote, ribbon, ring, beam, water, updraft, scarf shaders |
+| `shaders/` | Sky, terrain, mist, spire, mote, ribbon, ring, beam, water, updraft, scarf, banner shaders |
 | `assets/models/` | 20 CC0 GLB models (see `CREDITS.md`) |
 | `assets/fonts/` | Ma Shan Zheng + Cinzel (SIL OFL) |
-| `tests/test_world.gd` | Headless invariant tests (335 checks) |
+| `tests/test_world.gd` | Headless invariant tests (484 checks) |
 | `tests/model_probe.gd` | Dev probe: prints each GLB's bounding box and triangle count |
 | `tools/shrink_glb.py` | Downscales embedded GLB textures |
 
 ## What is static, animated or autonomous
 
 - **Autonomous (deterministic from elapsed time, never player-driven)**: Yunhe Long crossing
-  (150 s cycle, 66 s crossing, cloud-sea fade), Wutong Fenghuang perch/flight loop (104 s),
-  spirit cranes, spirit koi, astral koi, wish lanterns, Cloud-Top Palace floating islands,
-  Apex astrolabe rings, drifting sky motes, soul stream.
+  (150 s cycle, 66 s crossing, cloud-sea fade), Wutong Fenghuang perch/flight loop (104 s, wings
+  fold when perched and spread in flight), spirit cranes, spirit koi, astral koi, wish lanterns,
+  Cloud-Top Palace floating islands, Apex astrolabe rings, drifting sky motes, soul stream,
+  all stage-pad figures (chop, lunge, point, kneel, sway, walk cycles), roadside villagers on
+  their chores, sect drill formations, ten circling duels with spirit bolts, four soul-ferry
+  boats gliding along the Yellow Springs, fluttering banners, rising vignette motes and pulsing
+  soul-flame beacons.
 - **Animated scene content**: pilgrim body + scarf, pulse ring/bursts, updraft columns, shrine orb bob.
-- **Static scenery**: terrain, spires, procedural trees, all landmark architecture, shrines.
+- **Static scenery**: terrain, spires, procedural trees, all landmark architecture, shrines, the
+  stage-pad props (rice beds, bell frame, paifang ruins, daises, thrones, moored boat).
 - **Interactive**: 15 relic shrines (proximity or Spirit Pulse discovery, journal entries),
-  12 spirit updrafts, the Apex Altar (ends the pilgrimage), realm teleport shortcut keys.
-- **Not implemented in this rewrite**: audio; villagers, preachers, duels and staged vignette
-  NPCs from the original prototype; save/persistence; touch controls; a bespoke Fenghuang model
-  (the Fenghuang currently uses a CC0 peacock model tinted vermilion/gold as an interim silhouette).
+  12 spirit updrafts, the Apex Altar (ends the pilgrimage), realm teleport shortcut keys,
+  M mute toggle.
+- **Audio (all procedural, no audio files)**: one looping ambience bed per realm cross-faded by
+  the realm blend (warm wind, bamboo wind, hollow abyss moan, shimmering immortal pad, divine
+  choir pad), footsteps driven by the pilgrim's stride distance, jump, land, Wind Step dash,
+  Spirit Pulse, relic chime, breakthrough swell, realm gong, updraft whoosh, Qi Glide wind loop
+  and ascension hymn. Mixed quietly: ambience at -16 dB, one-shots between -11 and 0 dB.
+- **Not implemented in this rewrite**: save/persistence; touch controls; dialogue or interaction
+  with vignette figures (they are ambient and never react to the pilgrim); music; separate
+  volume sliders (only the Master-bus mute); GPU performance measurements.

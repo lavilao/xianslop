@@ -26,7 +26,7 @@ Downloaded from **mint.gg** (`https://mint.gg/free-3d-models/<slug>`, CC0 1.0):
 | `cherry-blossom-tree.glb` | `cherry-blossom-tree` | Wutong grove of the Fenghuang |
 | `pine-tree.glb` | `pine-tree` | Reserved for close-up mountain pines |
 | `chinese-dragon.glb` | `chinese-dragon` | Yunhe Long, the celestial dragon of Spiritual Mountain |
-| `peacock.glb` | `peacock` | Wutong Fenghuang (tinted vermilion/gold silhouette — interim model; see note below) |
+| `peacock.glb` | `peacock` | Not used by the game any more (kept in `assets/models/` for reference; the Fenghuang is now procedural) |
 | `red-crowned-crane.glb` | `red-crowned-crane` | Spirit crane flock of Spiritual Mountain |
 | `koi-fish.glb` | `koi-fish` | Underworld spirit koi and astral koi |
 
@@ -38,6 +38,24 @@ From **Grab3D** (`https://grab3d.com/models/props/wish-sky-lantern`, CC0 1.0):
 
 Note: the models' embedded textures were downscaled (512 px base colour, 256 px normal, 128 px
 ORM) by `godot/tools/shrink_glb.py` so the exported web build stays small. Mesh data is unchanged.
+
+## Procedural content (original, no external licence)
+
+Everything below is generated in code at runtime or build time; no external assets are used.
+
+- **Wutong Fenghuang** (`scripts/sky_life.gd`, built with `scripts/mesh_kit.gd`): a vermilion-and-gold
+  firebird with a crested head, two nine-feather wing fans and six tail plumes with gold eyes.
+  It replaces the earlier tinted peacock silhouette.
+- **Stage vignettes and roadside life** (`scripts/realm_life.gd`): low-poly vertex-coloured figures
+  (villagers, farmers, Shendaoist preacher and listeners, Jade Sect disciples, yao spirit-beasts,
+  xiandao and modao adepts, lantern bearers, boatmen, scholars, celestial host and guards), props,
+  banners and soul-flame beacons, ported from the original `src/game/realmLife.ts` and
+  `src/game/livingWorld.ts` layouts.
+- **Audio** (`scripts/audio_synth.gd`, `scripts/audio_director.gd`): all sound is synthesised as
+  16-bit mono PCM at startup — five 4-second looping ambience beds (one per realm), footsteps,
+  jump, land, dash, Spirit Pulse, relic chime, breakthrough swell, realm gong, updraft, Qi Glide
+  wind loop and ascension hymn. No audio files are shipped and no audio licences apply.
+- **Banner cloth shader** (`shaders/banner.gdshader`): vertex-wave cloth for stage banners.
 
 ## Fonts (SIL Open Font License 1.1)
 

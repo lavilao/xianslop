@@ -29,6 +29,8 @@ func _initialize() -> void:
 	test_cloud_palace()
 	test_sky_life()
 	test_simulation()
+	test_realm_life()
+	test_audio()
 	test_models()
 	print("TESTS_PASSED=%d TESTS_FAILED=%d" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
@@ -194,6 +196,26 @@ func test_sky_life() -> void:
 			check(st["y"] >= WorldData.ground_height_at(st["x"], st["z"]) + WorldData.FENGHUANG_TERRAIN_CLEARANCE - 0.05, "fenghuang clearance at t=%d" % i)
 
 
+	# Procedural vermilion phoenix (replaces the interim tinted peacock).
+	var sky := SkyLife.new()
+	get_root().add_child(sky)
+	sky.setup()
+	check(sky.fenghuang_body != null and sky.fenghuang_head != null, "fenghuang has a procedural body and head")
+	check(sky.fenghuang_wing_r != null and sky.fenghuang_wing_l != null, "fenghuang has two procedural wings")
+	check(sky.fenghuang_tails.size() == 6, "fenghuang has six tail plumes")
+	sky.update(5.0, 430.0, Vector3.ZERO)
+	var perched_ang: float = sky.fenghuang_wing_r.rotation.z
+	var perched_y: float = sky.fenghuang_holder.position.y
+	sky.update(float(fh["perched_seconds"]) + float(fh["flight_seconds"]) * 0.5, 430.0, Vector3.ZERO)
+	var flight_ang: float = sky.fenghuang_wing_r.rotation.z
+	check(absf(perched_ang - flight_ang) > 0.3, "fenghuang folds its wings perched and spreads them in flight (%.2f vs %.2f)" % [perched_ang, flight_ang])
+	check(sky.fenghuang_holder.visible and sky.fenghuang_holder.position.y > perched_y + 3.0, "fenghuang climbs when flying")
+	var perch_visible := WorldData.sky_habitat_in_view(fh, 430.0)
+	check(perch_visible, "fenghuang habitat in view from its grove")
+	get_root().remove_child(sky)
+	sky.free()
+
+
 func _mk_playing(z: Variant = null) -> SimState:
 	return SimState.new("playing", 0, z)
 
@@ -329,6 +351,157 @@ func test_simulation() -> void:
 
 func sim_speed(s: SimState) -> float:
 	return sqrt(s.vx * s.vx + s.vz * s.vz)
+
+
+func test_realm_life() -> void:
+	var rl := RealmLife.new()
+	get_root().add_child(rl)
+	rl.setup()
+	var rep: Array = rl.pad_report()
+	check(rep.size() == 15, "realm life builds all 15 stage scenes")
+	var pad_by_id: Dictionary = {}
+	for pad in WorldData.STAGE_PADS:
+		var key := "%.2f|%.2f" % [pad["x"], pad["z"]]
+		pad_by_id[key] = pad
+	# Every pad has figures and motion kinds.
+	for r in rep:
+		var id: String = r["id"]
+		check(int(r["figures"]) >= 1, "stage %s has figures (%d)" % [id, int(r["figures"])])
+		check((r["kinds"] as Array).size() >= 1, "stage %s has motion" % id)
+		var key2 := "%.2f|%.2f" % [float(r["x"]), float(r["z"])]
+		check(pad_by_id.has(key2), "stage %s sits on its stage pad" % id)
+		if pad_by_id.has(key2):
+			check_near(float(r["y"]), float(pad_by_id[key2]["y"]), 0.06, "stage %s stands on the flat pad" % id)
+	# Scene content per pad (mirrors src/game/realmLife.ts).
+	check(rl.pad_figures("mortal-fields") == 4, "four farmers at mortal-fields")
+	check(rl.pad_figures("mortal-sermon") == 8, "preacher and seven listeners at mortal-sermon")
+	check(rl.pad_figures("spirit-drill") == 9, "nine disciples at spirit-drill")
+	check(rl.pad_figures("spirit-yao") == 4, "two yao beasts and two cultivators at spirit-yao")
+	check(rl.pad_figures("xuan-standoff") == 8, "four xiandao and four modao at xuan-standoff")
+	check(rl.pad_figures("xuan-ferry") == 5, "four lantern bearers and boatman at xuan-ferry")
+	check(rl.pad_figures("immortal-kneel") == 6, "five kneelers and mourner at immortal-kneel")
+	check(rl.pad_figures("divine-sermon") == 10, "preacher and nine listeners at divine-sermon")
+	check(rl.pad_figures("divine-procession") == 5, "five figures at divine-procession")
+	var kinds_ok := true
+	for r in rep:
+		var id2: String = r["id"]
+		var want := ""
+		if id2 == "mortal-fields": want = "chop"
+		if id2 == "spirit-drill": want = "lunge"
+		if id2 == "xuan-standoff": want = "point"
+		if id2 == "xuan-ferry": want = "walk"
+		if id2 == "immortal-kneel" or id2 == "mortal-sermon": want = "kneel"
+		if want != "" and not (r["kinds"] as Array).has(want):
+			kinds_ok = false
+			print("    pad %s missing kind %s (%s)" % [id2, want, str(r["kinds"])])
+	check(kinds_ok, "expected motion kinds are staged on the key pads")
+	# Roadside life counts (src/game/livingWorld.ts).
+	check(rl._walkers.size() == 8, "eight roadside villagers on chores (got %d)" % rl._walkers.size())
+	check(rl._duels.size() == 10, "ten roadside duels: four yao skirmishes + six xian/modao duels (got %d)" % rl._duels.size())
+	check(rl._boats.size() == 4, "four soul-ferry boats in the Yellow Springs (got %d)" % rl._boats.size())
+	check(rl._beacons.size() == 5, "five soul-flame beacons mark the story ruins")
+	check(rl._motes.size() >= 50, "vignette motes present (%d)" % rl._motes.size())
+	check(rl._crowds.size() >= 20, "crowds: 15 pad crowds + 2 sect formations + extras (%d)" % rl._crowds.size())
+	# Every stage pad has a father than 0 ground clearance for its figures: figures are inside 12 m of the pad centre.
+	# Motion: lunge crowd transforms change over time.
+	var moved := false
+	for c in rl._crowds:
+		if c["kind"] == "lunge" and absf(float(c["z"]) - 259.5) < 1.0:
+			rl.update(0.0, float(c["z"]))
+			var tr0: Transform3D = c["sample"]
+			rl.update(1.3, float(c["z"]))
+			var tr1: Transform3D = c["sample"]
+			moved = tr0.origin.distance_to(tr1.origin) > 0.02 or absf(tr0.basis.x.x - tr1.basis.x.x) > 0.01
+			break
+	check(moved, "stage figures move over time")
+	# Distance culling: near pads visible, far pads hidden.
+	rl.update(0.5, 507.5)
+	var near_visible := 0
+	var far_hidden := 0
+	for p2 in rl._pads:
+		var root: Node3D = p2["root"]
+		if absf(float(p2["z"]) - 507.5) < 20.0 and root.visible:
+			near_visible += 1
+		if absf(float(p2["z"]) - 507.5) > 230.0 and not root.visible:
+			far_hidden += 1
+	check(near_visible == 3, "mortal pads visible from the mortal valley (%d)" % near_visible)
+	check(far_hidden == 12, "distant realm pads culled (%d)" % far_hidden)
+	var near_ids: Array = rl.near_pad_ids(507.5)
+	check(near_ids.size() == 3 and near_ids.has("mortal-sermon"), "near_pad_ids reports the three mortal scenes")
+	check(rl.near_pad_ids(-664.5).has("divine-throne-ruin"), "near_pad_ids reports the divine scenes")
+	# Duel motion: fighters circle and the bolt moves.
+	rl.update(0.0, -136.5)
+	var d0: Dictionary = rl._duels[5]
+	var a0: Vector3 = (d0["a"] as Node3D).position
+	rl.update(1.7, -136.5)
+	var a1: Vector3 = (d0["a"] as Node3D).position
+	check(a0.distance_to(a1) > 0.5, "duel fighters circle over time")
+	check(Vector2(a0.x - a1.x, a0.z - a1.z).length() < 5.5, "duel fighters stay near their arena")
+	# Ferry boat motion.
+	var b0: Vector3 = (rl._boats[0]["node"] as Node3D).position
+	rl.update(3.4, -136.5)
+	var b1: Vector3 = (rl._boats[0]["node"] as Node3D).position
+	check((rl._boats[0]["node"] as Node3D).visible, "ferry boats visible from Xuan Abyss")
+	check(absf(b1.z - b0.z) > 1.0, "ferry boats glide along the Yellow Springs")
+	get_root().remove_child(rl)
+	rl.free()
+
+
+func test_audio() -> void:
+	# Ambience beds: one per realm, loopable, distinct and audible.
+	var first_by_realm: Array = []
+	for i in 5:
+		var amb: PackedFloat32Array = AudioSynth.ambience(i)
+		check(amb.size() == int(AudioSynth.LOOP_SECONDS * AudioSynth.RATE), "ambience %d length" % i)
+		var peak := 0.0
+		var energy := 0.0
+		for k in range(0, amb.size(), 7):
+			peak = maxf(peak, absf(amb[k]))
+			energy += amb[k] * amb[k]
+		check(peak > 0.2 and peak <= 1.0, "ambience %d level (%.2f)" % [i, peak])
+		check(energy > 0.5, "ambience %d not silent" % i)
+		var seam := absf(amb[amb.size() - 1] - amb[0])
+		check(seam < 0.3, "ambience %d loops without a click (%.3f)" % [i, seam])
+		var distinct := true
+		for prev in first_by_realm:
+			if absf(float(prev) - amb[1000]) < 0.0002:
+				distinct = false
+		check(distinct, "ambience %d differs from earlier realms" % i)
+		first_by_realm.append(amb[1000])
+	# Event one-shots.
+	check(AudioDirector.SFX_NAMES.size() == 11, "eleven event sounds defined")
+	for nm in AudioDirector.SFX_NAMES:
+		var buf: PackedFloat32Array = AudioSynth.sfx(String(nm))
+		var dur := float(buf.size()) / float(AudioSynth.RATE)
+		check(dur > 0.08 and dur < 4.0, "sfx %s duration %.2f s" % [nm, dur])
+		var pk := 0.0
+		for k in range(0, buf.size(), 3):
+			pk = maxf(pk, absf(buf[k]))
+		check(pk > 0.15 and pk <= 1.0, "sfx %s level %.2f" % [nm, pk])
+	# Stream wrapper: loops and one-shots.
+	var wav_one: AudioStreamWAV = AudioSynth.stream(AudioSynth.sfx("relic"), false)
+	check(wav_one.loop_mode == AudioStreamWAV.LOOP_DISABLED, "one-shot stream does not loop")
+	check(wav_one.format == AudioStreamWAV.FORMAT_16_BITS and wav_one.mix_rate == AudioSynth.RATE, "stream is 16-bit mono at synth rate")
+	var wav_loop: AudioStreamWAV = AudioSynth.stream(AudioSynth.ambience(0), true)
+	check(wav_loop.loop_mode == AudioStreamWAV.LOOP_FORWARD, "ambience stream loops forward")
+	check(wav_loop.loop_end == wav_loop.data.size() / 2, "loop covers the whole buffer")
+	# Director: setup, mute toggle on the Master bus, blend update.
+	var ad := AudioDirector.new()
+	get_root().add_child(ad)
+	ad.setup()
+	check(not ad.muted and not AudioServer.is_bus_mute(0), "audio starts unmuted")
+	ad.set_muted(true)
+	check(ad.muted and AudioServer.is_bus_mute(0), "mute toggles the Master bus")
+	ad.play("relic")
+	check(ad.debug()["muted"] == true, "muted state reported in debug")
+	ad.set_muted(false)
+	check(not ad.muted and not AudioServer.is_bus_mute(0), "unmute restores the Master bus")
+	for i in 30:
+		ad.update(0.05, WorldData.get_realm_blend_at_z(400.0), false, false)
+	var dbg: Dictionary = ad.debug()
+	check(dbg.has("ambient_realms") and dbg.has("muted") and dbg.has("master_muted"), "audio debug info present")
+	get_root().remove_child(ad)
+	ad.free()
 
 
 func test_models() -> void:
