@@ -1,0 +1,551 @@
+class_name WorldData
+extends RefCounted
+## Deterministic world model for Soulstream: Five Realms.
+## Ported from the original src/game/worldData.ts + skyLifeData.ts so the
+## Godot game keeps the same geography, lore seeds and coordinates.
+
+const WORLD_Z_MAX := 560.0
+const WORLD_Z_MIN := -860.0
+const APEX_ALTAR_Z := -840.0
+const APEX_ALTAR_X := 0.0
+const APEX_ALTAR_RADIUS := 8.5
+const CAMERA_DIST := 9.5
+
+const CLOUD_PALACE_Z := 40.0
+const CLOUD_PALACE_OFFSET := 55.0
+const CLOUD_PALACE_PEAK_HEIGHT := 48.0
+
+const CULTIVATION_STAGES: Array = [
+	{"index": 0, "name": "Qi Gathering", "chinese": "炼气期", "speed_bonus": 0.0, "qi_bonus": 0.0,
+		"description": "Drawing first breaths of spiritual qi along the mortal road"},
+	{"index": 1, "name": "Foundation Establishment", "chinese": "筑基期", "speed_bonus": 0.9, "qi_bonus": 20.0,
+		"description": "Anchoring a jade dao foundation amidst mountain sect mists"},
+	{"index": 2, "name": "Golden Core", "chinese": "金丹期", "speed_bonus": 1.8, "qi_bonus": 45.0,
+		"description": "Condensing an unbreakable golden elixir above the Xuan Abyss"},
+	{"index": 3, "name": "Nascent Soul", "chinese": "元婴期", "speed_bonus": 2.7, "qi_bonus": 75.0,
+		"description": "Shedding mortal gravity to walk among shattered stars and dead gods"},
+	{"index": 4, "name": "Soul Formation", "chinese": "化神期", "speed_bonus": 3.5, "qi_bonus": 110.0,
+		"description": "Resonating with shattered heavenly laws across the cosmic void"},
+	{"index": 5, "name": "Dao Integration", "chinese": "合道期", "speed_bonus": 4.2, "qi_bonus": 150.0,
+		"description": "Merging breath and spirit with the eternal Soulstream"},
+	{"index": 6, "name": "Almighty Sovereign", "chinese": "神庭至尊", "speed_bonus": 4.8, "qi_bonus": 200.0,
+		"description": "Crowned atop the Divine Apex above heavens, abyss, and cosmos"},
+]
+
+const REALMS: Array = [
+	{
+		"id": "mortal", "index": 0, "name": "Mortal Valley", "chinese_title": "凡尘落村",
+		"cultivation_rank": "Qi Gathering · 炼气期", "z_start": 560.0, "z_end": 280.0,
+		"sky_top": Color("#1c3f78"), "sky_horizon": Color("#ffbe6a"),
+		"fog_color": Color("#f0b27c"), "fog_density": 0.0011,
+		"sun_color": Color("#ffd7a4"), "sun_intensity": 2.55,
+		"hemi_sky": Color("#9fb9dd"), "hemi_ground": Color("#7a5b3c"), "hemi_intensity": 0.95,
+		"stream_color_a": Color("#7ef9e0"), "stream_color_b": Color("#f7d87c"),
+		"accent": Color("#e8b86d"), "star_visibility": 0.0, "space_mix": 0.0, "sun_elevation": 0.2,
+		"subtitle": "Mortals toil beneath Shendaoist shrines at dusk",
+		"ground_a": Color("#5a4630"), "ground_b": Color("#b08a58"), "rock_color": Color("#6d5a44"),
+		"mist_opacity": 1.0,
+	},
+	{
+		"id": "spiritual", "index": 1, "name": "Spiritual Mountain", "chinese_title": "灵山宗门",
+		"cultivation_rank": "Foundation Establishment · 筑基期", "z_start": 280.0, "z_end": 0.0,
+		"sky_top": Color("#1e5c80"), "sky_horizon": Color("#f7d6a2"),
+		"fog_color": Color("#93c2ae"), "fog_density": 0.0013,
+		"sun_color": Color("#fff0d4"), "sun_intensity": 2.25,
+		"hemi_sky": Color("#a6ddcb"), "hemi_ground": Color("#3b5747"), "hemi_intensity": 0.92,
+		"stream_color_a": Color("#5cffc8"), "stream_color_b": Color("#74d7ff"),
+		"accent": Color("#5eead4"), "star_visibility": 0.0, "space_mix": 0.0, "sun_elevation": 0.3,
+		"subtitle": "Jade sects drill disciples while Yao prowlers clash at the ridge",
+		"ground_a": Color("#2a4038"), "ground_b": Color("#6b8163"), "rock_color": Color("#3a5448"),
+		"mist_opacity": 1.0,
+	},
+	{
+		"id": "xuan", "index": 2, "name": "Xuan Abyss & Underworld", "chinese_title": "玄渊黄泉",
+		"cultivation_rank": "Golden Core · 金丹期", "z_start": 0.0, "z_end": -280.0,
+		"sky_top": Color("#07091c"), "sky_horizon": Color("#4b3f78"),
+		"fog_color": Color("#1b1c38"), "fog_density": 0.0024,
+		"sun_color": Color("#b9c6ff"), "sun_intensity": 2.0,
+		"hemi_sky": Color("#7f86d8"), "hemi_ground": Color("#2e1226"), "hemi_intensity": 0.8,
+		"stream_color_a": Color("#7b9cff"), "stream_color_b": Color("#e08cff"),
+		"accent": Color("#818cf8"), "star_visibility": 0.68, "space_mix": 0.25, "sun_elevation": 0.16,
+		"subtitle": "Xiandao and Modao duel above Yellow Springs and the Abyssal Rift",
+		"ground_a": Color("#221d3a"), "ground_b": Color("#473c68"), "rock_color": Color("#2c2648"),
+		"mist_opacity": 0.55,
+	},
+	{
+		"id": "immortal", "index": 3, "name": "Shattered Immortal Cosmos", "chinese_title": "太虚残仙",
+		"cultivation_rank": "Nascent Soul · 元婴期", "z_start": -280.0, "z_end": -560.0,
+		"sky_top": Color("#01020a"), "sky_horizon": Color("#0c1730"),
+		"fog_color": Color("#03040b"), "fog_density": 0.00035,
+		"sun_color": Color("#cfdcff"), "sun_intensity": 1.2,
+		"hemi_sky": Color("#8ea8ff"), "hemi_ground": Color("#3a2650"), "hemi_intensity": 0.62,
+		"stream_color_a": Color("#ffe58f"), "stream_color_b": Color("#7af7ff"),
+		"accent": Color("#fbbf24"), "star_visibility": 1.0, "space_mix": 1.0, "sun_elevation": 0.42,
+		"subtitle": "Ruined palaces adrift in outer space amidst slain Demon Gods",
+		"ground_a": Color("#2a2548"), "ground_b": Color("#5a4f86"), "rock_color": Color("#3a3560"),
+		"mist_opacity": 0.0,
+	},
+	{
+		"id": "divine", "index": 4, "name": "Divine Apex", "chinese_title": "九霄神庭",
+		"cultivation_rank": "Dao Integration · 合道期", "z_start": -560.0, "z_end": -860.0,
+		"sky_top": Color("#0b0824"), "sky_horizon": Color("#f6d29c"),
+		"fog_color": Color("#6f5f8a"), "fog_density": 0.0012,
+		"sun_color": Color("#fff7de"), "sun_intensity": 2.35,
+		"hemi_sky": Color("#e8d4ff"), "hemi_ground": Color("#5d4a68"), "hemi_intensity": 0.8,
+		"stream_color_a": Color("#fff3b0"), "stream_color_b": Color("#d8a6ff"),
+		"accent": Color("#fde68a"), "star_visibility": 0.96, "space_mix": 0.78, "sun_elevation": 0.56,
+		"subtitle": "Heavenly colonnade crowning the cosmos, abyss, and mortal dust",
+		"ground_a": Color("#4a3c5e"), "ground_b": Color("#b39a86"), "rock_color": Color("#5a4a6a"),
+		"mist_opacity": 0.8,
+	},
+]
+
+const SPUR_TRAILS: Array = [
+	{"z": 470.0, "side": -1.0, "length": 26.0, "seed": 0.7},
+	{"z": 396.0, "side": 1.0, "length": 30.0, "seed": 1.9},
+	{"z": 236.0, "side": -1.0, "length": 24.0, "seed": 3.1},
+	{"z": 128.0, "side": 1.0, "length": 30.0, "seed": 4.3},
+	{"z": -62.0, "side": 1.0, "length": 26.0, "seed": 5.6},
+	{"z": -198.0, "side": -1.0, "length": 28.0, "seed": 6.9},
+	{"z": -360.0, "side": 1.0, "length": 24.0, "seed": 8.2},
+	{"z": -650.0, "side": -1.0, "length": 26.0, "seed": 9.4},
+	{"z": -742.0, "side": 1.0, "length": 24.0, "seed": 10.8},
+]
+
+const VIGNETTE_ANCHOR_Z := {
+	"mortal": 520.0, "spirit": 272.0, "xuan": -124.0, "immortal": -300.0, "divine": -652.0,
+}
+
+const STAGE_PLAN: Array = [
+	["mortal-bell-ruin", 8.0], ["mortal-fields", 26.0], ["mortal-sermon", 38.0],
+	["spirit-gate-ruin", 8.0], ["spirit-drill", 26.0], ["spirit-yao", 38.0],
+	["xuan-gate-ruin", 38.0], ["xuan-standoff", 8.0], ["xuan-ferry", 26.0],
+	["immortal-gate-ruin", 8.0], ["immortal-kneel", 26.0], ["immortal-scholar", 38.0],
+	["divine-throne-ruin", 8.0], ["divine-sermon", 26.0], ["divine-procession", 38.0],
+]
+
+const SKY_HABITATS: Array = [
+	{
+		"kind": "long", "id": "yunhe-long", "name": "Yunhe Long", "chinese": "云河蛟龙",
+		"realm_index": 1, "z_start": 248.0, "z_end": 42.0, "cycle_seconds": 150.0,
+		"crossing_seconds": 66.0, "clearance_low": 12.0, "clearance_high": 20.0,
+		"sway": 16.0, "segments": 46, "segment_spacing": 1.55, "body_radius": 2.05,
+	},
+	{
+		"kind": "fenghuang", "id": "wutong-fenghuang", "name": "Wutong Fenghuang", "chinese": "梧桐凤凰",
+		"realm_index": 0, "grove_z": 430.0, "grove_side": -1.0, "grove_offset": 55.0,
+		"perch_height": 10.0, "cycle_seconds": 104.0, "perched_seconds": 30.0,
+		"flight_seconds": 48.0, "soar_reach": 40.0, "soar_height": 15.0,
+	},
+]
+
+const FENGHUANG_TERRAIN_CLEARANCE := 7.0
+
+const SKY_ISLANDS: Array = [
+	{"ox": -37.0, "oy": 34.0, "oz": 32.0, "scale": 1.2, "speed": 0.22, "phase": 0.4},
+	{"ox": 42.0, "oy": 48.0, "oz": 8.0, "scale": 0.95, "speed": 0.17, "phase": 2.1},
+	{"ox": 14.0, "oy": 60.0, "oz": -18.0, "scale": 0.72, "speed": 0.2, "phase": 4.3},
+]
+
+static var VIGNETTE_SPOTS: Array = _build_vignette_spots()
+static var STAGE_PADS: Array = _build_stage_pads()
+static var RELIC_SECRETS: Array = _build_relics()
+static var SPIRIT_UPDRAFTS: Array = _build_updrafts()
+static var CLOUD_PALACE: Dictionary = _build_cloud_palace()
+
+# ---------------------------------------------------------------------------
+# Construction helpers
+# ---------------------------------------------------------------------------
+
+static func _build_vignette_spots() -> Array:
+	var out: Array = []
+	for entry in STAGE_PLAN:
+		var id: String = entry[0]
+		var prefix := id.split("-")[0]
+		var anchor_z: float = VIGNETTE_ANCHOR_Z.get(prefix, 0.0)
+		var angle := deg_to_rad(float(entry[1]))
+		out.append({
+			"id": id, "z": anchor_z + CAMERA_DIST - 22.0, "side": 1.0,
+			"offset": absf(tan(angle) * 22.0), "radius": 40.0,
+		})
+	return out
+
+static func vignette_anchor_x(spot_id: String, fallback_z: float) -> float:
+	var prefix := spot_id.split("-")[0]
+	var anchor_z: float = VIGNETTE_ANCHOR_Z.get(prefix, fallback_z)
+	return path_center_x(anchor_z)
+
+static func _build_stage_pads() -> Array:
+	var out: Array = []
+	for s in VIGNETTE_SPOTS:
+		var prefix: String = String(s["id"]).split("-")[0]
+		var anchor_z: float = VIGNETTE_ANCHOR_Z.get(prefix, s["z"])
+		out.append({
+			"x": vignette_anchor_x(s["id"], s["z"]) + float(s["side"]) * float(s["offset"]),
+			"z": s["z"],
+			"y": base_elevation_at_z(anchor_z) + 0.05,
+		})
+	return out
+
+static func _build_relics() -> Array:
+	return [
+		{"id": "mortal-hearth", "realm_index": 0, "title": "Shendao Incense Altar",
+			"inscription": "Villagers tend the harvest lanterns and bow to the Shendaoist herald, trading mortal grain for a spark of peaceful longevity.",
+			"x": path_center_x(524.0) - 9.5, "z": 524.0},
+		{"id": "mortal-spear", "realm_index": 0, "title": "Broken Plough & Spear",
+			"inscription": "When spiritual qi first surged through this valley, iron ploughs rusted beside ancient spears—reminding farmers of an older war.",
+			"x": path_center_x(420.0) + 10.5, "z": 420.0},
+		{"id": "mortal-stele", "realm_index": 0, "title": "Shendaoist Wayfarer Stele",
+			"inscription": "To step from Qi Gathering to Foundation Establishment, shed earthly haste; every lantern above marks a sect elder who walked before.",
+			"x": path_center_x(322.0) - 8.5, "z": 322.0},
+		{"id": "spiritual-slip", "realm_index": 1, "title": "Outer Gate Sword Manual",
+			"inscription": "Three thousand Jade Sect disciples drill in unison beneath the bamboo canopy, honing sword-qi before the mountain beasts descend.",
+			"x": path_center_x(236.0) + 10.0, "z": 236.0},
+		{"id": "spiritual-array", "realm_index": 1, "title": "Yao-Bane Boundary Array",
+			"inscription": "Ancient Yao spirit-beasts surge from the untamed peaks; sect cultivators hold the jade formations day and night to guard the pass.",
+			"x": path_center_x(142.0) - 11.2, "z": 142.0},
+		{"id": "spiritual-spring", "realm_index": 1, "title": "Nine-Turn Core Basin",
+			"inscription": "Pure mountain qi condenses here to temper the Golden Core, before the road plunges toward the Xuan Abyss.",
+			"x": path_center_x(48.0) + 9.5, "z": 48.0},
+		{"id": "xuan-hilt", "realm_index": 2, "title": "Sword-Tomb of the Two Paths",
+			"inscription": "For ten millennia Xiandaoists and Modaoists bled across these obsidian ridges; their fallen banners still crackle with rival qi.",
+			"x": path_center_x(-46.0) - 10.5, "z": -46.0},
+		{"id": "xuan-tome", "realm_index": 2, "title": "Ledger of the Yellow Springs",
+			"inscription": "Peer past the eastern cliff: the River of Yellow Springs winds beneath Naihe Bridge, ferrying unquiet souls across the Underworld.",
+			"x": path_center_x(-140.0) + 11.0, "z": -140.0},
+		{"id": "xuan-dial", "realm_index": 2, "title": "Seal of the Abyssal Maw",
+			"inscription": "Below the western chasm yawns the Demon Abyss—cracked open when a fallen star pierced the world and shattered the sky ladder.",
+			"x": path_center_x(-236.0) - 9.5, "z": -236.0},
+		{"id": "immortal-sandal", "realm_index": 3, "title": "Record of the Shattered Heavens",
+			"inscription": "The Immortal Realm was never a gentle cloudscape—it was a continent of jade palaces torn apart in outer space during the Godfall War.",
+			"x": path_center_x(-332.0) + 10.5, "z": -332.0},
+		{"id": "immortal-bell", "realm_index": 3, "title": "Eulogy of the Nine Sovereigns",
+			"inscription": "When Outer Demon Gods breached the astral dome, Nine Immortal Emperors shattered their own Nascent Souls to sever the titan corpses in void.",
+			"x": path_center_x(-424.0) - 10.8, "z": -424.0},
+		{"id": "immortal-lotus", "realm_index": 3, "title": "Spear-Bone of the Void Demon",
+			"inscription": "Look into the starfield: those drifting titan skulls and severed obsidian ribs still leak cold abyssal fire into the broken palaces.",
+			"x": path_center_x(-514.0) + 10.0, "z": -514.0},
+		{"id": "divine-crown", "realm_index": 4, "title": "Crown of the First Sovereign",
+			"inscription": "Above Mortal Dust, Spirit Sects, Underworld Springs, and Astral Ruins stands the Divine Court—waiting for one who comprehends all five.",
+			"x": path_center_x(-628.0) - 10.5, "z": -628.0},
+		{"id": "divine-chart", "realm_index": 4, "title": "Astrolabe of the Three Realms",
+			"inscription": "Heaven, Abyss, and Yellow Springs turn upon one wheel; neither Xian nor Mo alone could mend the sky without balance.",
+			"x": path_center_x(-720.0) + 10.5, "z": -720.0},
+		{"id": "divine-heart", "realm_index": 4, "title": "Heart of the Eternal Soulstream",
+			"inscription": "From Qi Gathering to Dao Integration, every soul that walked this pilgrimage became a star guiding those still climbing below.",
+			"x": path_center_x(-805.0), "z": -805.0},
+	]
+
+static func _build_updrafts() -> Array:
+	return [
+		{"id": "upd-1", "realm_index": 1, "x": path_center_x(215.0), "z": 215.0, "radius": 5.0, "height": 18.0, "lift_accel": 24.0},
+		{"id": "upd-2", "realm_index": 1, "x": path_center_x(122.0) + 1.0, "z": 122.0, "radius": 5.2, "height": 19.0, "lift_accel": 25.0},
+		{"id": "upd-3", "realm_index": 1, "x": path_center_x(28.0) - 1.0, "z": 28.0, "radius": 5.5, "height": 20.0, "lift_accel": 26.0},
+		{"id": "upd-4", "realm_index": 2, "x": path_center_x(-78.0) + 1.2, "z": -78.0, "radius": 5.5, "height": 22.0, "lift_accel": 27.0},
+		{"id": "upd-5", "realm_index": 2, "x": path_center_x(-175.0) - 1.0, "z": -175.0, "radius": 5.5, "height": 22.0, "lift_accel": 27.0},
+		{"id": "upd-6", "realm_index": 2, "x": path_center_x(-268.0), "z": -268.0, "radius": 6.0, "height": 24.0, "lift_accel": 28.0},
+		{"id": "upd-7", "realm_index": 3, "x": path_center_x(-322.0), "z": -322.0, "radius": 6.0, "height": 24.0, "lift_accel": 28.0},
+		{"id": "upd-8", "realm_index": 3, "x": path_center_x(-392.0) + 1.0, "z": -392.0, "radius": 6.0, "height": 25.0, "lift_accel": 29.0},
+		{"id": "upd-9", "realm_index": 3, "x": path_center_x(-468.0) - 1.0, "z": -468.0, "radius": 6.0, "height": 25.0, "lift_accel": 29.0},
+		{"id": "upd-10", "realm_index": 3, "x": path_center_x(-548.0), "z": -548.0, "radius": 6.5, "height": 26.0, "lift_accel": 30.0},
+		{"id": "upd-11", "realm_index": 4, "x": path_center_x(-660.0), "z": -660.0, "radius": 6.5, "height": 26.0, "lift_accel": 30.0},
+		{"id": "upd-12", "realm_index": 4, "x": path_center_x(-760.0), "z": -760.0, "radius": 6.5, "height": 26.0, "lift_accel": 30.0},
+	]
+
+static func _build_cloud_palace() -> Dictionary:
+	var px := path_center_x(CLOUD_PALACE_Z) + CLOUD_PALACE_OFFSET
+	var ground := ground_height_at(px, CLOUD_PALACE_Z)
+	return {
+		"x": px, "z": CLOUD_PALACE_Z, "ground_y": ground,
+		"peak_height": CLOUD_PALACE_PEAK_HEIGHT, "summit_y": ground + CLOUD_PALACE_PEAK_HEIGHT,
+		"offset_from_path": CLOUD_PALACE_OFFSET,
+	}
+
+# ---------------------------------------------------------------------------
+# Path, elevation, terrain
+# ---------------------------------------------------------------------------
+
+static func path_center_x(z: float) -> float:
+	if z >= 518.0:
+		var t: float = clampf((560.0 - z) / 42.0, 0.0, 1.0)
+		return sin(t * PI * 0.5) * 1.4
+	if z <= -792.0:
+		var t2: float = clampf((z + 860.0) / 68.0, 0.0, 1.0)
+		return sin(t2 * PI * 0.5) * 1.2 * t2
+	var wave1 := sin(z * 0.0105 + 0.6) * 31.0
+	var wave2 := cos(z * 0.0242 - 1.1) * 13.0
+	var wave3 := sin(z * 0.052 + 2.2) * 4.5
+	var end_fade_top: float = clampf((526.0 - z) / 36.0, 0.0, 1.0)
+	var end_fade_bot: float = clampf((z + 802.0) / 40.0, 0.0, 1.0)
+	return (wave1 + wave2 + wave3) * end_fade_top * end_fade_bot
+
+static func base_elevation_at_z(z: float) -> float:
+	var u: float = clampf((WORLD_Z_MAX - z) / (WORLD_Z_MAX - WORLD_Z_MIN), 0.0, 1.0)
+	var linear := u * 164.0
+	var terrace_ripple := sin(u * PI * 10.0) * 1.6 - cos(u * PI * 5.0) * 1.9
+	var spawn_flat: float = clampf((534.0 - z) / 44.0, 0.0, 1.0)
+	var apex_flat: float = clampf((z + 822.0) / 38.0, 0.0, 1.0)
+	var h := (linear + terrace_ripple) * spawn_flat
+	if z <= -824.0:
+		h = 165.0
+	elif apex_flat < 1.0:
+		h = h * apex_flat + 165.0 * (1.0 - apex_flat)
+	return maxf(0.0, h)
+
+static func _apply_stage_pad(x: float, z: float, h: float) -> float:
+	var best_y := 0.0
+	var best_t := 0.0
+	for pad in STAGE_PADS:
+		var dx: float = x - float(pad["x"])
+		var dz: float = z - float(pad["z"])
+		var d := sqrt(dx * dx + dz * dz)
+		if d > 15.0:
+			continue
+		var t: float = 1.0 if d <= 11.0 else 1.0 - (d - 11.0) / 4.0
+		if t > best_t:
+			best_t = t
+			best_y = pad["y"]
+	if best_t <= 0.0:
+		return h
+	var eased := best_t * best_t * (3.0 - 2.0 * best_t)
+	return h * (1.0 - eased) + best_y * eased
+
+static func ground_height_at(x: float, z: float) -> float:
+	var cx := path_center_x(z)
+	var dx := absf(x - cx)
+	var base_y := base_elevation_at_z(z)
+
+	# Immortal realm: floating island shelf, abyss outside it.
+	if z < -286.0 and z > -556.0:
+		var island_width := 15.8 + sin(z * 0.085) * 3.5
+		if dx <= island_width:
+			var edge_drop := maxf(0.0, dx - 9.2) * 0.12
+			var micro := sin(x * 0.22) * cos(z * 0.22) * 0.28 * clampf((dx - 4.0) / 6.0, 0.0, 1.0)
+			return _apply_stage_pad(x, z, base_y - edge_drop + micro)
+		return _apply_stage_pad(x, z, base_y - 16.0 - (dx - island_width) * 0.85)
+
+	# Xuan Abyss: flanking chasms below the road shelf.
+	if z < -4.0 and z > -276.0 and dx > 14.5:
+		var abyss_drop := minf(28.0, (dx - 14.5) * 1.55)
+		var jag := sin(x * 0.24 + z * 0.14) * 1.6
+		return _apply_stage_pad(x, z, base_y - abyss_drop + jag)
+
+	var off_path: float = maxf(0.0, dx - 8.4)
+	var ridge_blend := minf(1.0, off_path / 20.0)
+	var ridge_height := (
+		sin(x * 0.07 + z * 0.028) * 5.2
+		+ cos(x * 0.13 - z * 0.05) * 3.1
+		+ pow(off_path * 0.14, 1.35) * 1.45
+	) * ridge_blend
+	var gentle_pocket: float = clampf((dx - 16.0) / 22.0, 0.0, 1.0)
+	var soft_side: float = (
+		sin(x * 0.16 + z * 0.09) * 0.75 + off_path * 0.08
+	) * minf(1.0, off_path / 5.0) * (1.0 - gentle_pocket)
+	var h := base_y + soft_side + ridge_height * gentle_pocket
+
+	# Carve side trails into the hillside so each detour is walkable.
+	for spur in SPUR_TRAILS:
+		var sz: float = spur["z"]
+		if absf(z - sz) > 9.0:
+			continue
+		if dx < 7.4:
+			continue
+		if signf(x - cx) != float(spur["side"]):
+			continue
+		var u: float = minf(1.0, (dx - 8.4) / float(spur["length"]))
+		var centre_z: float = sz + sin(u * 2.6 + float(spur["seed"])) * 3.0
+		var w: float = 1.0 - _smooth01((absf(z - centre_z) - 3.2) / 4.6)
+		if w <= 0.01:
+			continue
+		var target := base_elevation_at_z(sz) + u * u * 1.2
+		h = h * (1.0 - w) + target * w
+
+	return _apply_stage_pad(x, z, h)
+
+static func _smooth01(v: float) -> float:
+	var t: float = clampf(v, 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+static func is_vignette_clear(x: float, z: float) -> bool:
+	for spot in VIGNETTE_SPOTS:
+		var sz: float = spot["z"]
+		if absf(z - sz) > float(spot["radius"]) + 2.0:
+			continue
+		var cx := vignette_anchor_x(spot["id"], sz) + float(spot["side"]) * float(spot["offset"])
+		var dx := x - cx
+		var dz := z - sz
+		if dx * dx + dz * dz < float(spot["radius"]) * float(spot["radius"]):
+			return true
+	return false
+
+static func is_on_spur(x: float, z: float, margin := 4.2) -> bool:
+	for spur in SPUR_TRAILS:
+		var sz: float = spur["z"]
+		if absf(z - sz) > 10.0:
+			continue
+		var cx := path_center_x(sz)
+		if signf(x - cx) != float(spur["side"]):
+			continue
+		var dx := absf(x - cx)
+		if dx < 7.5 or dx > 8.4 + float(spur["length"]) + 6.0:
+			continue
+		var u: float = minf(1.0, (dx - 8.4) / float(spur["length"]))
+		var centre_z: float = sz + sin(u * 2.6 + float(spur["seed"])) * 3.0
+		if absf(z - centre_z) < margin:
+			return true
+	return false
+
+static func spur_point_at(spur: Dictionary, u: float) -> Vector3:
+	var t: float = clampf(u, 0.0, 1.0)
+	var z: float = float(spur["z"]) + sin(t * 2.6 + float(spur["seed"])) * 3.0
+	var x: float = path_center_x(spur["z"]) + float(spur["side"]) * (8.4 + t * float(spur["length"]))
+	var y: float = base_elevation_at_z(spur["z"]) + t * t * 1.2
+	return Vector3(x, y, z)
+
+static func build_soul_stream_waypoints() -> Array:
+	var pts: Array = []
+	var z := 552.0
+	while z >= -844.0:
+		var cx := path_center_x(z)
+		var side_drift := 4.1 + sin(z * 0.045 + 0.6) * 1.7
+		var sx := cx + side_drift
+		var ground_y := ground_height_at(sx, z)
+		var arch := 1.35 + sin(z * 0.05) * 0.38
+		pts.append(Vector3(sx, ground_y + arch, z))
+		z -= 12.0
+	var apex_y := ground_height_at(APEX_ALTAR_X, APEX_ALTAR_Z)
+	pts.append(Vector3(APEX_ALTAR_X, apex_y + 7.5, APEX_ALTAR_Z))
+	pts.append(Vector3(APEX_ALTAR_X, apex_y + 22.0, APEX_ALTAR_Z - 3.0))
+	return pts
+
+static func get_realm_index_at_z(z: float) -> int:
+	for i in REALMS.size():
+		if z >= float(REALMS[i]["z_end"]):
+			return i
+	return REALMS.size() - 1
+
+static func get_realm_blend_at_z(z: float) -> Dictionary:
+	var idx := get_realm_index_at_z(z)
+	var current: Dictionary = REALMS[idx]
+	if idx == REALMS.size() - 1:
+		return {"a": current, "b": current, "t": 0.0}
+	var next: Dictionary = REALMS[idx + 1]
+	var transition_band := 38.0
+	var dist_to_end := z - float(current["z_end"])
+	if dist_to_end < transition_band:
+		var raw_t: float = clampf(1.0 - dist_to_end / transition_band, 0.0, 1.0)
+		return {"a": current, "b": next, "t": raw_t * raw_t * (3.0 - 2.0 * raw_t)}
+	return {"a": current, "b": current, "t": 0.0}
+
+static func distance_to_soul_stream_path(x: float, z: float) -> float:
+	var clamped_z := clampf(z, WORLD_Z_MIN, WORLD_Z_MAX)
+	return absf(x - path_center_x(clamped_z))
+
+static func resolve_cultivation_stage(highest_realm: int, discovered_count: int, current_z: float, ascended: bool) -> Dictionary:
+	if ascended:
+		return CULTIVATION_STAGES[6]
+	if highest_realm >= 4:
+		return CULTIVATION_STAGES[5]
+	if highest_realm >= 3 and (current_z <= -420.0 or discovered_count >= 11):
+		return CULTIVATION_STAGES[4]
+	if highest_realm >= 3 or discovered_count >= 9:
+		return CULTIVATION_STAGES[3]
+	if highest_realm >= 2 or discovered_count >= 6:
+		return CULTIVATION_STAGES[2]
+	if highest_realm >= 1 or discovered_count >= 3:
+		return CULTIVATION_STAGES[1]
+	return CULTIVATION_STAGES[0]
+
+# ---------------------------------------------------------------------------
+# Sky life math (ported from skyLifeData.ts)
+# ---------------------------------------------------------------------------
+
+static func get_sky_habitat(id: String) -> Dictionary:
+	for h in SKY_HABITATS:
+		if h["id"] == id:
+			return h
+	return {}
+
+static func wrapf_period(value: float, period: float) -> float:
+	return fposmod(value, period)
+
+static func long_route_point(def: Dictionary, u: float) -> Vector3:
+	var t: float = clampf(u, 0.0, 1.0)
+	var z: float = lerpf(float(def["z_start"]), float(def["z_end"]), t)
+	var cx := path_center_x(z)
+	var sway: float = def["sway"]
+	var x: float = cx + sway * sin(t * PI * 1.6 + 0.7) + sway * 0.35 * sin(t * PI * 3.1 + 2.1)
+	var clearance: float = lerpf(float(def["clearance_low"]), float(def["clearance_high"]), sin(PI * t))
+	var terrain: float = maxf(base_elevation_at_z(z), ground_height_at(x, z))
+	return Vector3(x, terrain + clearance, z)
+
+static func long_sighting_at(def: Dictionary, elapsed: float) -> Dictionary:
+	var t := fposmod(elapsed, float(def["cycle_seconds"]))
+	if t >= float(def["crossing_seconds"]):
+		return {"visible": false, "u": 0.0, "fade": 0.0, "crossing_time": 0.0}
+	var u: float = t / float(def["crossing_seconds"])
+	var fade := _smooth01(u / 0.1) * _smooth01((1.0 - u) / 0.1)
+	return {"visible": true, "u": u, "fade": fade, "crossing_time": t}
+
+static func fenghuang_grove(def: Dictionary) -> Vector3:
+	var x: float = path_center_x(float(def["grove_z"])) + float(def["grove_side"]) * float(def["grove_offset"])
+	return Vector3(x, ground_height_at(x, float(def["grove_z"])), float(def["grove_z"]))
+
+static func fenghuang_state_at(def: Dictionary, elapsed: float) -> Dictionary:
+	var grove := fenghuang_grove(def)
+	var cycle_time := fposmod(elapsed, float(def["cycle_seconds"]))
+	var flight_start: float = def["perched_seconds"]
+	var flight_end: float = flight_start + float(def["flight_seconds"])
+	var perched_y := grove.y + float(def["perch_height"])
+	if cycle_time < flight_start or cycle_time >= flight_end:
+		return {
+			"phase": "perched",
+			"x": grove.x + sin(elapsed * 0.9) * 0.08,
+			"y": perched_y + sin(elapsed * 0.23) * 0.03,
+			"z": grove.z + cos(elapsed * 0.7) * 0.06,
+			"heading_x": float(def["grove_side"]), "heading_z": 0.05,
+			"wing_open": 0.0, "flight_progress": 0.0, "lift": 0.0,
+		}
+	var s: float = (cycle_time - flight_start) / float(def["flight_seconds"])
+	var theta := s * TAU
+	var ul: float = def["grove_side"]
+	var uz := 0.16
+	var ul_len := sqrt(ul * ul + uz * uz)
+	var ux := ul / ul_len
+	var uz_n := uz / ul_len
+	var vx := -uz_n
+	var vz := ux
+	var reach: float = def["soar_reach"]
+	var toward := reach * (1.0 - cos(theta)) * 0.5
+	var along := reach * sin(theta) * 1.15
+	var lift_profile := sin(PI * s)
+	var lift := float(def["soar_height"]) * pow(maxf(0.0, lift_profile), 0.9) + sin(theta * 3.0) * 1.2 * lift_profile
+	var px := grove.x + ux * toward + vx * along
+	var pz := grove.z + uz_n * toward + vz * along
+	var terrain := ground_height_at(px, pz)
+	var py := maxf(perched_y + lift, terrain + FENGHUANG_TERRAIN_CLEARANCE)
+	var d_toward := reach * 0.5 * sin(theta)
+	var d_along := reach * 1.15 * cos(theta)
+	var hx := ux * d_toward + vx * d_along
+	var hz := uz_n * d_toward + vz * d_along
+	var h_len := sqrt(hx * hx + hz * hz)
+	if h_len < 0.2:
+		hx = ul
+		hz = 0.1
+		var fallback := sqrt(hx * hx + hz * hz)
+		hx /= fallback
+		hz /= fallback
+	else:
+		hx /= h_len
+		hz /= h_len
+	return {
+		"phase": "flying", "x": px, "y": py, "z": pz,
+		"heading_x": hx, "heading_z": hz,
+		"wing_open": minf(_smooth01(s / 0.1), _smooth01((1.0 - s) / 0.1)),
+		"flight_progress": s, "lift": py - perched_y,
+	}
+
+static func sky_habitat_in_view(def: Dictionary, viewer_z: float) -> bool:
+	if def["kind"] == "long":
+		return viewer_z > float(def["z_end"]) - 170.0 and viewer_z < float(def["z_start"]) + 150.0
+	return absf(viewer_z - float(def["grove_z"])) < 230.0

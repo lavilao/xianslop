@@ -1,0 +1,454 @@
+extends Node3D
+## Soulstream: Five Realms — main orchestrator (Godot 4 rewrite).
+## Builds the world, drives the simulation, camera, atmosphere and HUD.
+
+var sim: SimState
+var elapsed := 0.0
+var env: Environment
+var sky_mat: ShaderMaterial
+var sun: DirectionalLight3D
+var world: Dictionary = {}
+var mist_mat: ShaderMaterial
+var sky_life: SkyLife
+var soul_stream: SoulStream
+var pilgrim: Pilgrim
+var camera: Camera3D
+var hud: GameHud
+
+var cam_yaw := 0.0
+var cam_pitch := 0.24
+var cam_dist := 9.5
+var _cam_pos := Vector3.ZERO
+var _cam_ready := false
+var _title_time := 0.0
+var _journal_open := false
+var _jump_queued := false
+var _dash_queued := false
+var _pulse_queued := false
+var _params: Dictionary = {}
+var _debug_poll := 0.0
+var _sun_dir := Vector3(-0.24, 0.2, -0.92).normalized()
+
+
+func _ready() -> void:
+	_params = _read_params()
+	_setup_environment()
+
+	var world_root := Node3D.new()
+	world_root.name = "World"
+	add_child(world_root)
+	world = WorldBuild.build(world_root)
+	mist_mat = world["mist_material"]
+
+	sky_life = SkyLife.new()
+	add_child(sky_life)
+	sky_life.setup()
+
+	soul_stream = SoulStream.new()
+	add_child(soul_stream)
+	soul_stream.setup()
+
+	pilgrim = Pilgrim.new()
+	add_child(pilgrim)
+	pilgrim.setup()
+
+	camera = Camera3D.new()
+	camera.name = "Camera"
+	camera.fov = 58.0
+	camera.near = 0.3
+	camera.far = 2600.0
+	add_child(camera)
+	camera.current = true
+
+	hud = GameHud.new()
+	add_child(hud)
+	hud.start_requested.connect(_start_game)
+	hud.resume_requested.connect(_resume_game)
+	hud.title_requested.connect(_return_to_title)
+	hud.restart_requested.connect(_restart_game)
+
+	var autostart := String(_params.get("autostart", "0")) == "1"
+	var realm_param := int(String(_params.get("realm", "0")))
+	var z_param: Variant = null
+	if _params.has("z"):
+		z_param = float(String(_params.get("z")))
+	sim = SimState.new("playing" if autostart else "title", clampi(realm_param, 0, 4), z_param)
+	if _params.has("yaw"):
+		cam_yaw = float(String(_params.get("yaw")))
+	if _params.has("pitch"):
+		cam_pitch = float(String(_params.get("pitch")))
+	if _params.has("dist"):
+		cam_dist = float(String(_params.get("dist")))
+	if _params.has("t"):
+		elapsed = float(String(_params.get("t")))
+	if autostart:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+	_apply_atmosphere(sim.z)
+	_update_camera(0.016)
+	print("SOULSTREAM_READY phase=%s realm=%d z=%.1f x=%.1f y=%.1f palace=(%.1f, %.1f, %.1f)" % [
+		sim.phase, WorldData.get_realm_index_at_z(sim.z), sim.z, sim.x, sim.y,
+		WorldData.CLOUD_PALACE["x"], WorldData.CLOUD_PALACE["summit_y"], WorldData.CLOUD_PALACE["z"]])
+
+
+func _read_params() -> Dictionary:
+	var params: Dictionary = {}
+	if OS.has_feature("web"):
+		var js: Variant = JavaScriptBridge.eval("window.location.search")
+		if js is String and (js as String).begins_with("?"):
+			for pair in (js as String).substr(1).split("&"):
+				var kv := pair.split("=")
+				if kv.size() == 2 and kv[0] != "":
+					params[kv[0].uri_decode()] = kv[1].uri_decode()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--"):
+			var kv2 := arg.substr(2).split("=")
+			params[kv2[0]] = kv2[1] if kv2.size() > 1 else "1"
+	return params
+
+
+func _setup_environment() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load("res://shaders/sky.gdshader")
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.25
+	env.tonemap_white = 1.7
+	env.fog_enabled = true
+	env.fog_sky_affect = 0.05
+	env.fog_sun_scatter = 0.22
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.1
+	env.glow_hdr_threshold = 1.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.16
+
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	sun = DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 130.0
+	sun.directional_shadow_fade_start = 0.75
+	sun.shadow_bias = 0.07
+	sun.shadow_normal_bias = 1.4
+	sun.light_angular_distance = 1.2
+	sun.shadow_opacity = 0.8
+	add_child(sun)
+
+
+func _apply_atmosphere(z: float) -> void:
+	var blend: Dictionary = WorldData.get_realm_blend_at_z(z)
+	var a: Dictionary = blend["a"]
+	var b: Dictionary = blend["b"]
+	var t: float = blend["t"]
+	var top: Color = (a["sky_top"] as Color).lerp(b["sky_top"], t)
+	var horizon: Color = (a["sky_horizon"] as Color).lerp(b["sky_horizon"], t)
+	var fog: Color = (a["fog_color"] as Color).lerp(b["fog_color"], t)
+	var fog_d: float = lerpf(float(a["fog_density"]), float(b["fog_density"]), t)
+	var sun_col: Color = (a["sun_color"] as Color).lerp(b["sun_color"], t)
+	var sun_int: float = lerpf(float(a["sun_intensity"]), float(b["sun_intensity"]), t)
+	var hemi_sky: Color = (a["hemi_sky"] as Color).lerp(b["hemi_sky"], t)
+	var hemi_int: float = lerpf(float(a["hemi_intensity"]), float(b["hemi_intensity"]), t)
+	var stars: float = lerpf(float(a["star_visibility"]), float(b["star_visibility"]), t)
+	var space_mix: float = lerpf(float(a["space_mix"]), float(b["space_mix"]), t)
+	var sun_elev: float = lerpf(float(a["sun_elevation"]), float(b["sun_elevation"]), t)
+	var mist_cfg: float = lerpf(float(a["mist_opacity"]), float(b["mist_opacity"]), t)
+	_sun_dir = Vector3(-0.24, sun_elev, -0.92).normalized()
+
+	sky_mat.set_shader_parameter("top_color", top)
+	sky_mat.set_shader_parameter("horizon_color", horizon)
+	sky_mat.set_shader_parameter("sun_color", sun_col)
+	sky_mat.set_shader_parameter("sun_dir", _sun_dir)
+	sky_mat.set_shader_parameter("star_visibility", stars)
+	sky_mat.set_shader_parameter("space_mix", space_mix)
+	sky_mat.set_shader_parameter("cloud_time", elapsed)
+	sky_mat.set_shader_parameter("cloud_cover", 1.0)
+
+	env.fog_light_color = fog
+	env.fog_density = fog_d
+	env.ambient_light_color = hemi_sky
+	env.ambient_light_energy = hemi_int * 0.42
+
+	sun.light_color = sun_col
+	sun.light_energy = sun_int * 0.5 + 0.28
+	sun.look_at_from_position(_sun_dir * 100.0, Vector3.ZERO, Vector3.UP)
+
+	if mist_mat != null:
+		var white := Color(1, 1, 1)
+		var mist_lit: Color = horizon.lerp(sun_col, 0.55).lerp(white, 0.2)
+		var mist_shadow: Color = top.lerp(fog, 0.55)
+		var mist_opacity: float = mist_cfg * (1.0 - 0.15 * space_mix)
+		mist_mat.set_shader_parameter("lit_color", mist_lit)
+		mist_mat.set_shader_parameter("shadow_color", mist_shadow)
+		mist_mat.set_shader_parameter("opacity", mist_opacity)
+		mist_mat.set_shader_parameter("mist_time", elapsed)
+
+
+func _process(delta: float) -> void:
+	var dt: float = minf(delta, 0.08)
+	elapsed += dt
+
+	if sim.phase == "playing" and not _journal_open:
+		var input := {
+			"forward": Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP),
+			"backward": Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN),
+			"left": Input.is_key_pressed(KEY_A),
+			"right": Input.is_key_pressed(KEY_D),
+			"jump_held": Input.is_key_pressed(KEY_SPACE),
+			"jump_pressed": _jump_queued,
+			"dash_pressed": _dash_queued,
+			"pulse_pressed": _pulse_queued,
+			"camera_yaw": cam_yaw,
+		}
+		var events: Array = sim.step(input, dt)
+		_handle_events(events)
+	_jump_queued = false
+	_dash_queued = false
+	_pulse_queued = false
+
+	_update_camera(dt)
+	_apply_atmosphere(sim.z)
+	sky_life.update(elapsed, sim.z, Vector3(sim.x, sim.y, sim.z))
+	soul_stream.update(dt, elapsed, Vector3(sim.x, sim.y, sim.z), _cam_pos, 0.85)
+	pilgrim.update_pilgrim(sim, dt, elapsed, _cam_pos)
+	_update_ambient(dt)
+	hud.update_hud(sim, dt, sim.phase == "title", sim.phase == "paused")
+
+	_debug_poll += dt
+	if _debug_poll > 1.0:
+		_debug_poll = 0.0
+		_publish_debug()
+
+
+func _update_camera(dt: float) -> void:
+	if sim.phase == "title":
+		_title_time += dt
+		var cz := 553.0
+		var cx: float = WorldData.path_center_x(cz) + 5.6 + sin(_title_time * 0.07) * 2.6
+		var cy: float = WorldData.ground_height_at(cx, cz) + 6.6 + sin(_title_time * 0.11) * 0.7
+		var cpos := Vector3(cx, cy, cz)
+		_cam_pos = _cam_pos.lerp(cpos, clampf(dt * 2.5, 0.0, 1.0)) if _cam_ready else cpos
+		_cam_ready = true
+		camera.global_position = _cam_pos
+		var look := Vector3(
+			WorldData.path_center_x(470.0) + 12.0,
+			WorldData.base_elevation_at_z(470.0) + 13.5,
+			470.0)
+		camera.look_at(look, Vector3.UP)
+		return
+
+	var target := Vector3(sim.x, sim.y + 2.3, sim.z)
+	var cp := cos(cam_pitch)
+	var offset := Vector3(sin(cam_yaw) * cp, sin(cam_pitch), cos(cam_yaw) * cp) * cam_dist
+	var desired := target + offset
+	if not _cam_ready or _cam_pos.distance_to(desired) > 32.0:
+		_cam_pos = desired
+	else:
+		_cam_pos = _cam_pos.lerp(desired, clampf(dt * 7.0, 0.0, 1.0))
+	_cam_ready = true
+	var gy: float = WorldData.ground_height_at(_cam_pos.x, _cam_pos.z) + 0.9
+	if _cam_pos.y < gy:
+		_cam_pos.y = gy
+	camera.global_position = _cam_pos
+	camera.look_at(target, Vector3.UP)
+
+
+func _update_ambient(dt: float) -> void:
+	# Shrine orbs bob; remembered shrines dim their light.
+	var shrines: Array = world.get("shrines", [])
+	for s in shrines:
+		var orb: MeshInstance3D = s["orb"]
+		var discovered: bool = sim.discovered_relic_ids.has(s["id"])
+		orb.position.y = float(s["base_y"]) + sin(elapsed * 1.6 + float(s["phase"])) * 0.28
+		orb.visible = not discovered
+	# Cloud palace floating islands drift.
+	var cp: Dictionary = world.get("cloud_palace", {})
+	for isl in cp.get("islands", []):
+		var node: Node3D = isl["node"]
+		var base: Vector3 = isl["base"]
+		node.position = base + Vector3(0, sin(elapsed * float(isl["speed"]) + float(isl["phase"])) * 2.4, 0)
+		node.rotation.y = elapsed * 0.03 + float(isl["phase"])
+	# Astrolabe rings at the Apex.
+	var lm: Dictionary = world.get("landmarks", {})
+	for r in lm.get("astrolabe", []):
+		var ring: MeshInstance3D = r["node"]
+		var tilt: Vector3 = r["tilt"]
+		ring.rotation = Vector3(deg_to_rad(tilt.x), deg_to_rad(tilt.y + elapsed * float(r["speed"])), deg_to_rad(tilt.z))
+	# Updraft columns turn slowly.
+	for u in world.get("updrafts", []):
+		var un: MeshInstance3D = u["node"]
+		un.rotation.y = elapsed * 0.6
+	# Realm-tinted updraft + shrine accent stays static; no per-frame allocation.
+
+
+func _handle_events(events: Array) -> void:
+	for ev in events:
+		var type: String = ev["type"]
+		var realm_cfg: Dictionary = WorldData.REALMS[sim.realm_index]
+		var stream_col: Color = realm_cfg["stream_color_a"]
+		var accent: Color = realm_cfg["accent"]
+		var feet := Vector3(sim.x, sim.y, sim.z)
+		match type:
+			"jump":
+				soul_stream.spawn_burst(feet, stream_col, 8)
+			"land":
+				soul_stream.spawn_burst(feet, accent, 10)
+			"dash":
+				soul_stream.spawn_burst(feet + Vector3(0, 0.4, 0), accent, 12)
+			"pulse":
+				soul_stream.trigger_pulse(feet, accent)
+				hud.refresh_journal(sim)
+			"relic":
+				soul_stream.spawn_burst(Vector3(sim.x, sim.y + 1.5, sim.z), accent, 28)
+				hud.refresh_journal(sim)
+			"breakthrough":
+				var stage: Dictionary = WorldData.CULTIVATION_STAGES[int(ev["cultivation_stage_index"])]
+				hud.show_breakthrough(stage)
+				soul_stream.spawn_burst(feet + Vector3(0, 1.2, 0), Color("#ffe9ae"), 30)
+			"updraft":
+				soul_stream.spawn_burst(feet, stream_col, 14)
+			"victory":
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _handle_key(keycode: int) -> void:
+	match keycode:
+		KEY_ENTER, KEY_KP_ENTER:
+			if sim.phase == "title":
+				_start_game()
+			elif sim.phase == "gameover":
+				_restart_game()
+		KEY_ESCAPE:
+			if _journal_open:
+				_set_journal(false)
+			elif sim.phase == "playing":
+				_pause_game()
+			elif sim.phase == "paused":
+				_resume_game()
+		KEY_J:
+			if sim.phase == "playing":
+				_set_journal(not _journal_open)
+		KEY_R:
+			if sim.phase == "gameover":
+				_restart_game()
+		KEY_SPACE:
+			if sim.phase == "playing":
+				_jump_queued = true
+		KEY_SHIFT, KEY_Q:
+			if sim.phase == "playing":
+				_dash_queued = true
+		KEY_E, KEY_F:
+			if sim.phase == "playing" and not _journal_open:
+				_pulse_queued = true
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+			if sim.phase == "playing":
+				_teleport_to_realm(keycode - KEY_1)
+
+
+func _teleport_to_realm(realm_index: int) -> void:
+	sim = SimState.new("playing", clampi(realm_index, 0, 4), null)
+	_cam_ready = false
+	hud._hint_timer = 0.0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			_handle_key(ke.keycode)
+	elif event is InputEventMouseMotion:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and sim.phase == "playing" and not _journal_open:
+			var mm := event as InputEventMouseMotion
+			cam_yaw -= mm.relative.x * 0.0022
+			cam_pitch = clampf(cam_pitch + mm.relative.y * 0.0018, -0.12, 1.15)
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			if sim.phase == "title":
+				_start_game()
+			elif sim.phase == "playing" and not _journal_open and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _start_game() -> void:
+	if sim.phase != "title":
+		return
+	sim.phase = "playing"
+	_title_time = 0.0
+	_cam_ready = false
+	hud._hint_timer = 0.0
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _pause_game() -> void:
+	if sim.phase != "playing":
+		return
+	sim.phase = "paused"
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _resume_game() -> void:
+	if sim.phase != "paused":
+		return
+	sim.phase = "playing"
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _return_to_title() -> void:
+	_journal_open = false
+	hud.set_journal_open(false)
+	sim = SimState.new("title", 0, null)
+	_title_time = 0.0
+	_cam_ready = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _restart_game() -> void:
+	_journal_open = false
+	hud.set_journal_open(false)
+	sim = SimState.new("playing", 0, null)
+	cam_yaw = 0.0
+	cam_pitch = 0.24
+	cam_dist = 9.5
+	_cam_ready = false
+	hud._hint_timer = 0.0
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _set_journal(open: bool) -> void:
+	_journal_open = open
+	hud.set_journal_open(open)
+	if open:
+		hud.refresh_journal(sim)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _publish_debug() -> void:
+	var info := {
+		"ready": true, "phase": sim.phase, "realm": WorldData.get_realm_index_at_z(sim.z),
+		"z": snappedf(sim.z, 0.1), "x": snappedf(sim.x, 0.1), "y": snappedf(sim.y, 0.1),
+		"stage": sim.cultivation_stage_name, "relics": sim.discovered_relic_ids.size(),
+		"qi": snappedf(sim.qi, 0.1), "elapsed": snappedf(elapsed, 0.1),
+		"journal": _journal_open, "paused": sim.phase == "paused",
+	}
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__soulstream = %s;" % JSON.stringify(info))

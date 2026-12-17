@@ -177,3 +177,15 @@ A task is complete only when:
 - Acceptance criteria are verified in the running game or through relevant automated tests.
 - Performance has been considered.
 - The relevant design documentation is updated.
+
+## Godot 4 rewrite (implemented)
+
+**Status:** The game has been rewritten in Godot 4.8 under `godot/`. The pilgrimage corridor,
+the five realms, the soul stream, the two sky-life cycles, relic shrines, updrafts, the Cloud-Top
+Palace landmark and the full movement/progression simulation are ported and covered by headless
+tests (335 checks). CC0 architecture, creature and prop models are integrated for the world's
+look. See `docs/GODOT_REWRITE.md` and `godot/README.md` for the exact status, and
+`godot/CREDITS.md` for model and font licences.
+
+Still open after the rewrite: audio, staged NPC vignettes (villagers, disciples, duels, ferries),
+a bespoke Fenghuang model, GPU performance measurements, and the wider expansion phases above.

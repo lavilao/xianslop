@@ -1,0 +1,30 @@
+; Engine configuration file.
+; Soulstream: Five Realms — Godot 4 rewrite of the Xianxia pilgrimage.
+
+config_version=5
+
+[application]
+
+config/name="Soulstream: Five Realms"
+config/description="An anonymous pilgrim walks a living Xianxia world across five realms."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://icon.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.027, 0.035, 0.07, 1)
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.04, 0.05, 0.09, 1)
+textures/default_filters/use_nearest_mipmap_filter=false
+lights_and_shadows/directional_shadow/size=2048
+anti_aliasing/quality/msaa_3d=0
