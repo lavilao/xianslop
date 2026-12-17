@@ -192,7 +192,7 @@ vignettes with figures and motion, roadside villagers, sect drill formations, te
 soul-ferry boats are in place, the Fenghuang is a procedural vermilion firebird, and all audio
 (five realm ambience beds, footsteps, jump/land/dash/pulse, relic chime, breakthrough swell,
 realm gong, glide wind, ascension hymn) is synthesised in code with an M mute toggle. The test
-suite now has 484 checks. See `docs/GODOT_REWRITE.md`.
+suite now has 489 checks. See `docs/GODOT_REWRITE.md`.
 
 Still open after the rewrite: save/persistence, touch controls, dialogue or interaction with
 vignette figures, music and per-channel volume controls, GPU performance measurements, and the

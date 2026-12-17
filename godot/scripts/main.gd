@@ -32,6 +32,9 @@ var _pulse_queued := false
 var _params: Dictionary = {}
 var _debug_poll := 0.0
 var _sun_dir := Vector3(-0.24, 0.2, -0.92).normalized()
+var _free_cam := false
+var _free_cam_pos := Vector3.ZERO
+var _free_cam_target := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -99,6 +102,10 @@ func _ready() -> void:
 	if _params.has("x"):
 		sim.x = clampf(float(String(_params.get("x"))), WorldData.path_center_x(sim.z) - 44.0, WorldData.path_center_x(sim.z) + 44.0)
 		sim.y = WorldData.ground_height_at(sim.x, sim.z)
+	if _params.has("camx") and _params.has("camy") and _params.has("camz") and _params.has("tx") and _params.has("ty") and _params.has("tz"):
+		_free_cam = true
+		_free_cam_pos = Vector3(float(String(_params["camx"])), float(String(_params["camy"])), float(String(_params["camz"])))
+		_free_cam_target = Vector3(float(String(_params["tx"])), float(String(_params["ty"])), float(String(_params["tz"])))
 	if autostart:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -243,6 +250,9 @@ func _process(delta: float) -> void:
 	_pulse_queued = false
 
 	_update_camera(dt)
+	if _free_cam:
+		camera.global_position = _free_cam_pos
+		camera.look_at(_free_cam_target, Vector3.UP)
 	_apply_atmosphere(sim.z)
 	sky_life.update(elapsed, sim.z, Vector3(sim.x, sim.y, sim.z))
 	soul_stream.update(dt, elapsed, Vector3(sim.x, sim.y, sim.z), _cam_pos, 0.85)

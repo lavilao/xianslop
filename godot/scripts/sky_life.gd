@@ -94,10 +94,10 @@ func _build_fenghuang() -> void:
 	fenghuang_holder.name = "WutongFenghuang"
 	add_child(fenghuang_holder)
 	var mat := _phoenix_mat()
-	var vermilion := Color(0xe2451f)
-	var flame := Color(0xf2762b)
-	var gold := Color(0xffc24a)
-	var deep := Color(0xb8281a)
+	var vermilion := Color("#e2451f")
+	var flame := Color("#f2762b")
+	var gold := Color("#ffc24a")
+	var deep := Color("#b8281a")
 
 	fenghuang_body = Node3D.new()
 	fenghuang_body.name = "PhoenixBody"
@@ -136,8 +136,8 @@ func _build_fenghuang() -> void:
 	mk.box(Vector3(0.09, 1.0, 0.16), gold, Vector3(0, 0.42, 0.34), Vector3(-0.95, 0, 0))
 	mk.box(Vector3(0.08, 0.82, 0.14), vermilion, Vector3(0.16, 0.36, 0.38), Vector3(-1.05, 0.15, 0.2))
 	mk.box(Vector3(0.08, 0.82, 0.14), vermilion, Vector3(-0.16, 0.36, 0.38), Vector3(-1.05, -0.15, -0.2))
-	mk.octa(0.09, Color(0xfff3c0), Vector3(0.2, 0.04, -0.2))
-	mk.octa(0.09, Color(0xfff3c0), Vector3(-0.2, 0.04, -0.2))
+	mk.octa(0.09, Color("#fff3c0"), Vector3(0.2, 0.04, -0.2))
+	mk.octa(0.09, Color("#fff3c0"), Vector3(-0.2, 0.04, -0.2))
 	var head_mi := MeshInstance3D.new()
 	head_mi.name = "HeadMesh"
 	head_mi.mesh = mk.commit()
@@ -202,7 +202,7 @@ func _build_fenghuang() -> void:
 			tk.box(Vector3(w0, 0.07, dirv.length() + 0.05), col2, (p0 + p1) * 0.5, Vector3(pitch, yaw, 0))
 		var tip: Vector3 = pts[segs]
 		tk.octa(0.3, gold, tip + Vector3(0, 0.05, 0.1), Vector3(0.85, 0.12, 1.25))
-		tk.octa(0.17, Color(0x2aa8a0), tip + Vector3(0, 0.14, 0.16), Vector3(0.85, 0.12, 1.25))
+		tk.octa(0.17, Color("#2aa8a0"), tip + Vector3(0, 0.14, 0.16), Vector3(0.85, 0.12, 1.25))
 		tk.cone(0.12, 0.7, gold, tip + Vector3(0, 0.1, 0.55), Vector3(PI * 0.5, 0, 0), 5)
 		var tnode := Node3D.new()
 		tnode.name = "Tail%d" % k
@@ -328,7 +328,11 @@ func _update_fenghuang(elapsed: float, viewer_z: float) -> void:
 	var flap: float = sin(elapsed * 2.6) if flying else 0.0
 	fenghuang_body.position.y = sin(elapsed * 1.4) * 0.18 * (1.0 if flying else 0.4)
 	fenghuang_body.rotation.x = (-0.12 if flying else 0.05) + sin(elapsed * 1.1) * 0.04
-	var fold_angle: float = (1.0 - open) * 1.05 + flap * 0.42 * open
+	# Perched: wings sweep back along the body and fold; flying: spread and flap.
+	var sweep: float = (1.0 - open) * -1.15
+	fenghuang_wing_r.rotation.y = sweep
+	fenghuang_wing_l.rotation.y = sweep
+	var fold_angle: float = (1.0 - open) * 0.35 + flap * 0.42 * open
 	fenghuang_wing_r.rotation.z = fold_angle
 	fenghuang_wing_l.rotation.z = -fold_angle
 	var wing_len: float = 0.55 + 0.45 * open

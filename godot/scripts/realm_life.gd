@@ -516,8 +516,8 @@ func _build_xuan() -> void:
 		mk.octa(0.42, C(0xff6a78), Vector3(lx2, 4.1, 1.2), Vector3(0.8, 1.2, 0.8))
 	mk.cyl(0.06, 0.06, 1.3, C(0xff8a8a), Vector3(0.0, 1.45, 1.4))
 	_add_mesh(p["root"], mk, true, Vector3.ZERO, 0.0, 1.0, false)
-	_add_banner(p, Vector3(-4.6, 2.6, 1.2), Color(0x8f2a44), 0.0)
-	_add_banner(p, Vector3(4.6, 2.6, 1.2), Color(0x2f5f86), 0.0)
+	_add_banner(p, Vector3(-4.6, 2.6, 1.2), Color("#8f2a44"), 0.0)
+	_add_banner(p, Vector3(4.6, 2.6, 1.2), Color("#2f5f86"), 0.0)
 	var bearers: Array = []
 	for i in 4:
 		bearers.append(_base(-2.4 + float(i) * 1.7, 0.15, -1.6 + float(i % 2) * 1.1, -PI * 0.5 + 0.2))
@@ -570,7 +570,7 @@ func _build_immortal() -> void:
 	mk.box(Vector3(2.0, 0.2, 2.0), C(0xffe6a8), Vector3(-4.2, 5.4, 0))
 	mk.torus(1.05, 0.07, C(0xffe9a8), Vector3(4.2, 3.2, 0), Vector3(1.1, 0, 0), 16, 4)
 	_add_mesh(p["root"], mk, true, Vector3(-0.3, 0, 0), 0.15, 1.0, false)
-	_add_banner(p, Vector3(-4.2, 5.6, 0), Color(0xffe08a), 0.0)
+	_add_banner(p, Vector3(-4.2, 5.6, 0), Color("#ffe08a"), 0.0)
 	_add_beacon(p, Vector3(2.0, 0, -2.4), C(0xa8c8ff))
 	_add_mote(Vector3(p["x"], float(p["y"]) + 1.2, float(p["z"])), C(0xa8c8ff), 3.2, 6)
 	var kneelers: Array = [_base(-2.2, 0.05, 2.8, 0.25), _base(1.8, 0.05, 3.0, -0.2)]
@@ -649,8 +649,8 @@ func _build_divine() -> void:
 		mk.cyl(0.08, 0.08, 3.6, C(0xd8b268), Vector3(bx, 1.8, 0.0))
 		mk.box(Vector3(2.2, 1.8, 0.08), C(0x8a2a28), Vector3(bx, 2.6, 0.0))
 	_add_mesh(p["root"], mk)
-	_add_banner(p, Vector3(-7.0, 2.6, 0.0), Color(0x8a2a28), 0.0)
-	_add_banner(p, Vector3(7.0, 2.6, 0.0), Color(0x8a2a28), 0.0)
+	_add_banner(p, Vector3(-7.0, 2.6, 0.0), Color("#8a2a28"), 0.0)
+	_add_banner(p, Vector3(7.0, 2.6, 0.0), Color("#8a2a28"), 0.0)
 	var procs: Array = []
 	for i in 5:
 		procs.append(_base(-4.4 + float(i) * 2.2, 0.14, 0.4 if i % 2 == 1 else -0.4, PI + (0.2 if i % 2 == 1 else -0.2)))

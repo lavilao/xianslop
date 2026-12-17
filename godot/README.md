@@ -44,7 +44,9 @@ headers are needed.
 The main scene reads `?autostart=1&realm=N&z=Z&x=X&yaw=R&pitch=R&dist=M&t=S&mute=1` from the
 browser query string (web) or `--key=value` user arguments (desktop). `x` places the pilgrim at a
 lateral offset (clamped to the corridor) so a stage pad can be framed for review; `mute=1` starts
-muted. Credited for review and testing.
+muted. For close review of sky life or distant scenery, `camx,camy,camz,tx,ty,tz` pin the camera
+at a fixed position looking at a fixed target (for example the Wutong Fenghuang at its grove).
+Credited for review and testing.
 
 ## Architecture
 
@@ -66,7 +68,7 @@ muted. Credited for review and testing.
 | `shaders/` | Sky, terrain, mist, spire, mote, ribbon, ring, beam, water, updraft, scarf, banner shaders |
 | `assets/models/` | 20 CC0 GLB models (see `CREDITS.md`) |
 | `assets/fonts/` | Ma Shan Zheng + Cinzel (SIL OFL) |
-| `tests/test_world.gd` | Headless invariant tests (484 checks) |
+| `tests/test_world.gd` | Headless invariant tests (489 checks) |
 | `tests/model_probe.gd` | Dev probe: prints each GLB's bounding box and triangle count |
 | `tools/shrink_glb.py` | Downscales embedded GLB textures |
 

@@ -203,12 +203,26 @@ func test_sky_life() -> void:
 	check(sky.fenghuang_body != null and sky.fenghuang_head != null, "fenghuang has a procedural body and head")
 	check(sky.fenghuang_wing_r != null and sky.fenghuang_wing_l != null, "fenghuang has two procedural wings")
 	check(sky.fenghuang_tails.size() == 6, "fenghuang has six tail plumes")
+	# Colour invariant: the phoenix must be vermilion/gold, not green (catches RGBA-int colour mistakes).
+	var body_mi: MeshInstance3D = sky.fenghuang_body.get_node_or_null("BodyMesh")
+	check(body_mi != null, "fenghuang body mesh exists")
+	if body_mi != null:
+		var arrays: Array = body_mi.mesh.surface_get_arrays(0)
+		var vcols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		check(vcols.size() > 0, "fenghuang body has vertex colours")
+		var sum := Color(0, 0, 0, 0)
+		for c in vcols:
+			sum += c
+		var avg := sum / float(maxi(1, vcols.size()))
+		check(avg.r > avg.g and avg.r > avg.b and avg.a > 0.9, "fenghuang body is warm red/gold with full alpha (avg %.2f, %.2f, %.2f, a %.2f)" % [avg.r, avg.g, avg.b, avg.a])
 	sky.update(5.0, 430.0, Vector3.ZERO)
-	var perched_ang: float = sky.fenghuang_wing_r.rotation.z
+	var perched_ang: float = sky.fenghuang_wing_r.rotation.y
+	var perched_span: float = sky.fenghuang_wing_r.scale.x
 	var perched_y: float = sky.fenghuang_holder.position.y
 	sky.update(float(fh["perched_seconds"]) + float(fh["flight_seconds"]) * 0.5, 430.0, Vector3.ZERO)
-	var flight_ang: float = sky.fenghuang_wing_r.rotation.z
-	check(absf(perched_ang - flight_ang) > 0.3, "fenghuang folds its wings perched and spreads them in flight (%.2f vs %.2f)" % [perched_ang, flight_ang])
+	var flight_ang: float = sky.fenghuang_wing_r.rotation.y
+	var flight_span: float = sky.fenghuang_wing_r.scale.x
+	check(absf(perched_ang - flight_ang) > 0.5 and flight_span > perched_span + 0.2, "fenghuang sweeps its wings back when perched and spreads them in flight (sweep %.2f vs %.2f, span %.2f vs %.2f)" % [perched_ang, flight_ang, perched_span, flight_span])
 	check(sky.fenghuang_holder.visible and sky.fenghuang_holder.position.y > perched_y + 3.0, "fenghuang climbs when flying")
 	var perch_visible := WorldData.sky_habitat_in_view(fh, 430.0)
 	check(perch_visible, "fenghuang habitat in view from its grove")
@@ -401,6 +415,21 @@ func test_realm_life() -> void:
 	check(rl._boats.size() == 4, "four soul-ferry boats in the Yellow Springs (got %d)" % rl._boats.size())
 	check(rl._beacons.size() == 5, "five soul-flame beacons mark the story ruins")
 	check(rl._motes.size() >= 50, "vignette motes present (%d)" % rl._motes.size())
+	# Banner tints must be opaque RGB colours (catches RGBA-int colour mistakes).
+	var banner_ok := true
+	var banner_count := 0
+	for p3 in rl._pads:
+		for ch in (p3["root"] as Node3D).get_children():
+			if ch is MeshInstance3D and (ch as MeshInstance3D).material_override is ShaderMaterial:
+				var sm: ShaderMaterial = (ch as MeshInstance3D).material_override
+				if sm.shader != null and sm.shader.resource_path.ends_with("banner.gdshader"):
+					banner_count += 1
+					var tint: Color = sm.get_shader_parameter("tint")
+					if tint.a < 0.99 or tint.r + tint.g + tint.b < 0.3:
+						banner_ok = false
+						print("    bad banner tint ", tint)
+	check(banner_count == 5, "five stage banners placed (%d)" % banner_count)
+	check(banner_ok, "banner tints are opaque colours")
 	check(rl._crowds.size() >= 20, "crowds: 15 pad crowds + 2 sect formations + extras (%d)" % rl._crowds.size())
 	# Every stage pad has a father than 0 ground clearance for its figures: figures are inside 12 m of the pad centre.
 	# Motion: lunge crowd transforms change over time.

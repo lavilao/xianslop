@@ -88,25 +88,37 @@ reference; the Godot project is the rewrite requested by the user.
 
 ## Verification
 
-- `godot --headless --path godot --script res://tests/test_world.gd` — 484 checks, all pass.
+- `godot --headless --path godot --script res://tests/test_world.gd` — 489 checks, all pass.
   New checks cover: all 15 stage pads have figures and motion kinds on their flat pads, expected
   figure counts and motion kinds per key pad, roadside counts (8 villagers, 10 duels, 4 boats,
   5 beacons, 89 motes), crowd motion over time, distance culling, duel circling, ferry-boat
-  travel, the procedural phoenix (body, head, wings, six plumes, wing fold/spread, climb), all
-  five ambience beds (length, level, loop seam, distinctness), all eleven one-shots (duration,
-  level), stream loop flags, and the audio director's Master-bus mute toggle.
+  travel, the procedural phoenix (body, head, wings, six plumes, wing sweep/span, climb, warm
+  red/gold vertex colours with full alpha), banner tints are opaque colours, all five ambience
+  beds (length, level, loop seam, distinctness), all eleven one-shots (duration, level), stream
+  loop flags, and the audio director's Master-bus mute toggle.
 - `bash scripts/build_web.sh` passes the tests and exports cleanly.
 - Browser check on the web build over port 3000: starts, title screen loads, Enter starts play,
   walking/jumping/dash/pulse work, `M` toggles mute (debug shows `muted: true` and
   `master_muted: true`, then back), the AudioContext is running, the realm ambience bed for the
   current realm is active, and the console has no errors (the only earlier 404 was the browser's
   automatic `/favicon.ico` request, now served).
-- Screenshots of the web build show figures on stage pads in four realms: Mortal row (farmers at
-  rice beds, bell ruin with kneeling villagers, sermon crowd), Spiritual drill (nine disciples,
-  gate sentinels, yao beast beyond), Xuan standoff (two factions facing off) and Xuan ferry
-  (lantern bearers, boatman, banners, koi), Divine sermon (preacher, kneeling host, throne ruin
-  and procession). Frame rate in the software-rendered browser is low (about 1–2 fps);
-  performance on hardware GPUs was not measured.
+- Screenshots of the web build show figures on stage pads in all five realms: Mortal row (farmers
+  at rice beds, bell ruin with kneeling villagers, sermon crowd), Spiritual drill (nine
+  disciples, gate sentinels, yao beast beyond), Xuan standoff (two factions facing off) and Xuan
+  ferry (lantern bearers, boatman, banners, koi), Immortal kneel (five kneelers before the broken
+  god-statue, mourner, halo ring), Immortal scholar (scholar, floating lantern, fallen blade) and
+  Immortal gate ruin (pillars with light shafts, gold banner, kneelers, sword warden), and
+  Divine sermon (preacher, kneeling host, throne ruin and procession). Frame rate in the
+  software-rendered browser is low (about 1–2 fps); performance on hardware GPUs was not
+  measured.
+- Fenghuang screenshots (perched in the grove canopy, and flying between the karst spires) show
+  the procedural vermilion-and-gold firebird with swept-back wings when perched and spread
+  feathers in flight. A colour bug found during this check was fixed: `Color(0xRRGGBB)` in
+  GDScript is the RGBA-int constructor, so the phoenix and the stage banners had wrong colours
+  and alpha; all such colours now use hex strings, and tests guard the phoenix vertex colours and
+  banner tints. The perched wing pose was also changed to sweep the wings back along the body.
+- Review camera: URL parameters `camx,camy,camz,tx,ty,tz` pin the camera at a fixed position and
+  target (used to frame the Fenghuang and distant pads); they are documented in `godot/README.md`.
 
 ## Known limitations and differences from the TypeScript prototype
 
@@ -118,7 +130,9 @@ reference; the Godot project is the rewrite requested by the user.
   per-channel volume sliders (only the Master-bus mute). The mix was checked by state and
   synthesis tests, not by ear in this environment.
 - **Fenghuang**: now a procedural vermilion firebird rather than the tinted peacock. The peacock
-  GLB is still in `assets/models/` but is no longer loaded by the game.
+  GLB is still in `assets/models/` but is no longer loaded by the game. Its perch sits in the
+  canopy of the cherry-blossom grove rather than on a dedicated wutong trunk, and its flight is
+  the deterministic 104 s loop (no nesting, feeding or reactions).
 - **Not ported to Godot**: save/persistence; touch controls; the original HUD's display-range
   selector; the dragon remains a static sculpted mesh flown along its route rather than a
   segment-animated serpentine body.
