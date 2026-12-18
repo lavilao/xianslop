@@ -29,6 +29,9 @@ reference; the Godot project is the rewrite requested by the user.
   to the player.
 - **Living world** (`godot/scripts/realm_life.gd`, port of `src/game/realmLife.ts` and the
   roadside parts of `src/game/livingWorld.ts`):
+  - **Figure meshes** (`_figure_mesh`) now carry a crossed collar, hanging sleeves with hands, a
+    belt knot, a hem trim, a hair bun and hairpin, in addition to the robe, sash, hat, sword and
+    basket options. They are still procedural robed figures, not rigged characters.
   - **All 15 stage pads** carry their staged scene with figures and motion:
     - Mortal Valley: `mortal-fields` (terraced rice beds, four farmers chopping), `mortal-bell-ruin`
       (cracked war-bell frame, two kneeling villagers and a swaying keeper), `mortal-sermon`
@@ -58,10 +61,16 @@ reference; the Godot project is the rewrite requested by the user.
   - Five 4-second looping ambience beds, one per realm, cross-faded by the same realm blend that
     drives the atmosphere: Mortal warm wind with a low drone, Spiritual bamboo wind with airy
     chimes, Xuan hollow abyss moan, Immortal shimmering high pad, Divine choir-like pad.
+  - Five 6-second looping **music** pieces, one per realm (a sparse pentatonic bell melody over a
+    soft drone, seeded per realm), cross-faded by the same blend at -21 dB and ducked on the title.
+    The `[` and `]` keys trim music by 3 dB per press; `-` and `=` trim effects. Trims are
+    session-only (not saved).
   - Event sounds triggered from the actual pilgrim events: footsteps (from stride distance while
     grounded, alternating pitch), jump, land, Wind Step dash, Spirit Pulse, relic discovery chime,
-    breakthrough swell, realm gong, updraft whoosh, Qi Glide wind loop (while gliding) and the
-    ascension hymn at the Apex Altar.
+    place discovery chime ("place"), breakthrough swell, realm gong, updraft whoosh, Qi Glide
+    wind loop (while gliding), the Fenghuang's rising call when it leaves its perch within view
+    ("fenghuang_call"), the bronze gong when the Xuan skirmish begins nearby ("event_start") and
+    the ascension hymn at the Apex Altar. Fourteen one-shots in total.
   - Mixed quietly: ambience at -16 dB (ducked 5 dB on the title screen), one-shots between -11 dB
     (footsteps) and 0 dB (breakthrough, victory).
   - `M` toggles mute on the Master bus and the HUD shows "Sound muted · press M to unmute".
@@ -70,6 +79,20 @@ reference; the Godot project is the rewrite requested by the user.
   islands and five kinds of procedural tree; custom sky shader (gradient, sun, painted cloud
   decks, stars, celestial nebula); valley mist sheet; per-realm fog, ambient, sun colour and
   elevation blended across 38 m transition bands; glow, ACES tonemapping and grading.
+- **Hybrid open pocket and place discovery**: `WorldData.OPEN_POCKETS` widens the 44 m corridor
+  on the west side of Mortal Valley around Z 430 (to 64 m) so the pilgrim can leave the road and
+  walk into the Wutong Grove. Reaching it fires a "place" event, a "Wutong Grove" toast and
+  records `visited_places` in the simulation. It is discovered once per pilgrimage.
+- **Sky life (third creature)**: a procedural Qingyan Qilin (jade scales, antlers, flame mane,
+  four legs, plume tail) built in `sky_life.gd` from `WorldData.qilin_state_at`: it grazes with
+  its head lowered for 40 s, then prances a 56 s loop with leaps on the Spiritual hillside east
+  of the road (Z 152), culled beyond 170 m. Non-interactive and deterministic.
+- **Autonomous world event**: the Xuan roadside skirmish in `realm_life.gd` (`_build_skirmish`,
+  `_update_skirmish`, `skirmish_phase`) at Z -62, 13 m west of the road. A 72 s loop: rest (26 s,
+  hidden), gather (8 s, a xiandao and a modao adept walk in), clash (20 s, circling with glowing
+  blades and a spirit bolt), aftermath (18 s, the modao adept falls and fades, the victor walks
+  off, a torn banner and scorch mark remain). A bronze gong one-shot plays when a clash begins
+  within 150 m. It runs on elapsed time and does not react to the pilgrim.
 - **Distant landmarks**: Cloud-Top Palace massif (48 m) with pagoda and halls, two light pillars,
   two waterfalls, and three drifting floating islands, at world-fixed (90.2, 40.0), clear of the
   road and all stages.
@@ -77,6 +100,13 @@ reference; the Godot project is the rewrite requested by the user.
   houses, lanterns, temple pavilion, garden pavilions, pagodas, Buddhist temple, palace halls,
   Forbidden City-style gate, Temple of Heaven, great-wall ruin, terracotta guardians, cherry
   grove. Placed as landmarks in each realm; distant props use visibility ranges.
+- **Persistence** (`godot/scripts/save_game.gd`, `SimState.to_save_dict/from_save_dict`): the
+  pilgrimage saves as JSON to `user://soulstream_save.json` (on the web build Godot stores
+  `user://` in IndexedDB). It records position, realm, highest realm, cultivation stage, relics,
+  discovered places, qi, scarf length, ascension flag and elapsed time. Autosave fires on relic
+  discovery, place discovery, breakthrough, realm crossing, pause, return to title and victory;
+  the title prompt switches to "continue the pilgrimage" when a save exists and Enter restores
+  it; Restart clears the save; `?nosave=1` and `?autostart=1` disable saving and loading.
 - **Pilgrim**: procedural robed pilgrim with hood, sash and scroll bundle; camera-facing luminous
   scarf ribbon whose length grows with relics and cultivation stage.
 - **HUD** (`godot/scripts/hud.gd`): title screen, realm name, cultivation stage, qi bar, relic
@@ -88,14 +118,19 @@ reference; the Godot project is the rewrite requested by the user.
 
 ## Verification
 
-- `godot --headless --path godot --script res://tests/test_world.gd` — 489 checks, all pass.
+- `godot --headless --path godot --script res://tests/test_world.gd` — 574 checks, all pass.
   New checks cover: all 15 stage pads have figures and motion kinds on their flat pads, expected
   figure counts and motion kinds per key pad, roadside counts (8 villagers, 10 duels, 4 boats,
   5 beacons, 89 motes), crowd motion over time, distance culling, duel circling, ferry-boat
   travel, the procedural phoenix (body, head, wings, six plumes, wing sweep/span, climb, warm
-  red/gold vertex colours with full alpha), banner tints are opaque colours, all five ambience
-  beds (length, level, loop seam, distinctness), all eleven one-shots (duration, level), stream
-  loop flags, and the audio director's Master-bus mute toggle.
+  red/gold vertex colours with full alpha), banner tints are opaque colours, the Qingyan Qilin
+  (graze/prance states, leaps, ground contact, heading, culling, head pose), the Xuan skirmish
+  (phase boundaries, cycle repeat, gather approach, clash circling and bolt, aftermath banner
+  and scorch, culling), the open pocket (west widening, corridor elsewhere, walking to the grove
+  fires discovery and clamps at the outer edge), persistence (save/load round trip, restored
+  fields, ascended save returns to the end screen, clear), all five ambience beds and all five
+  music loops (length, level, loop seam, distinctness), all fourteen one-shots (duration, level),
+  stream loop flags, the audio director's Master-bus mute toggle and music/effects trims.
 - `bash scripts/build_web.sh` passes the tests and exports cleanly.
 - Browser check on the web build over port 3000: starts, title screen loads, Enter starts play,
   walking/jumping/dash/pulse work, `M` toggles mute (debug shows `muted: true` and
@@ -119,6 +154,15 @@ reference; the Godot project is the rewrite requested by the user.
   banner tints. The perched wing pose was also changed to sweep the wings back along the body.
 - Review camera: URL parameters `camx,camy,camz,tx,ty,tz` pin the camera at a fixed position and
   target (used to frame the Fenghuang and distant pads); they are documented in `godot/README.md`.
+- Browser check of the follow-up pass (new preview origin): title -> Enter -> playing at
+  z=545 with console errors `[]`; debug audio shows `ambient_realms: [0]`, `music_realms: [0]`,
+  `muted: false`. At `realm=0, z=430, x=-96` the debug shows `places: ["wutong-grove"]` and the
+  "Wutong Grove" toast; screenshot `shots/godot-v-grove-discovery.png` shows the toad roost
+  canopy with the vermilion Fenghuang perched above the toast. At `realm=2, z=-58, t=43` the
+  debug shows `skirmish: "clash"`, Realm 2 ambience and music active, and the screenshot
+  `shots/godot-v-skirmish-clash.png` shows the xiandao and modao adepts facing off with glowing
+  blades and a spirit bolt. The screenshot `shots/godot-v-qilin.png` shows the jade Qilin on the
+  green Spiritual hillside.
 
 ## Known limitations and differences from the TypeScript prototype
 
@@ -133,9 +177,19 @@ reference; the Godot project is the rewrite requested by the user.
   GLB is still in `assets/models/` but is no longer loaded by the game. Its perch sits in the
   canopy of the cherry-blossom grove rather than on a dedicated wutong trunk, and its flight is
   the deterministic 104 s loop (no nesting, feeding or reactions).
-- **Not ported to Godot**: save/persistence; touch controls; the original HUD's display-range
-  selector; the dragon remains a static sculpted mesh flown along its route rather than a
-  segment-animated serpentine body.
+- **Not ported to Godot**: touch controls; the original HUD's display-range selector; the dragon
+  remains a static sculpted mesh flown along its route rather than a segment-animated serpentine
+  body.
+- **Simulation depth**: the Qilin cycle and the Xuan skirmish are deterministic elapsed-time
+  loops with distance culling; they do not react to the pilgrim, persist outcomes or vary between
+  cycles. The Wutong Grove pocket is the only open pocket so far, and its grove is the existing
+  cherry-blossom grove (no dedicated wutong trees were added).
+- **Audio limits**: still mono 16 kHz synthesis, no positional 3D audio; music is one 6 s loop
+  per realm; volume trims are keyboard-only and not saved; the mix was checked by state and
+  synthesis tests, not by ear.
+- **Persistence limits**: one save slot; saves position and progress, not world-event state
+  (the skirmish and creatures always run on session elapsed time). In the browser build,
+  whether `user://` writes survive a reload was not tested end to end in this environment.
 - **Performance**: multi-thousand-triangle GLB props rely on visibility ranges; stage crowds are
   MultiMeshes updated only when the viewer is within 190 m. GPU frame rate was not measured.
 - **Tests** cover deterministic world data, sky-life math, simulation rules, realm-life staging

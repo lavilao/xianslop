@@ -17,6 +17,7 @@ var font_cn: FontFile
 var font_body: FontFile
 
 var title_root: Control
+var title_prompt: Label
 var hud_root: Control
 var pause_root: Control
 var end_root: Control
@@ -136,6 +137,7 @@ func _build_title() -> void:
 	var prompt := _label("Click or press Enter to begin the pilgrimage", font_title, 26, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
 	vb.add_child(prompt)
 	prompt.name = "Prompt"
+	title_prompt = prompt
 	var spacer2 := Control.new()
 	spacer2.custom_minimum_size = Vector2(0, 18)
 	vb.add_child(spacer2)
@@ -205,7 +207,7 @@ func _build_hud() -> void:
 	var spacer2 := Control.new()
 	spacer2.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(spacer2)
-	lbl_hint = _label("WASD walk  ·  Mouse look  ·  Space leap / glide  ·  Shift Wind Step  ·  E Spirit Pulse  ·  J Chronicle  ·  M sound  ·  Esc pause", font_body, 15, Color(0.88, 0.84, 0.76, 0.85), HORIZONTAL_ALIGNMENT_CENTER)
+	lbl_hint = _label("WASD walk  ·  Mouse look  ·  Space leap / glide  ·  Shift Wind Step  ·  E Spirit Pulse  ·  J Chronicle  ·  M mute  ·  [ ] music  ·  - = sound  ·  Esc pause", font_body, 15, Color(0.88, 0.84, 0.76, 0.85), HORIZONTAL_ALIGNMENT_CENTER)
 	vb.add_child(lbl_hint)
 	lbl_sound = _label("Sound muted  ·  press M to unmute", font_body, 14, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	lbl_sound.visible = false
@@ -371,6 +373,12 @@ func set_muted(muted: bool) -> void:
 	lbl_sound.visible = muted
 
 
+## Title prompt follows whether a save exists: the next Enter continues it.
+func set_has_save(has_save: bool) -> void:
+	if title_prompt != null:
+		title_prompt.text = "Click or press Enter to continue the pilgrimage" if has_save else "Click or press Enter to begin the pilgrimage"
+
+
 func update_hud(sim: SimState, delta: float, title_active: bool, paused: bool) -> void:
 	title_root.visible = title_active
 	hud_root.visible = not title_active
@@ -414,6 +422,13 @@ func update_hud(sim: SimState, delta: float, title_active: bool, paused: bool) -
 		lbl_toast_title.text = String(t["title"])
 		lbl_toast_body.text = String(t["inscription"])
 		toast_panel.modulate.a = a2
+	elif sim.active_place_toast != null:
+		var pt: Dictionary = sim.active_place_toast
+		var ptimer: float = float(pt["timer"])
+		var pa: float = clampf(minf((6.5 - ptimer) / 0.45, ptimer / 0.9), 0.0, 1.0)
+		lbl_toast_title.text = String(pt["title"])
+		lbl_toast_body.text = String(pt["inscription"])
+		toast_panel.modulate.a = pa
 	else:
 		toast_panel.modulate.a = 0.0
 

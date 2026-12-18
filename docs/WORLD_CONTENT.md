@@ -6,6 +6,25 @@ This document is the practical bridge between the world bible and the codebase. 
 
 It is not an exhaustive asset-by-asset technical audit. Re-check the source before making implementation claims, because the code can change.
 
+> **Current implementation (December 2026):** the game now lives in `godot/` (Godot 4.8,
+> GDScript). The Godot world data is in `godot/scripts/world_data.gd`, the simulation in
+> `sim_state.gd`, living world in `realm_life.gd`, sky life in `sky_life.gd`, audio in
+> `audio_synth.gd` / `audio_director.gd`, and persistence in `save_game.gd`. The inventory below
+> describes the earlier TypeScript prototype (`src/`) and its expansion catalogue; see
+> `docs/GODOT_REWRITE.md` for the exact Godot status. Godot-specific additions not in the
+> TypeScript prototype:
+> - all 15 stage pads populated with figures and motion, roadside villagers (8), sect drill
+>   formations (2), duels (10), soul-ferry boats (4), banners, beacons and motes;
+> - procedural vermilion-and-gold Wutong Fenghuang (replaces the tinted peacock) with a flight
+>   call and a reachable roost: the Wutong Grove open pocket in Mortal Valley (Z 430, west);
+> - procedural Qingyan Qilin on the Spiritual hillside (Z 152, east) that grazes and prances;
+> - autonomous Xuan roadside skirmish at Z -62 (gather, clash, aftermath with banner and scorch,
+>   rest; 72 s loop);
+> - five procedural realm ambience beds, five realm music loops, fourteen one-shots, M mute and
+>   music/effects volume keys;
+> - JSON save/continue persistence (autosave on relic, place, breakthrough, realm, pause,
+>   title, victory).
+
 ## Status vocabulary
 
 - **Implemented scene content:** the scene builder creates the object or group.

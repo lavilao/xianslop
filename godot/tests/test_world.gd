@@ -29,8 +29,10 @@ func _initialize() -> void:
 	test_cloud_palace()
 	test_sky_life()
 	test_simulation()
+	test_open_pocket()
 	test_realm_life()
 	test_audio()
+	test_persistence()
 	test_models()
 	print("TESTS_PASSED=%d TESTS_FAILED=%d" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
@@ -226,6 +228,28 @@ func test_sky_life() -> void:
 	check(sky.fenghuang_holder.visible and sky.fenghuang_holder.position.y > perched_y + 3.0, "fenghuang climbs when flying")
 	var perch_visible := WorldData.sky_habitat_in_view(fh, 430.0)
 	check(perch_visible, "fenghuang habitat in view from its grove")
+
+	# Qingyan Qilin: a third living creature on the Spiritual hillside.
+	var qd: Dictionary = WorldData.get_sky_habitat("qingyan-qilin")
+	check(not qd.is_empty(), "qilin habitat exists")
+	var q_graze: Dictionary = WorldData.qilin_state_at(qd, 10.0)
+	var q_prance: Dictionary = WorldData.qilin_state_at(qd, 60.0)
+	check(q_graze["phase"] == "graze" and q_prance["phase"] == "prance", "qilin grazes then prances")
+	check(float(q_prance["leap"]) > 0.2, "qilin leaps while prancing")
+	check(Vector2(float(q_graze["x"]) - float(q_prance["x"]), float(q_graze["z"]) - float(q_prance["z"])).length() > 4.0, "qilin moves across the hillside")
+	check(float(q_graze["y"]) >= WorldData.ground_height_at(float(q_graze["x"]), float(q_graze["z"])), "qilin stays on the ground")
+	check(WorldData.sky_habitat_in_view(qd, 150.0) and not WorldData.sky_habitat_in_view(qd, 420.0), "qilin culled for distant viewers")
+	check(sky.qilin_holder != null and sky.qilin_head != null and sky.qilin_tail != null, "procedural qilin built")
+	sky.update(10.0, 150.0, Vector3.ZERO)
+	check(sky.qilin_holder.visible, "qilin visible from the Spiritual road")
+	var qp0: Vector3 = sky.qilin_holder.position
+	var qhead_graze: float = sky.qilin_head.rotation.x
+	sky.update(60.0, 150.0, Vector3.ZERO)
+	var qp1: Vector3 = sky.qilin_holder.position
+	check(qp0.distance_to(qp1) > 4.0, "qilin holder moves over its cycle")
+	check(qhead_graze > 0.4 and sky.qilin_head.rotation.x < 0.3, "qilin lowers its head to graze and raises it to prance")
+	sky.update(60.0, 420.0, Vector3.ZERO)
+	check(not sky.qilin_holder.visible, "qilin hidden when viewer is far")
 	get_root().remove_child(sky)
 	sky.free()
 
@@ -472,8 +496,108 @@ func test_realm_life() -> void:
 	var b1: Vector3 = (rl._boats[0]["node"] as Node3D).position
 	check((rl._boats[0]["node"] as Node3D).visible, "ferry boats visible from Xuan Abyss")
 	check(absf(b1.z - b0.z) > 1.0, "ferry boats glide along the Yellow Springs")
+	# Autonomous Xuan roadside skirmish: gather, clash, aftermath, rest.
+	check(RealmLife.skirmish_phase(10.0) == "rest", "skirmish rests at t=10")
+	check(RealmLife.skirmish_phase(30.0) == "gather", "skirmish gathers at t=30")
+	check(RealmLife.skirmish_phase(44.0) == "clash", "skirmish clashes at t=44")
+	check(RealmLife.skirmish_phase(60.0) == "aftermath", "skirmish leaves an aftermath at t=60")
+	check(RealmLife.skirmish_phase(77.0) == "rest", "skirmish cycle repeats")
+	check(not rl._skirmish.is_empty(), "skirmish is built")
+	var sk_root: Node3D = rl._skirmish["root"]
+	var sk_a: Node3D = rl._skirmish["a"]
+	var sk_b: Node3D = rl._skirmish["b"]
+	var sk_bolt: Node3D = rl._skirmish["bolt"]
+	var sk_flag: Node3D = rl._skirmish["flag"]
+	var sk_scorch: Node3D = rl._skirmish["scorch"]
+	rl.update(10.0, -62.0)
+	check(not sk_root.visible, "skirmish hidden during rest")
+	rl.update(30.0, -62.0)
+	check(sk_root.visible and sk_a.visible and sk_b.visible, "skirmish fighters appear and gather")
+	check(not sk_flag.visible, "no fallen banner before the clash")
+	var ga: Vector3 = sk_a.position
+	rl.update(33.0, -62.0)
+	var ga2: Vector3 = sk_a.position
+	check(ga.distance_to(ga2) > 1.0, "gathering fighters approach each other")
+	rl.update(44.0, -62.0)
+	var ca: Vector3 = sk_a.position
+	check(sk_bolt.visible, "spirit bolt flies during the clash")
+	rl.update(45.5, -62.0)
+	var ca2: Vector3 = sk_a.position
+	check(ca.distance_to(ca2) > 0.5, "skirmish fighters circle during the clash")
+	rl.update(58.0, -62.0)
+	check(sk_flag.visible and sk_scorch.visible, "aftermath leaves a banner and scorch mark")
+	check(not sk_bolt.visible, "bolt gone in the aftermath")
+	rl.update(58.0, 300.0)
+	check(not sk_root.visible, "skirmish culled for distant viewers")
 	get_root().remove_child(rl)
 	rl.free()
+
+
+func test_open_pocket() -> void:
+	var grove: Vector3 = WorldData.fenghuang_grove_center()
+	var z: float = grove.z
+	var cx: float = WorldData.path_center_x(z)
+	check_near(WorldData.corridor_limit(z, 1.0), 44.0, 0.001, "east side stays the normal corridor at the grove")
+	check(WorldData.corridor_limit(z, -1.0) >= 60.0, "grove open pocket widens the west side")
+	check_near(WorldData.corridor_limit(z + 200.0, -1.0), 44.0, 0.001, "pocket closes far from the grove")
+	# Walk west from the corridor edge toward the grove; the sim must let the pilgrim reach it.
+	var s := SimState.new("playing", 0, z)
+	s.x = cx - 44.0
+	s.y = WorldData.ground_height_at(s.x, s.z)
+	var got_place := false
+	var toast_title := ""
+	for i in 200:
+		var evs: Array = s.step({"left": true, "camera_yaw": 0.0}, 0.05)
+		for ev in evs:
+			if ev["type"] == "place" and ev["place_id"] == "wutong-grove":
+				got_place = true
+				if s.active_place_toast != null:
+					toast_title = String(s.active_place_toast["title"])
+	check(s.x < cx - 50.0, "pilgrim can walk off the corridor into the grove (offset %.1f)" % (s.x - cx))
+	check(got_place, "reaching the grove fires the place discovery")
+	check(s.visited_places.has("wutong-grove"), "grove is recorded as visited")
+	check(toast_title == "Wutong Grove", "grove toast is shown when the grove is reached")
+	for i in 200:
+		s.step({"left": true, "camera_yaw": 0.0}, 0.05)
+	check(s.x >= cx - 64.01, "grove pocket clamps at its outer edge (offset %.1f)" % (s.x - cx))
+
+
+func test_persistence() -> void:
+	var s := SimState.new("playing", 0, 500.0)
+	s.discovered_relic_ids = ["relic-a", "relic-b"]
+	s.visited_places = ["wutong-grove"]
+	s.max_qi = 132.0
+	s.qi = 88.0
+	s.cultivation_stage_index = 4
+	s.cultivation_stage_name = String(WorldData.CULTIVATION_STAGES[4]["name"])
+	s.cultivation_chinese = String(WorldData.CULTIVATION_STAGES[4]["chinese"])
+	s.scarf_segments = 11
+	s.elapsed_seconds = 321.5
+	var path := "user://soulstream_test_save.json"
+	SaveGame.clear(path)
+	check(not SaveGame.has_save(path), "no test save before writing")
+	check(SaveGame.save_to(path, s), "save writes a file")
+	check(SaveGame.has_save(path), "saved file exists")
+	var data: Dictionary = SaveGame.load_from(path)
+	check(not data.is_empty(), "save loads back")
+	var r := SimState.from_save_dict(data, "playing")
+	check(r.phase == "playing", "restored phase")
+	check_near(r.z, s.z, 0.01, "restored z")
+	check_near(r.x, s.x, 0.01, "restored x")
+	check(r.discovered_relic_ids.size() == 2 and r.discovered_relic_ids.has("relic-b"), "restored relics")
+	check(r.visited_places.has("wutong-grove"), "restored places")
+	check_near(r.max_qi, 132.0, 0.01, "restored max qi")
+	check_near(r.qi, 88.0, 0.01, "restored qi")
+	check(r.cultivation_stage_index == 4 and r.cultivation_stage_name == s.cultivation_stage_name, "restored cultivation stage")
+	check(r.scarf_segments == 11, "restored scarf length")
+	check_near(r.elapsed_seconds, 321.5, 0.01, "restored elapsed time")
+	var win := SimState.new("playing", 0, -836.0)
+	win.ascended_divine = true
+	var w2 := SimState.from_save_dict(win.to_save_dict(), "playing")
+	check(w2.ascended_divine and w2.phase == "gameover", "ascended save restores to the end screen")
+	SaveGame.clear(path)
+	check(not SaveGame.has_save(path), "test save removed")
+	check(SaveGame.load_from(path).is_empty(), "missing save loads empty")
 
 
 func test_audio() -> void:
@@ -497,8 +621,28 @@ func test_audio() -> void:
 				distinct = false
 		check(distinct, "ambience %d differs from earlier realms" % i)
 		first_by_realm.append(amb[1000])
+	# Music loops: one per realm, 6 s, loopable and distinct.
+	var music_first: Array = []
+	for i in 5:
+		var mu: PackedFloat32Array = AudioSynth.music(i)
+		check(mu.size() == int(AudioSynth.MUSIC_LOOP_SECONDS * AudioSynth.RATE), "music %d length" % i)
+		var mpeak := 0.0
+		var menergy := 0.0
+		for k in range(0, mu.size(), 7):
+			mpeak = maxf(mpeak, absf(mu[k]))
+			menergy += mu[k] * mu[k]
+		check(mpeak > 0.2 and mpeak <= 1.0, "music %d level (%.2f)" % [i, mpeak])
+		check(menergy > 0.5, "music %d not silent" % i)
+		var mseam := absf(mu[mu.size() - 1] - mu[0])
+		check(mseam < 0.3, "music %d loops without a click (%.3f)" % [i, mseam])
+		var mdistinct := true
+		for prev in music_first:
+			if absf(float(prev) - mu[2000]) < 0.0002:
+				mdistinct = false
+		check(mdistinct, "music %d differs from earlier realms" % i)
+		music_first.append(mu[2000])
 	# Event one-shots.
-	check(AudioDirector.SFX_NAMES.size() == 11, "eleven event sounds defined")
+	check(AudioDirector.SFX_NAMES.size() == 14, "fourteen event sounds defined")
 	for nm in AudioDirector.SFX_NAMES:
 		var buf: PackedFloat32Array = AudioSynth.sfx(String(nm))
 		var dur := float(buf.size()) / float(AudioSynth.RATE)
@@ -529,6 +673,11 @@ func test_audio() -> void:
 		ad.update(0.05, WorldData.get_realm_blend_at_z(400.0), false, false)
 	var dbg: Dictionary = ad.debug()
 	check(dbg.has("ambient_realms") and dbg.has("muted") and dbg.has("master_muted"), "audio debug info present")
+	check(dbg.has("music_realms") and dbg.has("music_gain") and dbg.has("sfx_gain"), "music and volume state reported in debug")
+	ad.adjust_music(-6.0)
+	ad.adjust_sfx(-3.0)
+	check_near(ad.music_gain, -6.0, 0.001, "music volume trim")
+	check_near(ad.sfx_gain, -3.0, 0.001, "effects volume trim")
 	get_root().remove_child(ad)
 	ad.free()
 

@@ -137,9 +137,20 @@ const SKY_HABITATS: Array = [
 		"perch_height": 10.0, "cycle_seconds": 104.0, "perched_seconds": 30.0,
 		"flight_seconds": 48.0, "soar_reach": 40.0, "soar_height": 15.0,
 	},
+	{
+		"kind": "qilin", "id": "qingyan-qilin", "name": "Qingyan Qilin", "chinese": "青岩麒麟",
+		"realm_index": 1, "z": 152.0, "side": 1.0, "offset": 34.0, "range_z": 20.0,
+		"cycle_seconds": 96.0, "graze_seconds": 40.0,
+	},
 ]
 
 const FENGHUANG_TERRAIN_CLEARANCE := 7.0
+
+# Open pockets: places where the pilgrim may leave the 44 m corridor on one side.
+const OPEN_POCKETS: Array = [
+	{"id": "wutong-grove", "z": 430.0, "side": -1.0, "half_width": 64.0, "z_half": 24.0},
+]
+const GROVE_DISCOVERY_RADIUS := 13.0
 
 const SKY_ISLANDS: Array = [
 	{"ox": -37.0, "oy": 34.0, "oz": 32.0, "scale": 1.2, "speed": 0.22, "phase": 0.4},
@@ -548,4 +559,62 @@ static func fenghuang_state_at(def: Dictionary, elapsed: float) -> Dictionary:
 static func sky_habitat_in_view(def: Dictionary, viewer_z: float) -> bool:
 	if def["kind"] == "long":
 		return viewer_z > float(def["z_end"]) - 170.0 and viewer_z < float(def["z_start"]) + 150.0
+	if def["kind"] == "qilin":
+		return absf(viewer_z - float(def["z"])) < 170.0
 	return absf(viewer_z - float(def["grove_z"])) < 230.0
+
+## Allowed lateral offset from the path centreline on one side (sign of x - cx).
+## The base corridor is 44 m; open pockets (the Wutong Grove) widen it smoothly.
+static func corridor_limit(z: float, side: float) -> float:
+	var limit := 44.0
+	for p in OPEN_POCKETS:
+		if side != float(p["side"]):
+			continue
+		var dz: float = absf(z - float(p["z"]))
+		if dz > float(p["z_half"]) + 12.0:
+			continue
+		var w: float = 1.0 - _smooth01((dz - float(p["z_half"])) / 12.0)
+		limit = maxf(limit, lerpf(44.0, float(p["half_width"]), w))
+	return limit
+
+static func fenghuang_grove_center() -> Vector3:
+	var def: Dictionary = get_sky_habitat("wutong-fenghuang")
+	return fenghuang_grove(def)
+
+## Qingyan Qilin: an elusive terrestrial auspicious beast that wanders the
+## Spiritual Mountain hillside, grazes, then prances a longer loop with leaps.
+static func qilin_state_at(def: Dictionary, elapsed: float) -> Dictionary:
+	var cycle: float = float(def["cycle_seconds"])
+	var t := fposmod(elapsed, cycle)
+	var graze: bool = t < float(def["graze_seconds"])
+	var z0: float = float(def["z"])
+	var cx: float = path_center_x(z0)
+	var side: float = float(def["side"])
+	var base_x: float = cx + side * float(def["offset"])
+	var px: float
+	var pz: float
+	var leap := 0.0
+	var heading_x := 0.0
+	var heading_z := -1.0
+	if graze:
+		px = base_x + sin(elapsed * 0.35) * 2.2
+		pz = z0 + sin(elapsed * 0.22) * 3.0
+		heading_x = cos(elapsed * 0.35) * 0.35
+		heading_z = cos(elapsed * 0.22) * 0.22
+	else:
+		var s: float = (t - float(def["graze_seconds"])) / maxf(0.01, cycle - float(def["graze_seconds"]))
+		var theta: float = s * TAU
+		px = base_x + side * 3.0 * (1.0 - cos(theta)) + 2.0
+		pz = z0 + float(def["range_z"]) * sin(theta)
+		leap = absf(sin(theta * 3.0)) * 1.1 * (0.4 + 0.6 * absf(cos(theta)))
+		var dx_dt: float = side * 3.0 * sin(theta)
+		var dz_dt: float = cos(theta) * float(def["range_z"])
+		var hl: float = sqrt(dx_dt * dx_dt + dz_dt * dz_dt)
+		if hl > 0.01:
+			heading_x = dx_dt / hl
+			heading_z = dz_dt / hl
+	return {
+		"phase": "graze" if graze else "prance",
+		"x": px, "y": ground_height_at(px, pz) + 0.05 + leap, "z": pz,
+		"heading_x": heading_x, "heading_z": heading_z, "leap": leap,
+	}

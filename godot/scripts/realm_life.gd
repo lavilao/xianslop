@@ -14,6 +14,12 @@ const WALKER_COUNT := 8
 const SECT_FORMATION_COUNT := 2
 const DUEL_COUNT := 10
 const FERRY_BOAT_COUNT := 4
+const SKIRMISH_Z := -62.0
+const SKIRMISH_X_OFFSET := -13.0
+const SKIRMISH_PERIOD := 72.0
+const SKIRMISH_GATHER_AT := 26.0
+const SKIRMISH_CLASH_AT := 34.0
+const SKIRMISH_AFTER_AT := 54.0
 
 const C_TRIM := 0xd6c5a2
 const C_SKIN := 0xe0bd9f
@@ -67,6 +73,7 @@ var _mote_mat: StandardMaterial3D
 var _walkers: Array = []
 var _duels: Array = []
 var _boats: Array = []
+var _skirmish: Dictionary = {}
 var _banner_count := 0
 var _built := false
 
@@ -98,6 +105,7 @@ func setup() -> void:
 	_build_sect_formations()
 	_build_duels()
 	_build_ferry_boats()
+	_build_skirmish()
 	_build_motes()
 
 
@@ -245,6 +253,18 @@ func _figure_mesh(robe: Color, trim: Color, opts: Dictionary) -> ArrayMesh:
 	mk.sphere(0.19, dark, Vector3(0, head_y + 0.08, 0.02), Vector3(1.02, 0.55, 1.02))
 	if hat:
 		mk.cone(0.36, 0.26, C(C_STRAW), Vector3(0, head_y + 0.2, 0))
+	# Layered cloth: crossed collar, hanging sleeves with hands, belt knot, hem, hair bun and pin.
+	var body_top: float = 1.58 * float(robe_scale.y)
+	mk.box(Vector3(0.16, 0.34, 0.05), trim, Vector3(0, body_top - 0.14, -0.2), Vector3(-0.3, 0, 0.55))
+	mk.cyl(0.11, 0.16, 0.5, robe.lerp(trim, 0.4), Vector3(-0.36, sleeve_y - 0.36, 0.03), Vector3(0, 0, 0.12), 7)
+	mk.cyl(0.11, 0.16, 0.5, robe.lerp(trim, 0.4), Vector3(0.36, sleeve_y - 0.36, 0.03), Vector3(0, 0, -0.12), 7)
+	mk.sphere(0.07, skin, Vector3(-0.37, sleeve_y - 0.62, 0.03))
+	mk.sphere(0.07, skin, Vector3(0.37, sleeve_y - 0.62, 0.03))
+	mk.sphere(0.1, trim, Vector3(0.25, sash_y - 0.02, -0.25), Vector3(1.0, 0.9, 0.7))
+	mk.sphere(0.11, dark, Vector3(0, head_y + 0.17, 0.14), Vector3(1.0, 0.95, 1.0))
+	mk.box(Vector3(0.34, 0.035, 0.035), C(C_STRAW), Vector3(0, head_y + 0.2, 0.14), Vector3(0, 0, 0.35))
+	if not kneel:
+		mk.torus(0.5, 0.055, trim, Vector3(0, 0.07, 0), Vector3(PI * 0.5, 0, 0), 12, 4)
 	if sword:
 		mk.box(Vector3(0.05, 1.5, 0.05), C(0xc3ccd6), Vector3(0.42, 1.5, 0.0), Vector3(0, 0, 0.35))
 	if basket:
@@ -954,6 +974,161 @@ func _update_motes(elapsed: float, viewer_z: float) -> void:
 
 
 # ---------------------------------------------------------------------------
+# Autonomous Xuan roadside skirmish: gather, clash, aftermath, rest (72 s loop)
+# ---------------------------------------------------------------------------
+
+static func skirmish_phase(elapsed: float) -> String:
+	var t: float = fposmod(elapsed, SKIRMISH_PERIOD)
+	if t < SKIRMISH_GATHER_AT:
+		return "rest"
+	if t < SKIRMISH_CLASH_AT:
+		return "gather"
+	if t < SKIRMISH_AFTER_AT:
+		return "clash"
+	return "aftermath"
+
+
+func _build_skirmish() -> void:
+	var z := SKIRMISH_Z
+	var x: float = WorldData.path_center_x(z) + SKIRMISH_X_OFFSET
+	var y: float = WorldData.ground_height_at(x, z)
+	var root := Node3D.new()
+	root.name = "XuanSkirmish"
+	root.position = Vector3(x, y, z)
+	root.visible = false
+	add_child(root)
+	var xian_mesh := _figure_mesh(C(0xd8e6f2), C(0x2f6f96), {"hat": false, "sword": true})
+	var mo_mesh := _figure_mesh(C(0x3a1f28), C(0x9a2222), {"hat": true, "sword": true})
+	var a := MeshInstance3D.new()
+	a.mesh = xian_mesh
+	a.material_override = _mat
+	a.scale = Vector3(1.2, 1.2, 1.2)
+	a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(a)
+	var b := MeshInstance3D.new()
+	b.mesh = mo_mesh
+	b.material_override = _mat
+	b.scale = Vector3(1.24, 1.24, 1.24)
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(b)
+	var blade := MeshKit.new()
+	blade.box(Vector3(0.09, 1.5, 0.09), Color.WHITE, Vector3(0.55, 1.9, -0.4), Vector3(0.5, 0, 0.3))
+	var blade_mesh := blade.commit()
+	var glow_a := MeshInstance3D.new()
+	glow_a.mesh = blade_mesh
+	glow_a.material_override = _glow_for(Color("#7ef9ff"))
+	glow_a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	a.add_child(glow_a)
+	var glow_b := MeshInstance3D.new()
+	glow_b.mesh = blade_mesh
+	glow_b.material_override = _glow_for(Color("#ff4d6d"))
+	glow_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.add_child(glow_b)
+	var bolt := MeshInstance3D.new()
+	var bmk := MeshKit.new()
+	bmk.octa(0.32, Color.WHITE, Vector3.ZERO, Vector3(1.0, 1.25, 1.0))
+	bolt.mesh = bmk.commit()
+	bolt.material_override = _glow_for(Color("#ffd0e0"))
+	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(bolt)
+	# The fallen banner and scorch mark left behind after the clash.
+	var flag := MeshInstance3D.new()
+	var fmk := MeshKit.new()
+	fmk.cyl(0.05, 0.06, 3.2, C(0x6a5a48), Vector3(0.0, 1.6, 0.0), Vector3(0, 0, 0.08), 6)
+	fmk.box(Vector3(0.05, 0.05, 1.6), C(0x6a5a48), Vector3(0.0, 3.1, 0.7), Vector3(0, 0, 0))
+	fmk.box(Vector3(0.04, 1.05, 1.35), C(0xa8283a), Vector3(0.02, 2.52, 0.72), Vector3(0, 0, 0.06))
+	fmk.box(Vector3(0.04, 0.14, 1.35), C(0xe0b96a), Vector3(0.02, 2.05, 0.72), Vector3(0, 0, 0.06))
+	flag.mesh = fmk.commit()
+	flag.material_override = _mat
+	flag.position = Vector3(1.7, 0.0, 1.1)
+	flag.rotation.y = 0.45
+	flag.visible = false
+	root.add_child(flag)
+	var scorch := MeshInstance3D.new()
+	var smk := MeshKit.new()
+	smk.octa(1.5, C(0x1c1220), Vector3.ZERO, Vector3(1.3, 0.04, 1.3))
+	smk.octa(0.9, C(0x2e1a2e), Vector3(0.8, 0.02, 0.4), Vector3(1.1, 0.05, 1.1))
+	scorch.mesh = smk.commit()
+	scorch.material_override = _mat
+	scorch.position = Vector3(0.2, 0.06, 0.3)
+	scorch.visible = false
+	root.add_child(scorch)
+	_skirmish = {
+		"root": root, "a": a, "b": b, "glow_a": glow_a, "glow_b": glow_b, "bolt": bolt,
+		"flag": flag, "scorch": scorch, "center": root.position, "z": z,
+	}
+
+
+func _update_skirmish(elapsed: float, viewer_z: float) -> void:
+	if _skirmish.is_empty():
+		return
+	var root: Node3D = _skirmish["root"]
+	var near: bool = absf(viewer_z - float(_skirmish["z"])) < 150.0
+	var phase: String = skirmish_phase(elapsed)
+	if not near or phase == "rest":
+		root.visible = false
+		return
+	root.visible = true
+	var t: float = fposmod(elapsed, SKIRMISH_PERIOD)
+	var a: MeshInstance3D = _skirmish["a"]
+	var b: MeshInstance3D = _skirmish["b"]
+	var bolt: MeshInstance3D = _skirmish["bolt"]
+	var flag: MeshInstance3D = _skirmish["flag"]
+	var scorch: MeshInstance3D = _skirmish["scorch"]
+	var glow_a: MeshInstance3D = _skirmish["glow_a"]
+	var glow_b: MeshInstance3D = _skirmish["glow_b"]
+	a.visible = true
+	b.visible = true
+	match phase:
+		"gather":
+			var u: float = clampf((t - SKIRMISH_GATHER_AT) / (SKIRMISH_CLASH_AT - SKIRMISH_GATHER_AT), 0.0, 1.0)
+			var dist: float = lerpf(9.5, 3.4, u)
+			a.position = Vector3(-dist, 0.05 + absf(sin(t * 5.0)) * 0.04, 0.0)
+			a.rotation = Vector3(0, -PI * 0.5, 0)
+			b.position = Vector3(dist, 0.05 + absf(sin(t * 5.0 + 1.0)) * 0.04, 0.0)
+			b.rotation = Vector3(0, PI * 0.5, 0)
+			bolt.visible = false
+			flag.visible = false
+			scorch.visible = false
+			glow_a.visible = true
+			glow_b.visible = true
+		"clash":
+			var ang: float = (t - SKIRMISH_CLASH_AT) * 1.65
+			var ax: float = cos(ang) * 2.6
+			var az: float = sin(ang) * 2.6
+			var bx: float = -ax
+			var bz: float = -az
+			a.position = Vector3(ax, 0.08 + sin(t * 4.2) * 0.28, az)
+			b.position = Vector3(bx, 0.3 + sin(t * 5.1 + 0.7) * 0.36, bz)
+			a.rotation = Vector3(-0.14 * sin(t * 4.4), atan2(-(bx - ax), -(bz - az)), 0)
+			b.rotation = Vector3(-0.2 * sin(t * 5.3 + 0.7), atan2(-(ax - bx), -(az - bz)), 0)
+			bolt.visible = true
+			bolt.position = Vector3((ax + bx) * 0.5, 1.6 + sin(t * 6.4) * 0.5, (az + bz) * 0.5)
+			var pulse: float = 0.55 + 0.45 * absf(sin(t * 6.2))
+			bolt.scale = Vector3(pulse, pulse, pulse)
+			bolt.rotation.y = t * 3.0
+			flag.visible = false
+			scorch.visible = false
+			glow_a.visible = true
+			glow_b.visible = true
+		"aftermath":
+			var t2: float = t - SKIRMISH_AFTER_AT
+			# The modao adept falls and fades; the xiandao victor sheathes and walks off; a torn banner remains.
+			b.position = Vector3(1.5, 0.22 - clampf((t2 - 5.0) * 0.12, 0.0, 0.9), 0.2)
+			b.rotation = Vector3(-PI * 0.5, 0.4, 0.0)
+			b.visible = t2 < 13.0
+			a.position = Vector3(-2.2 - minf(t2, 12.0) * 0.35, 0.05 + absf(sin(t * 4.0)) * 0.04, 0.4 + t2 * 0.12)
+			a.rotation = Vector3(0, PI * 0.5, 0)
+			a.visible = t2 < 17.2
+			bolt.visible = false
+			glow_a.visible = false
+			glow_b.visible = false
+			flag.visible = true
+			scorch.visible = true
+			flag.rotation.z = sin(t * 2.2) * 0.04
+
+
+# ---------------------------------------------------------------------------
 # Per-frame update
 # ---------------------------------------------------------------------------
 
@@ -1036,6 +1211,7 @@ func update(elapsed: float, viewer_z: float) -> void:
 		bn.rotation.y = atan2(-(ahead_x - bx2), 2.0)
 		bn.rotation.z = sin(elapsed * 1.4 + float(fb["phase"])) * 0.05
 
+	_update_skirmish(elapsed, viewer_z)
 	_update_motes(elapsed, viewer_z)
 
 
@@ -1073,4 +1249,5 @@ func debug(viewer_z: float) -> Dictionary:
 		"pads": _pads.size(), "crowds": _crowds.size(), "walkers": _walkers.size(),
 		"duels": _duels.size(), "boats": _boats.size(), "motes": _motes.size(),
 		"near_pads": near_pad_ids(viewer_z),
+		"skirmish": not _skirmish.is_empty(), "skirmish_z": SKIRMISH_Z,
 	}

@@ -41,6 +41,16 @@ headers are needed.
 
 ## URL / command-line parameters
 
+The pilgrimage saves itself as `user://soulstream_save.json` (position, realm, cultivation stage,
+relics, discovered places, ascension flag) on relic finds, place discoveries, breakthroughs, realm
+crossings, pause, return to title and victory. When a save exists, the title prompt reads
+"continue the pilgrimage" and Enter/click restores it; Restart clears it. `?nosave=1` (and
+`?autostart=1`) disables loading and saving for review runs.
+
+Controls in play: WASD walk, mouse look, Space leap / hold to Qi Glide, Shift or Q Wind Step,
+E or F Spirit Pulse, J Chronicle, Esc pause, M mute, `[` `]` music volume, `-` `=` effects
+volume, 1-5 teleport to a realm. The hint bar lists them.
+
 The main scene reads `?autostart=1&realm=N&z=Z&x=X&yaw=R&pitch=R&dist=M&t=S&mute=1` from the
 browser query string (web) or `--key=value` user arguments (desktop). `x` places the pilgrim at a
 lateral offset (clamped to the corridor) so a stage pad can be framed for review; `mute=1` starts
@@ -68,7 +78,7 @@ Credited for review and testing.
 | `shaders/` | Sky, terrain, mist, spire, mote, ribbon, ring, beam, water, updraft, scarf, banner shaders |
 | `assets/models/` | 20 CC0 GLB models (see `CREDITS.md`) |
 | `assets/fonts/` | Ma Shan Zheng + Cinzel (SIL OFL) |
-| `tests/test_world.gd` | Headless invariant tests (489 checks) |
+| `tests/test_world.gd` | Headless invariant tests (574 checks) |
 | `tests/model_probe.gd` | Dev probe: prints each GLB's bounding box and triangle count |
 | `tools/shrink_glb.py` | Downscales embedded GLB textures |
 

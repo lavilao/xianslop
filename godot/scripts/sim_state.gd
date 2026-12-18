@@ -52,6 +52,8 @@ var last_step_stride: float = 0.0
 var in_updraft: bool = false
 var ascended_divine: bool = false
 var pulse_origin: Vector3 = Vector3.ZERO
+var visited_places: Array = []
+var active_place_toast: Variant = null
 
 
 func _init(start_phase: String = "title", start_realm_index: int = 0, spawn_z_override: Variant = null) -> void:
@@ -109,6 +111,10 @@ func step(input: Dictionary, raw_dt: float) -> Array:
 		active_relic_toast["timer"] = float(active_relic_toast["timer"]) - dt
 		if float(active_relic_toast["timer"]) <= 0.0:
 			active_relic_toast = null
+	if active_place_toast != null:
+		active_place_toast["timer"] = float(active_place_toast["timer"]) - dt
+		if float(active_place_toast["timer"]) <= 0.0:
+			active_place_toast = null
 	if active_realm_banner != null:
 		active_realm_banner["timer"] = float(active_realm_banner["timer"]) - dt
 		if float(active_realm_banner["timer"]) <= 0.0:
@@ -211,9 +217,10 @@ func step(input: Dictionary, raw_dt: float) -> Array:
 	z += vz * dt
 	y += vy * dt
 
-	# Soft corridor bounds.
+	# Soft corridor bounds; open pockets (the Wutong Grove) widen one side.
 	var path_cx := WorldData.path_center_x(z)
-	var max_offset := 44.0
+	var side: float = -1.0 if x < path_cx else 1.0
+	var max_offset: float = WorldData.corridor_limit(z, side)
 	if x < path_cx - max_offset:
 		x = path_cx - max_offset
 		if vx < 0.0:
@@ -279,6 +286,18 @@ func step(input: Dictionary, raw_dt: float) -> Array:
 				"relic_title": relic["title"], "relic_inscription": relic["inscription"]})
 			break
 
+	# Place discovery: the Wutong Grove roost off the Mortal road.
+	if not visited_places.has("wutong-grove"):
+		var grove: Vector3 = WorldData.fenghuang_grove_center()
+		if Vector2(x - grove.x, z - grove.z).length() <= WorldData.GROVE_DISCOVERY_RADIUS:
+			visited_places.append("wutong-grove")
+			active_place_toast = {
+				"id": "wutong-grove", "title": "Wutong Grove", "chinese": "梧桐林",
+				"inscription": "The old grove the valley folk leave uncut. The firebird roosts here, and no axe has touched these trees in living memory.",
+				"timer": 6.5,
+			}
+			events.append({"type": "place", "place_id": "wutong-grove"})
+
 	# Realm transition
 	var new_realm := WorldData.get_realm_index_at_z(z)
 	if new_realm != realm_index:
@@ -319,3 +338,51 @@ func step(input: Dictionary, raw_dt: float) -> Array:
 
 func _z_is_abyss(zv: float) -> bool:
 	return zv < -286.0 and zv > -556.0
+
+
+# ---------------------------------------------------------------------------
+# Save / restore (plain dictionaries; SaveGame handles the file)
+# ---------------------------------------------------------------------------
+
+func to_save_dict() -> Dictionary:
+	return {
+		"version": 1,
+		"z": z, "x": x, "y": y, "realm_index": realm_index,
+		"highest_realm_reached": highest_realm_reached,
+		"cultivation_stage_index": cultivation_stage_index,
+		"cultivation_stage_name": cultivation_stage_name,
+		"cultivation_chinese": cultivation_chinese,
+		"discovered_relic_ids": discovered_relic_ids.duplicate(),
+		"visited_places": visited_places.duplicate(),
+		"qi": qi, "max_qi": max_qi, "scarf_segments": scarf_segments,
+		"ascended_divine": ascended_divine, "elapsed_seconds": elapsed_seconds,
+	}
+
+
+static func from_save_dict(data: Dictionary, start_phase: String) -> SimState:
+	var sz: float = clampf(float(data.get("z", 545.0)), WorldData.WORLD_Z_MIN + 6.0, WorldData.WORLD_Z_MAX - 6.0)
+	var rx: float = float(data.get("x", WorldData.path_center_x(sz)))
+	var s := SimState.new(start_phase, int(data.get("realm_index", 0)), sz)
+	s.x = rx
+	s.y = WorldData.ground_height_at(rx, sz)
+	s.highest_realm_reached = clampi(int(data.get("highest_realm_reached", s.realm_index)), 0, 4)
+	s.cultivation_stage_index = clampi(int(data.get("cultivation_stage_index", s.cultivation_stage_index)), 0, WorldData.CULTIVATION_STAGES.size() - 1)
+	var stage: Dictionary = WorldData.CULTIVATION_STAGES[s.cultivation_stage_index]
+	s.cultivation_stage_name = String(stage["name"])
+	s.cultivation_chinese = String(stage["chinese"])
+	for id in data.get("discovered_relic_ids", []):
+		var rid := String(id)
+		if rid != "" and not s.discovered_relic_ids.has(rid):
+			s.discovered_relic_ids.append(rid)
+	for pid in data.get("visited_places", []):
+		var place := String(pid)
+		if place != "" and not s.visited_places.has(place):
+			s.visited_places.append(place)
+	s.max_qi = maxf(100.0, float(data.get("max_qi", 100.0)))
+	s.qi = clampf(float(data.get("qi", s.max_qi)), 0.0, s.max_qi)
+	s.scarf_segments = maxi(5, int(data.get("scarf_segments", 5)))
+	s.elapsed_seconds = maxf(0.0, float(data.get("elapsed_seconds", 0.0)))
+	s.ascended_divine = bool(data.get("ascended_divine", false))
+	if s.ascended_divine:
+		s.phase = "gameover"
+	return s

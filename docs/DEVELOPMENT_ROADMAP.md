@@ -190,10 +190,17 @@ look. See `docs/GODOT_REWRITE.md` and `godot/README.md` for the exact status, an
 The living world and audio pass is also implemented: all 15 stage pads carry their staged
 vignettes with figures and motion, roadside villagers, sect drill formations, ten duels and four
 soul-ferry boats are in place, the Fenghuang is a procedural vermilion firebird, and all audio
-(five realm ambience beds, footsteps, jump/land/dash/pulse, relic chime, breakthrough swell,
-realm gong, glide wind, ascension hymn) is synthesised in code with an M mute toggle. The test
-suite now has 489 checks. See `docs/GODOT_REWRITE.md`.
+is synthesised in code with an M mute toggle. The test suite now has 574 checks. See
+`docs/GODOT_REWRITE.md`.
 
-Still open after the rewrite: save/persistence, touch controls, dialogue or interaction with
-vignette figures, music and per-channel volume controls, GPU performance measurements, and the
-wider expansion phases above.
+The follow-up pass chosen by the user is implemented: save/continue persistence; five
+procedural music loops cross-faded per realm plus music and effects volume keys; a hybrid world
+structure with the Wutong Grove open pocket reachable off the Mortal road and a place-discovery
+toast; an autonomous Xuan roadside skirmish with gather, clash, aftermath and rest phases and a
+left-behind banner and scorch mark; a procedural Qingyan Qilin that grazes and prances on the
+Spiritual hillside; richer humanoid figure meshes; a Fenghuang flight call; and a synced
+`docs/WORLD_CONTENT.md`.
+
+Still open after the rewrite: touch controls, dialogue or interaction with vignette figures,
+a segment-animated serpentine dragon body, GPU performance measurements, richer skirmish or
+creature behaviours, and the wider expansion phases above.

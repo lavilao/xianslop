@@ -17,6 +17,10 @@ var fenghuang_head: Node3D
 var fenghuang_wing_r: Node3D
 var fenghuang_wing_l: Node3D
 var fenghuang_tails: Array = []
+var qilin_holder: Node3D
+var qilin_body: Node3D
+var qilin_head: Node3D
+var qilin_tail: Node3D
 var cranes: Array = []
 var spirit_koi: Array = []
 var astral_koi: Array = []
@@ -52,6 +56,7 @@ func setup() -> void:
 	name = "SkyLife"
 	_build_dragon()
 	_build_fenghuang()
+	_build_qilin()
 	_build_cranes()
 	_build_koi()
 	_build_wish_lanterns()
@@ -216,6 +221,120 @@ func _build_fenghuang() -> void:
 		fenghuang_tails.append({"node": tnode, "spread": spread, "index": k})
 
 
+## Procedural Qingyan Qilin: a jade-scaled, deer-bodied auspicious beast with a
+## dragon head, antlers, flame mane and hooves. It grazes and prances on the
+## Spiritual Mountain hillside, facing -Z in its local space.
+func _build_qilin() -> void:
+	qilin_holder = Node3D.new()
+	qilin_holder.name = "QingyanQilin"
+	qilin_holder.visible = false
+	add_child(qilin_holder)
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.58
+	m.metallic = 0.06
+	m.emission_enabled = true
+	m.emission = Color(0.24, 0.62, 0.55)
+	m.emission_energy_multiplier = 0.22
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var jade := Color("#3f8a86")
+	var deep := Color("#1f4a52")
+	var gold := Color("#ffcf6b")
+	var cream := Color("#d9e6d2")
+	var ivory := Color("#efe2bd")
+
+	qilin_body = Node3D.new()
+	qilin_body.name = "QilinBody"
+	qilin_holder.add_child(qilin_body)
+	var mk := MeshKit.new()
+	# Barrel, chest and haunches.
+	mk.sphere(0.86, jade, Vector3(0, 1.76, 0.1), Vector3(0.8, 0.82, 1.75), 7, 12)
+	mk.sphere(0.7, jade, Vector3(0, 1.86, -0.78), Vector3(0.86, 0.95, 0.9), 6, 10)
+	mk.sphere(0.74, jade, Vector3(0, 1.72, 0.92), Vector3(0.9, 0.95, 0.95), 6, 10)
+	mk.sphere(0.62, cream, Vector3(0, 1.42, 0.08), Vector3(0.78, 0.5, 1.6), 5, 10)
+	# Scale ridge along the spine and flame tufts on the shoulders.
+	for k in 7:
+		var sz: float = -0.7 + float(k) * 0.27
+		mk.cone(0.16, 0.42, gold if k % 2 == 0 else deep, Vector3(0, 2.52 - absf(sz) * 0.1, sz), Vector3(-0.42, 0, 0), 5)
+	mk.octa(0.3, gold, Vector3(0.52, 2.25, -0.5), Vector3(0.8, 1.3, 0.8))
+	mk.octa(0.3, gold, Vector3(-0.52, 2.25, -0.5), Vector3(0.8, 1.3, 0.8))
+	# Four slender legs with gold hooves and fetlock flames.
+	for lx in [-0.46, 0.46]:
+		for lz in [-0.68, 0.86]:
+			mk.cyl(0.13, 0.11, 1.2, jade, Vector3(lx, 0.72, lz), Vector3.ZERO, 7)
+			mk.octa(0.18, gold, Vector3(lx, 1.15, lz - 0.06), Vector3(0.9, 1.2, 0.9))
+			mk.cyl(0.15, 0.17, 0.2, deep, Vector3(lx, 0.12, lz), Vector3.ZERO, 7)
+	# Neck and head.
+	mk.cyl(0.42, 0.3, 1.05, jade, Vector3(0, 2.42, -1.08), Vector3(-0.62, 0, 0), 8)
+	qilin_head = Node3D.new()
+	qilin_head.name = "QilinHead"
+	qilin_head.position = Vector3(0, 2.9, -1.32)
+	qilin_body.add_child(qilin_head)
+	var hk := MeshKit.new()
+	hk.sphere(0.34, jade, Vector3.ZERO, Vector3(0.92, 0.9, 1.15), 6, 10)
+	hk.box(Vector3(0.34, 0.28, 0.58), jade, Vector3(0, -0.06, -0.38), Vector3(0.12, 0, 0))
+	hk.box(Vector3(0.28, 0.12, 0.46), cream, Vector3(0, -0.2, -0.4), Vector3(0.12, 0, 0))
+	hk.sphere(0.1, deep, Vector3(0, -0.02, -0.68), Vector3(1.2, 0.9, 0.9))
+	# Antlers: two branching ivory cones swept back.
+	for sx in [-1.0, 1.0]:
+		hk.cone(0.075, 0.78, ivory, Vector3(sx * 0.2, 0.4, 0.08), Vector3(0.45, 0, sx * -0.38), 5)
+		hk.cone(0.055, 0.42, ivory, Vector3(sx * 0.33, 0.62, 0.28), Vector3(0.95, 0, sx * -0.5), 5)
+		hk.sphere(0.12, deep, Vector3(sx * 0.3, 0.18, 0.08), Vector3(0.5, 1.0, 0.8))
+		hk.octa(0.07, gold, Vector3(sx * 0.32, 0.08, -0.22))
+		# Whiskers.
+		hk.box(Vector3(0.03, 0.03, 0.62), ivory, Vector3(sx * 0.26, -0.1, -0.62), Vector3(0.15, sx * 0.35, 0))
+	# Flame mane under the jaw and behind the head.
+	for k2 in 4:
+		hk.cone(0.12, 0.5, gold if k2 % 2 == 0 else deep, Vector3(0, -0.22 - float(k2) * 0.02, 0.12 + float(k2) * 0.16), Vector3(1.35, 0, 0), 5)
+	var head_mi := MeshInstance3D.new()
+	head_mi.name = "HeadMesh"
+	head_mi.mesh = hk.commit()
+	head_mi.material_override = m
+	head_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	qilin_head.add_child(head_mi)
+	# Tail: a curved plume of jade and gold.
+	qilin_tail = Node3D.new()
+	qilin_tail.name = "QilinTail"
+	qilin_tail.position = Vector3(0, 2.05, 1.52)
+	qilin_body.add_child(qilin_tail)
+	var tk := MeshKit.new()
+	tk.cyl(0.16, 0.07, 0.9, jade, Vector3(0, 0.3, 0.28), Vector3(-0.7, 0, 0), 6)
+	tk.octa(0.34, gold, Vector3(0, 0.72, 0.56), Vector3(0.7, 1.4, 1.1))
+	tk.cone(0.22, 0.85, deep, Vector3(0, 0.92, 0.7), Vector3(-0.95, 0, 0), 5)
+	tk.octa(0.22, gold, Vector3(0, 1.22, 0.62), Vector3(0.7, 1.1, 0.9))
+	var tail_mi := MeshInstance3D.new()
+	tail_mi.name = "TailMesh"
+	tail_mi.mesh = tk.commit()
+	tail_mi.material_override = m
+	tail_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	qilin_tail.add_child(tail_mi)
+	var body_mi := MeshInstance3D.new()
+	body_mi.name = "BodyMesh"
+	body_mi.mesh = mk.commit()
+	body_mi.material_override = m
+	body_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	qilin_body.add_child(body_mi)
+
+
+func _update_qilin(elapsed: float, viewer_z: float) -> void:
+	var def: Dictionary = WorldData.get_sky_habitat("qingyan-qilin")
+	if not WorldData.sky_habitat_in_view(def, viewer_z):
+		qilin_holder.visible = false
+		return
+	qilin_holder.visible = true
+	var st: Dictionary = WorldData.qilin_state_at(def, elapsed)
+	qilin_holder.position = Vector3(st["x"], st["y"], st["z"])
+	qilin_holder.rotation.y = _yaw_for_dir(float(st["heading_x"]), float(st["heading_z"]))
+	var graze: bool = st["phase"] == "graze"
+	var leap: float = float(st["leap"])
+	qilin_body.position.y = sin(elapsed * 1.8) * 0.04 - (0.12 if graze else 0.0) + leap * 0.1
+	qilin_body.rotation.x = (-0.14 if graze else 0.05) + sin(elapsed * 2.4) * (0.03 if graze else 0.09) - leap * 0.07
+	qilin_head.rotation.x = (0.85 if graze else -0.06) + sin(elapsed * (1.3 if graze else 2.6)) * (0.12 if graze else 0.06)
+	qilin_head.rotation.y = sin(elapsed * 0.6) * (0.25 if graze else 0.08)
+	qilin_tail.rotation.x = -0.28 - (0.12 if graze else 0.36) + sin(elapsed * 2.2) * 0.18
+	qilin_tail.rotation.z = sin(elapsed * 1.5) * 0.22
+
+
 func _build_cranes() -> void:
 	var cfg: Dictionary = WorldData.REALMS[1]
 	var center_z := 150.0
@@ -280,6 +399,7 @@ func _yaw_for_dir(dx: float, dz: float) -> float:
 func update(elapsed: float, viewer_z: float, viewer_pos: Vector3) -> void:
 	_update_dragon(elapsed, viewer_z)
 	_update_fenghuang(elapsed, viewer_z)
+	_update_qilin(elapsed, viewer_z)
 	_update_cranes(elapsed, viewer_z)
 	_update_koi(elapsed, viewer_z)
 	_update_lanterns(elapsed, viewer_pos)
@@ -308,7 +428,7 @@ func _update_dragon(elapsed: float, viewer_z: float) -> void:
 	var heading := dir.normalized()
 	dragon_holder.position = p - heading * (DRAGON_LENGTH * 0.38)
 	var look := dragon_holder.position + heading * 10.0
-	dragon_holder.look_at(look, Vector3.UP)
+	dragon_holder.look_at_from_position(dragon_holder.position, look, Vector3.UP)
 	var fade: float = sight["fade"]
 	_set_transparency(dragon_holder, 1.0 - fade)
 	dragon_pearl.position = Vector3(sin(elapsed * 1.7) * 1.2, 1.6 + sin(elapsed * 2.3) * 0.8, -DRAGON_LENGTH * 0.52)

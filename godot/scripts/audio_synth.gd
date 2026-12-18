@@ -10,7 +10,16 @@ extends RefCounted
 const RATE := 16000
 const LOOP_SECONDS := 4.0
 
-const SFX_NAMES: Array = ["footstep", "jump", "land", "dash", "pulse", "relic", "breakthrough", "realm", "updraft", "victory", "glide"]
+const SFX_NAMES: Array = ["footstep", "jump", "land", "dash", "pulse", "relic", "breakthrough", "realm", "updraft", "victory", "glide", "fenghuang_call", "place", "event_start"]
+const MUSIC_LOOP_SECONDS := 6.0
+# Pentatonic note banks per realm (Hz), from low and hollow to high and bright.
+const MUSIC_SCALES: Array = [
+	[293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25],
+	[261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33],
+	[220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25],
+	[329.63, 392.0, 440.0, 493.88, 587.33, 659.25, 783.99],
+	[261.63, 329.63, 392.0, 440.0, 523.25, 659.25, 783.99],
+]
 
 
 # ---------------------------------------------------------------------------
@@ -108,6 +117,53 @@ static func ambience(realm_index: int) -> PackedFloat32Array:
 		else:
 			out[i] = raw[i]
 	_normalize(out, 0.55)
+	return out
+
+
+# ---------------------------------------------------------------------------
+# Music loops (one per realm, 6 s, loop-continuous)
+# ---------------------------------------------------------------------------
+
+## A sparse pentatonic bell melody over a soft drone, deterministic per realm.
+static func music(realm_index: int) -> PackedFloat32Array:
+	var scale: Array = MUSIC_SCALES[clampi(realm_index, 0, MUSIC_SCALES.size() - 1)]
+	var n := int(MUSIC_LOOP_SECONDS * RATE)
+	var fade := int(0.3 * RATE)
+	var raw := PackedFloat32Array()
+	raw.resize(n + fade)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4241 + realm_index * 197
+	var steps := 12
+	var step_len := MUSIC_LOOP_SECONDS / float(steps)
+	for s in steps:
+		if s % 4 == 3 and rng.randf() < 0.55:
+			continue
+		var idx: int = rng.randi_range(0, scale.size() - 1)
+		var f: float = float(scale[idx])
+		var start: float = maxf(0.0, float(s) * step_len + rng.randf_range(-0.02, 0.02))
+		var i0 := int(start * RATE)
+		var dur := int(2.2 * RATE)
+		for j in dur:
+			var k := i0 + j
+			if k >= raw.size():
+				break
+			var tt := float(j) / float(RATE)
+			var env: float = minf(1.0, tt * 90.0) * exp(-tt * 2.6)
+			raw[k] += (sin(TAU * f * tt) * 0.55 + sin(TAU * f * 2.0 * tt) * 0.16 + sin(TAU * f * 3.0 * tt) * 0.05) * env
+	var root: float = float(scale[0]) * 0.5
+	for i in raw.size():
+		var t := float(i) / float(RATE)
+		var lfo := 0.6 + 0.4 * sin(TAU * t / MUSIC_LOOP_SECONDS * 5.0 + realm_index)
+		raw[i] += (sin(TAU * root * t) * 0.6 + sin(TAU * root * 1.5 * t) * 0.35 + sin(TAU * root * 2.0 * t) * 0.2) * 0.12 * lfo
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		if i < fade:
+			var w := float(i) / float(fade)
+			out[i] = raw[i] * w + raw[n + i] * (1.0 - w)
+		else:
+			out[i] = raw[i]
+	_normalize(out, 0.5)
 	return out
 
 
@@ -280,6 +336,41 @@ static func sfx(kind: String) -> PackedFloat32Array:
 				else:
 					buf[i] = raw2[i]
 			_normalize(buf, 0.5)
+		"fenghuang_call":
+			# A rising, falling firebird cry with a bright vibrato.
+			buf.resize(_dur(1.5))
+			var ph3 := 0.0
+			for i in buf.size():
+				var tc := float(i) / float(RATE)
+				var u4: float = clampf(tc / 1.5, 0.0, 1.0)
+				var env7: float = sin(u4 * PI) * (0.6 + 0.4 * sin(u4 * PI * 3.0))
+				var f6: float = 740.0 + 520.0 * sin(u4 * PI) + 40.0 * sin(TAU * 7.0 * tc)
+				ph3 += TAU * f6 / float(RATE)
+				buf[i] = (sin(ph3) * 0.6 + sin(ph3 * 2.0) * 0.2 + sin(ph3 * 3.0) * 0.08) * env7
+			_normalize(buf, 0.58)
+		"place":
+			buf.resize(_dur(1.6))
+			for i in buf.size():
+				var tp := float(i) / float(RATE)
+				var vp := 0.0
+				for kp in 2:
+					var ntp: float = tp - float(kp) * 0.22
+					if ntp <= 0.0:
+						continue
+					var fq: float = 659.25 if kp == 0 else 987.77
+					vp += (sin(TAU * fq * ntp) * 0.5 + sin(TAU * fq * 2.0 * ntp) * 0.14) * minf(1.0, ntp * 60.0) * exp(-ntp * 2.4)
+				buf[i] = vp
+			_normalize(buf, 0.55)
+		"event_start":
+			# A low bronze gong that calls the skirmish to begin.
+			buf.resize(_dur(1.8))
+			var lp9 := 0.0
+			for i in buf.size():
+				var tg := float(i) / float(RATE)
+				var eg: float = minf(1.0, tg * 120.0) * exp(-tg * 1.9)
+				lp9 += (rng.randf_range(-1.0, 1.0) - lp9) * 0.08
+				buf[i] = (sin(TAU * 82.0 * tg) * 0.5 + sin(TAU * 123.5 * tg) * 0.28 + sin(TAU * 166.0 * tg) * 0.16 + sin(TAU * 248.0 * tg) * 0.08 * exp(-tg * 4.0) + lp9 * 0.5) * eg
+			_normalize(buf, 0.6)
 		_:
 			buf.resize(_dur(0.1))
 			buf.fill(0.0)

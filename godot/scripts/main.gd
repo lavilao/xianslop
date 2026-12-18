@@ -35,6 +35,10 @@ var _sun_dir := Vector3(-0.24, 0.2, -0.92).normalized()
 var _free_cam := false
 var _free_cam_pos := Vector3.ZERO
 var _free_cam_target := Vector3.ZERO
+var _saved: Dictionary = {}
+var _nosave := false
+var _prev_fh_phase := ""
+var _prev_skirmish_phase := ""
 
 
 func _ready() -> void:
@@ -91,6 +95,10 @@ func _ready() -> void:
 	if _params.has("z"):
 		z_param = float(String(_params.get("z")))
 	sim = SimState.new("playing" if autostart else "title", clampi(realm_param, 0, 4), z_param)
+	_nosave = String(_params.get("nosave", "0")) == "1" or autostart
+	if not _nosave:
+		_saved = SaveGame.load_from(SaveGame.DEFAULT_PATH)
+		hud.set_has_save(not _saved.is_empty())
 	if _params.has("yaw"):
 		cam_yaw = float(String(_params.get("yaw")))
 	if _params.has("pitch"):
@@ -100,7 +108,10 @@ func _ready() -> void:
 	if _params.has("t"):
 		elapsed = float(String(_params.get("t")))
 	if _params.has("x"):
-		sim.x = clampf(float(String(_params.get("x"))), WorldData.path_center_x(sim.z) - 44.0, WorldData.path_center_x(sim.z) + 44.0)
+		var px: float = float(String(_params.get("x")))
+		var pcx: float = WorldData.path_center_x(sim.z)
+		var plim: float = WorldData.corridor_limit(sim.z, -1.0 if px < pcx else 1.0)
+		sim.x = clampf(px, pcx - plim, pcx + plim)
 		sim.y = WorldData.ground_height_at(sim.x, sim.z)
 	if _params.has("camx") and _params.has("camy") and _params.has("camz") and _params.has("tx") and _params.has("ty") and _params.has("tz"):
 		_free_cam = true
@@ -259,6 +270,7 @@ func _process(delta: float) -> void:
 	pilgrim.update_pilgrim(sim, dt, elapsed, _cam_pos)
 	realm_life.update(elapsed, sim.z)
 	audio.update(dt, WorldData.get_realm_blend_at_z(sim.z), sim.gliding and sim.phase == "playing" and not _journal_open, sim.phase == "title")
+	_update_world_cues()
 	_update_ambient(dt)
 	hud.update_hud(sim, dt, sim.phase == "title", sim.phase == "paused")
 
@@ -354,19 +366,54 @@ func _handle_events(events: Array) -> void:
 				audio.play("relic", -1.5)
 				soul_stream.spawn_burst(Vector3(sim.x, sim.y + 1.5, sim.z), accent, 28)
 				hud.refresh_journal(sim)
+				_autosave()
+			"place":
+				audio.play("place", -2.5)
+				soul_stream.spawn_burst(feet + Vector3(0, 1.6, 0), Color("#ffd27a"), 24)
+				hud.refresh_journal(sim)
+				_autosave()
 			"breakthrough":
 				var stage: Dictionary = WorldData.CULTIVATION_STAGES[int(ev["cultivation_stage_index"])]
 				hud.show_breakthrough(stage)
 				soul_stream.spawn_burst(feet + Vector3(0, 1.2, 0), Color("#ffe9ae"), 30)
 				audio.play("breakthrough", 0.0)
+				_autosave()
 			"realm":
 				audio.play("realm", -5.0)
+				_autosave()
 			"updraft":
 				audio.play("updraft", -7.0)
 				soul_stream.spawn_burst(feet, stream_col, 14)
 			"victory":
 				audio.play("victory", 0.0)
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+				_autosave()
+
+
+func _autosave() -> void:
+	if _nosave or sim.phase == "title":
+		return
+	if SaveGame.save_to(SaveGame.DEFAULT_PATH, sim):
+		_saved = SaveGame.load_from(SaveGame.DEFAULT_PATH)
+		hud.set_has_save(true)
+
+
+func _update_world_cues() -> void:
+	# Fenghuang call when the firebird leaves its perch within earshot.
+	var fh_def: Dictionary = WorldData.get_sky_habitat("wutong-fenghuang")
+	var fh_phase := "perched"
+	if WorldData.sky_habitat_in_view(fh_def, sim.z):
+		fh_phase = String(WorldData.fenghuang_state_at(fh_def, elapsed)["phase"])
+	if fh_phase != _prev_fh_phase:
+		if _prev_fh_phase == "perched" and fh_phase == "flying" and sim.phase == "playing":
+			audio.play("fenghuang_call", -4.0)
+		_prev_fh_phase = fh_phase
+	# A bronze gong when the Xuan roadside skirmish comes to blows nearby.
+	if absf(sim.z - RealmLife.SKIRMISH_Z) < 150.0:
+		var sk: String = realm_life.skirmish_phase(elapsed)
+		if sk != _prev_skirmish_phase and sk == "clash" and sim.phase == "playing":
+			audio.play("event_start", -5.0)
+		_prev_skirmish_phase = sk
 
 
 func _track_footsteps() -> void:
@@ -401,6 +448,14 @@ func _handle_key(keycode: int) -> void:
 		KEY_M:
 			audio.set_muted(not audio.muted)
 			hud.set_muted(audio.muted)
+		KEY_BRACKETLEFT:
+			audio.adjust_music(-3.0)
+		KEY_BRACKETRIGHT:
+			audio.adjust_music(3.0)
+		KEY_MINUS:
+			audio.adjust_sfx(-3.0)
+		KEY_EQUAL:
+			audio.adjust_sfx(3.0)
 		KEY_SPACE:
 			if sim.phase == "playing":
 				_jump_queued = true
@@ -444,16 +499,27 @@ func _unhandled_input(event: InputEvent) -> void:
 func _start_game() -> void:
 	if sim.phase != "title":
 		return
-	sim.phase = "playing"
+	if not _saved.is_empty():
+		# Continue the saved pilgrimage.
+		sim = SimState.from_save_dict(_saved, "playing")
+		_prev_fh_phase = ""
+		_prev_skirmish_phase = ""
+		sim.phase = "gameover" if sim.ascended_divine else "playing"
+	else:
+		sim.phase = "playing"
 	_title_time = 0.0
 	_cam_ready = false
 	hud._hint_timer = 0.0
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if sim.phase == "playing":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _pause_game() -> void:
 	if sim.phase != "playing":
 		return
+	_autosave()
 	sim.phase = "paused"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -466,6 +532,8 @@ func _resume_game() -> void:
 
 
 func _return_to_title() -> void:
+	if sim.phase == "playing" or sim.phase == "paused":
+		_autosave()
 	_journal_open = false
 	hud.set_journal_open(false)
 	sim = SimState.new("title", 0, null)
@@ -477,6 +545,12 @@ func _return_to_title() -> void:
 func _restart_game() -> void:
 	_journal_open = false
 	hud.set_journal_open(false)
+	if not _nosave:
+		SaveGame.clear()
+		_saved = {}
+		hud.set_has_save(false)
+	_prev_fh_phase = ""
+	_prev_skirmish_phase = ""
 	sim = SimState.new("playing", 0, null)
 	cam_yaw = 0.0
 	cam_pitch = 0.24
@@ -505,6 +579,8 @@ func _publish_debug() -> void:
 		"qi": snappedf(sim.qi, 0.1), "elapsed": snappedf(elapsed, 0.1),
 		"journal": _journal_open, "paused": sim.phase == "paused",
 		"muted": audio.muted, "audio": audio.debug(), "realm_life": realm_life.debug(sim.z),
+		"places": sim.visited_places.duplicate(), "save": (not _nosave) and SaveGame.has_save(),
+		"skirmish": realm_life.skirmish_phase(elapsed),
 	}
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.__soulstream = %s;" % JSON.stringify(info))

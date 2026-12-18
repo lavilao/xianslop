@@ -200,6 +200,14 @@ These two creatures are implemented with deterministic behaviour (see docs/WORLD
 
 These placements are implementation choices, not final canon. Their wider ecology, relationships to sects and mortals, sound cues and migration are still open.
 
+**Godot additions (proposed content, implemented as deterministic scenery):**
+- **Qingyan Qilin (青岩麒麟)** — a third living creature on the Spiritual Mountain hillside east of
+  the road (Z 152, 34 m east). It grazes for 40 s, then prances a 56 s loop with leaps; it is
+  non-interactive and follows its 96 s cycle. Its role in sect belief or omens is not yet canon.
+- **Xuan roadside skirmish** — an autonomous two-adept clash beside the road at Z -62 (13 m
+  west). It repeats a 72 s cycle: rest, gather, clash, aftermath (a fallen adept, a planted torn
+  banner and a scorch mark remain until the next cycle). It is independent of the pilgrim.
+
 ## Four Symbols and directional mythology
 
 The Four Symbols (Qinglong, Zhuque, Baihu and Xuanwu) are a promising way to connect mythology, directions, constellations, architecture and ancient mortal ruins.
@@ -232,7 +240,14 @@ These references are useful continuity anchors, but some occur only in inscripti
 
 The current implementation is a mostly linear pilgrimage corridor running along world Z, with five consecutive atmosphere bands and scenery placed around the route.
 
-The intended final geography has not yet been decided. Explore and compare at least these models:
+**Direction chosen for the Godot build (user delegated the call in December 2026):** a hybrid
+model. The pilgrimage corridor remains the spine of each macro-region, and named "open pockets"
+widen it on one side where a destination should be reachable. The first pocket is the **Wutong
+Grove** in Mortal Valley (Z 430, 55 m west of the road, reachable out to 64 m west), where the
+Fenghuang roosts. Reaching it grants a place discovery. The wider world-map question (continuous
+landmass, separate territories or further hybrid branches) remains open.
+
+The original options were:
 1. One continuous landmass with connected regions, branching paths and vertical routes.
 2. Distinct territories, dimensions or floating continents connected by gates, rivers, bridges, portals or celestial routes.
 3. A hybrid world: continuous geography in some regions, with explicit transitions into underworld, immortal or celestial domains.
