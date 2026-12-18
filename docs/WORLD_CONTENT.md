@@ -17,13 +17,18 @@ It is not an exhaustive asset-by-asset technical audit. Re-check the source befo
 >   formations (2), duels (10), soul-ferry boats (4), banners, beacons and motes;
 > - procedural vermilion-and-gold Wutong Fenghuang (replaces the tinted peacock) with a flight
 >   call and a reachable roost: the Wutong Grove open pocket in Mortal Valley (Z 430, west);
-> - procedural Qingyan Qilin on the Spiritual hillside (Z 152, east) that grazes and prances;
-> - autonomous Xuan roadside skirmish at Z -62 (gather, clash, aftermath with banner and scorch,
->   rest; 72 s loop);
+> - procedural Qingyan Qilin on the Spiritual hillside (Z 152, east) that grazes and prances,
+>   notices a pilgrim within 24 m and flees from one within 15 m;
+> - reactive Xuan roadside skirmish at Z -62 (gather, clash, aftermath with banner and scorch,
+>   rest; 72 s loop) that notices and escalates when the pilgrim comes within 18 m, with the
+>   outcome changing from `fall` to `flee`;
+> - three dialogue figures (Shendao preacher at Z 507.7, Jade Sect sentinel at Z 262.1, astral
+>   scholar at Z -312.5) with seal portrait, name, role and three dismissable lines each;
 > - five procedural realm ambience beds, five realm music loops, fourteen one-shots, M mute and
 >   music/effects volume keys;
 > - JSON save/continue persistence (autosave on relic, place, breakthrough, realm, pause,
->   title, victory).
+>   title, victory, volume/mute keys and realm shortcuts), including music/effects trims and
+>   mute; verified across a page reload in the exported web build.
 
 ## Status vocabulary
 

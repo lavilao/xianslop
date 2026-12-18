@@ -43,6 +43,14 @@ var lbl_toast_body: Label
 var lbl_breakthrough: Label
 var lbl_end: Label
 var lbl_end_stats: Label
+var dialogue_root: Control
+var lbl_dlg_name: Label
+var lbl_dlg_role: Label
+var lbl_dlg_line: Label
+var lbl_dlg_prompt: Label
+var lbl_dlg_cn: Label
+var _dialogue_open := false
+var _dlg_portrait_panel: PanelContainer
 
 var _breakthrough_timer := 0.0
 var _hint_timer := 0.0
@@ -60,6 +68,7 @@ func _ready() -> void:
 	_build_pause()
 	_build_end()
 	_build_journal()
+	_build_dialogue()
 
 
 func _label(text: String, font: Font, size: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -267,6 +276,80 @@ func _build_banner_and_toast() -> void:
 	tv.add_child(lbl_toast_body)
 
 
+func _build_dialogue() -> void:
+	var bottom := CenterContainer.new()
+	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_top = -270
+	bottom.offset_bottom = -54
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialogue_root = bottom
+	bottom.visible = false
+	add_child(bottom)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _panel_style(0.76, 10))
+	panel.custom_minimum_size = Vector2(700, 0)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_child(panel)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 16)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(hb)
+	_dlg_portrait_panel = PanelContainer.new()
+	_dlg_portrait_panel.custom_minimum_size = Vector2(88, 88)
+	_dlg_portrait_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_dlg_portrait_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(_dlg_portrait_panel)
+	var pv := CenterContainer.new()
+	pv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dlg_portrait_panel.add_child(pv)
+	lbl_dlg_cn = _label("道", font_cn, 46, IVORY, HORIZONTAL_ALIGNMENT_CENTER)
+	pv.add_child(lbl_dlg_cn)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(vb)
+	lbl_dlg_name = _label("", font_title, 23, GOLD)
+	vb.add_child(lbl_dlg_name)
+	lbl_dlg_role = _label("", font_body, 14, SOFT)
+	vb.add_child(lbl_dlg_role)
+	lbl_dlg_line = _label("", font_body, 18, IVORY)
+	lbl_dlg_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_dlg_line.custom_minimum_size = Vector2(530, 56)
+	vb.add_child(lbl_dlg_line)
+	lbl_dlg_prompt = _label("", font_body, 13, GOLD)
+	vb.add_child(lbl_dlg_prompt)
+
+
+## Show one dialogue line with the speaker's name, role and a coloured seal.
+func show_dialogue(spot: Dictionary, line_index: int) -> void:
+	if dialogue_root == null:
+		return
+	var lines: Array = spot["lines"]
+	var total: int = lines.size()
+	var idx: int = clampi(line_index, 0, total - 1)
+	_dialogue_open = true
+	dialogue_root.visible = true
+	lbl_dlg_name.text = String(spot["name"])
+	lbl_dlg_cn.text = String(spot["chinese"])
+	lbl_dlg_role.text = String(spot["role"])
+	lbl_dlg_line.text = String(lines[idx])
+	lbl_dlg_prompt.text = "[E] / Click — continue    ·    [Esc] — step away      %d / %d" % [idx + 1, total]
+	var col: Color = Color(String(spot["color"]))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(col.r, col.g, col.b, 0.22)
+	sb.border_color = col
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(44)
+	_dlg_portrait_panel.add_theme_stylebox_override("panel", sb)
+
+
+func hide_dialogue() -> void:
+	_dialogue_open = false
+	if dialogue_root != null:
+		dialogue_root.visible = false
+
+
 func _overlay_root() -> CenterContainer:
 	var c := CenterContainer.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -386,6 +469,8 @@ func update_hud(sim: SimState, delta: float, title_active: bool, paused: bool) -
 	end_root.visible = sim.phase == "gameover"
 	if not _journal_open:
 		journal_root.visible = false
+	if dialogue_root != null:
+		dialogue_root.visible = _dialogue_open and not title_active and not paused and sim.phase == "playing"
 
 	var cfg: Dictionary = WorldData.REALMS[WorldData.get_realm_index_at_z(sim.z)]
 	lbl_realm.text = String(cfg["name"])

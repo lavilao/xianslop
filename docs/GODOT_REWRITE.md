@@ -63,8 +63,8 @@ reference; the Godot project is the rewrite requested by the user.
     chimes, Xuan hollow abyss moan, Immortal shimmering high pad, Divine choir-like pad.
   - Five 6-second looping **music** pieces, one per realm (a sparse pentatonic bell melody over a
     soft drone, seeded per realm), cross-faded by the same blend at -21 dB and ducked on the title.
-    The `[` and `]` keys trim music by 3 dB per press; `-` and `=` trim effects. Trims are
-    session-only (not saved).
+    The `[` and `]` keys trim music by 3 dB per press; `-` and `=` trim effects. Trims and the
+    mute flag are saved with the pilgrimage and restored on continue.
   - Event sounds triggered from the actual pilgrim events: footsteps (from stride distance while
     grounded, alternating pitch), jump, land, Wind Step dash, Spirit Pulse, relic discovery chime,
     place discovery chime ("place"), breakthrough swell, realm gong, updraft whoosh, Qi Glide
@@ -86,13 +86,27 @@ reference; the Godot project is the rewrite requested by the user.
 - **Sky life (third creature)**: a procedural Qingyan Qilin (jade scales, antlers, flame mane,
   four legs, plume tail) built in `sky_life.gd` from `WorldData.qilin_state_at`: it grazes with
   its head lowered for 40 s, then prances a 56 s loop with leaps on the Spiritual hillside east
-  of the road (Z 152), culled beyond 170 m. Non-interactive and deterministic.
-- **Autonomous world event**: the Xuan roadside skirmish in `realm_life.gd` (`_build_skirmish`,
+  of the road (Z 152), culled beyond 170 m. It reacts to the pilgrim: within 24 m it notices
+  (freezes, turns to face the pilgrim, head raised for 2.2 s); if the pilgrim is within 15 m it
+  then flees for 7 s at 7.5 m/s with leaps before calming on a cooldown, otherwise it calms.
+  State is exposed as `qilin_state()` (`graze`, `prance`, `notice`, `flee`, `calm`).
+- **Reactive world event**: the Xuan roadside skirmish in `realm_life.gd` (`_build_skirmish`,
   `_update_skirmish`, `skirmish_phase`) at Z -62, 13 m west of the road. A 72 s loop: rest (26 s,
   hidden), gather (8 s, a xiandao and a modao adept walk in), clash (20 s, circling with glowing
   blades and a spirit bolt), aftermath (18 s, the modao adept falls and fades, the victor walks
   off, a torn banner and scorch mark remain). A bronze gong one-shot plays when a clash begins
-  within 150 m. It runs on elapsed time and does not react to the pilgrim.
+  within 150 m. If the pilgrim comes within 18 m during gather or clash, both adepts notice
+  (freeze and turn toward the pilgrim for 2.5 s, bolt hidden), then escalate (faster circling,
+  larger bolt) and the outcome becomes `flee`: the modao adept flees instead of falling and the
+  xiandao adept stands watch. Without an approach the outcome is `fall`. State resets on rest;
+  exposed as `skirmish_state()` and `skirmish_outcome()`.
+- **Dialogue figures** (`godot/scripts/dialogue.gd`, `Dialogue.SPOTS`): three roadside figures
+  speak when the pilgrim comes within 4.8 m: the Shendao preacher on the Mortal sermon pad
+  (Z 507.7), the Jade Sect sentinel at the Spiritual gate ruin (Z 262.1) and the astral scholar
+  on the Immortal scholar pad (Z -312.5). Each has a seal portrait, name, role and three lines.
+  The HUD shows a bottom dialogue panel; E, F, Enter, Space or click advances, Esc or J closes;
+  the simulation pauses while a dialogue is open and the figure re-arms after the pilgrim moves
+  7.5 m away. `dialogue_spots()` and `dialogue_spot_near()` expose the spots.
 - **Distant landmarks**: Cloud-Top Palace massif (48 m) with pagoda and halls, two light pillars,
   two waterfalls, and three drifting floating islands, at world-fixed (90.2, 40.0), clear of the
   road and all stages.
@@ -103,22 +117,25 @@ reference; the Godot project is the rewrite requested by the user.
 - **Persistence** (`godot/scripts/save_game.gd`, `SimState.to_save_dict/from_save_dict`): the
   pilgrimage saves as JSON to `user://soulstream_save.json` (on the web build Godot stores
   `user://` in IndexedDB). It records position, realm, highest realm, cultivation stage, relics,
-  discovered places, qi, scarf length, ascension flag and elapsed time. Autosave fires on relic
-  discovery, place discovery, breakthrough, realm crossing, pause, return to title and victory;
-  the title prompt switches to "continue the pilgrimage" when a save exists and Enter restores
-  it; Restart clears the save; `?nosave=1` and `?autostart=1` disable saving and loading.
+  discovered places, qi, scarf length, ascension flag, elapsed time and the audio settings
+  (`music_gain`, `sfx_gain`, `muted`). Autosave fires on relic discovery, place discovery,
+  breakthrough, realm crossing, pause, return to title, victory, volume/mute keys and the realm
+  shortcut keys (which warp with `SimState.warp_to_place` and keep relics, places and stage).
+  The title prompt switches to "continue the pilgrimage" when a save exists and Enter restores
+  it, including the saved volume trims; Restart clears the save; `?nosave=1` and `?autostart=1`
+  disable saving and loading. Verified end to end in the exported web build (see Verification).
 - **Pilgrim**: procedural robed pilgrim with hood, sash and scroll bundle; camera-facing luminous
   scarf ribbon whose length grows with relics and cultivation stage.
 - **HUD** (`godot/scripts/hud.gd`): title screen, realm name, cultivation stage, qi bar, relic
   counter, pilgrimage progress, realm banner, relic toast, breakthrough line, mute indicator,
-  Chronicle journal, pause overlay, ascension overlay. Fonts: Cinzel + Ma Shan Zheng (SIL OFL).
+  dialogue panel, Chronicle journal, pause overlay, ascension overlay. Fonts: Cinzel + Ma Shan Zheng (SIL OFL).
 - **Web build**: single-threaded Godot web export (about 30 MB pck) served from `build/web`;
   `scripts/build_web.sh` runs the tests, exports, and copies the export icon to `favicon.ico` so
   the browser console stays clean.
 
 ## Verification
 
-- `godot --headless --path godot --script res://tests/test_world.gd` — 574 checks, all pass.
+- `godot --headless --path godot --script res://tests/test_world.gd` — 633 checks, all pass.
   New checks cover: all 15 stage pads have figures and motion kinds on their flat pads, expected
   figure counts and motion kinds per key pad, roadside counts (8 villagers, 10 duels, 4 boats,
   5 beacons, 89 motes), crowd motion over time, distance culling, duel circling, ferry-boat
@@ -130,7 +147,11 @@ reference; the Godot project is the rewrite requested by the user.
   fires discovery and clamps at the outer edge), persistence (save/load round trip, restored
   fields, ascended save returns to the end screen, clear), all five ambience beds and all five
   music loops (length, level, loop seam, distinctness), all fourteen one-shots (duration, level),
-  stream loop flags, the audio director's Master-bus mute toggle and music/effects trims.
+  stream loop flags, the audio director's Master-bus mute toggle and music/effects trims,
+  reactive skirmish (notice pause, escalation, flee vs fall outcome, reset on rest), reactive
+  Qilin (notice, flee when near, calm when far, cooldown), dialogue spots (three figures, trigger
+  radius, re-arm distance, line advance and close), `warp_to_place` keeping relics/places/stage,
+  and audio settings in the save round trip.
 - `bash scripts/build_web.sh` passes the tests and exports cleanly.
 - Browser check on the web build over port 3000: starts, title screen loads, Enter starts play,
   walking/jumping/dash/pulse work, `M` toggles mute (debug shows `muted: true` and
@@ -163,13 +184,38 @@ reference; the Godot project is the rewrite requested by the user.
   `shots/godot-v-skirmish-clash.png` shows the xiandao and modao adepts facing off with glowing
   blades and a spirit bolt. The screenshot `shots/godot-v-qilin.png` shows the jade Qilin on the
   green Spiritual hillside.
+- Browser check of the reactive pass (exported web build, console errors `[]` in every run):
+  - Persistence: started a fresh save at the Wutong Grove (`places: ["wutong-grove"]`), walked to
+    the Outer Gate Sword Manual relic in Spiritual Mountain (`relics: 1`), trimmed music to +6
+    and effects to -3, crossed into Spiritual Mountain with the `2` key (`realm: 1`, autosave on
+    the crossing), then reloaded the page. The title prompt read "continue the pilgrimage"
+    (`shots/godot-v-persist-title-continue.png`); Enter restored `realm: 1`, `places:
+    ["wutong-grove"]`, `relics: 1`, `music_gain: 6`, `sfx_gain: -3`
+    (`shots/godot-v-persist-restored.png`, before reload `shots/godot-v-persist-before-reload.png`).
+    A bug found here was fixed: the realm shortcut now runs one simulation step so the realm
+    crossing autosaves even when a dialogue opens at the arrival point.
+  - Dialogue: the Shendao preacher opened on approach (`dialogue.open: true`, spot
+    `shendao-preacher`), advanced through lines 1/3 and 2/3 with E and closed with Esc
+    (`shots/godot-v-dialogue-preacher-1.png`, `-2.png`, `-closed.png`); the Jade Sect sentinel
+    opened when the pilgrim arrived at the Spiritual gate ruin and closed with Esc
+    (`shots/godot-v-dialogue-sentinel.png`, `-sentinel2.png`).
+  - Skirmish: approaching to 12 m at `t=43` gave `skirmish_state: "notice"`
+    (`shots/godot-v-skirmish-notice.png`, both adepts turned to the pilgrim), then `"escalate"`
+    (`shots/godot-v-skirmish-escalate.png`), then `"aftermath-flee"` with `skirmish_outcome:
+    "flee"` (`shots/godot-v-skirmish-flee.png`, the modao adept gone and the xiandao adept
+    standing watch). Staying on the road centre gave `"aftermath-fall"` with `"fall"`
+    (`shots/godot-v-skirmish-far-fall.png`, the modao adept fallen).
+  - Qilin: approaching to 10 m gave `qilin: "notice"` (`shots/godot-v-qilin-notice.png`, the
+    Qilin turned toward the pilgrim on the ridge) and then `qilin: "flee"`
+    (`shots/godot-v-qilin-flee.png`, the ridge empty).
 
 ## Known limitations and differences from the TypeScript prototype
 
-- **Vignette figures are ambient**: they never react to, block or talk to the pilgrim; there is
-  no dialogue, quest or combat. The prototype's Shendaoist roadside preacher shrines with
-  rotating halo wheels and orbiting scrolls were not ported as separate roadside shrines (the
-  pad sermon keeps the preacher and halo ring).
+- **Vignette figures are mostly ambient**: three roadside figures (Shendao preacher, Jade Sect
+  sentinel, astral scholar) have short dismissable dialogue; the other vignette figures never
+  react to, block or talk to the pilgrim, and there are no quests or combat. The prototype's
+  Shendaoist roadside preacher shrines with rotating halo wheels and orbiting scrolls were not
+  ported as separate roadside shrines (the pad sermon keeps the preacher and halo ring).
 - **Audio is procedural and simple**: mono 16 kHz synthesis, no music, no positional audio, no
   per-channel volume sliders (only the Master-bus mute). The mix was checked by state and
   synthesis tests, not by ear in this environment.
@@ -181,15 +227,16 @@ reference; the Godot project is the rewrite requested by the user.
   remains a static sculpted mesh flown along its route rather than a segment-animated serpentine
   body.
 - **Simulation depth**: the Qilin cycle and the Xuan skirmish are deterministic elapsed-time
-  loops with distance culling; they do not react to the pilgrim, persist outcomes or vary between
-  cycles. The Wutong Grove pocket is the only open pocket so far, and its grove is the existing
-  cherry-blossom grove (no dedicated wutong trees were added).
+  loops with distance culling plus one reaction tier each (notice, then flee or escalate); they
+  do not persist outcomes between sessions or vary between cycles beyond that. The Wutong Grove
+  pocket is the only open pocket so far, and its grove is the existing cherry-blossom grove (no
+  dedicated wutong trees were added).
 - **Audio limits**: still mono 16 kHz synthesis, no positional 3D audio; music is one 6 s loop
-  per realm; volume trims are keyboard-only and not saved; the mix was checked by state and
-  synthesis tests, not by ear.
-- **Persistence limits**: one save slot; saves position and progress, not world-event state
-  (the skirmish and creatures always run on session elapsed time). In the browser build,
-  whether `user://` writes survive a reload was not tested end to end in this environment.
+  per realm; volume trims are keyboard-only (saved with the pilgrimage, no sliders); the mix was
+  checked by state and synthesis tests, not by ear.
+- **Persistence limits**: one save slot; saves position, progress and audio settings, not
+  world-event state (the skirmish and creatures always run on session elapsed time). Reload and
+  continue were verified in the exported web build in Chromium; other browsers were not tested.
 - **Performance**: multi-thousand-triangle GLB props rely on visibility ranges; stage crowds are
   MultiMeshes updated only when the viewer is within 190 m. GPU frame rate was not measured.
 - **Tests** cover deterministic world data, sky-life math, simulation rules, realm-life staging

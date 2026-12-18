@@ -20,6 +20,8 @@ const SKIRMISH_PERIOD := 72.0
 const SKIRMISH_GATHER_AT := 26.0
 const SKIRMISH_CLASH_AT := 34.0
 const SKIRMISH_AFTER_AT := 54.0
+const SKIRMISH_NOTICE_RADIUS := 18.0
+const SKIRMISH_NOTICE_PAUSE := 2.5
 
 const C_TRIM := 0xd6c5a2
 const C_SKIN := 0xe0bd9f
@@ -74,6 +76,10 @@ var _walkers: Array = []
 var _duels: Array = []
 var _boats: Array = []
 var _skirmish: Dictionary = {}
+var _dialogue_spots: Array = []
+var _sk_notice_at := -1.0
+var _sk_state := "rest"
+var _sk_outcome := "fall"
 var _banner_count := 0
 var _built := false
 
@@ -107,6 +113,7 @@ func setup() -> void:
 	_build_ferry_boats()
 	_build_skirmish()
 	_build_motes()
+	_build_dialogue_spots()
 
 
 # ---------------------------------------------------------------------------
@@ -1059,7 +1066,7 @@ func _build_skirmish() -> void:
 	}
 
 
-func _update_skirmish(elapsed: float, viewer_z: float) -> void:
+func _update_skirmish(elapsed: float, viewer_z: float, pilgrim_pos: Vector3) -> void:
 	if _skirmish.is_empty():
 		return
 	var root: Node3D = _skirmish["root"]
@@ -1067,6 +1074,10 @@ func _update_skirmish(elapsed: float, viewer_z: float) -> void:
 	var phase: String = skirmish_phase(elapsed)
 	if not near or phase == "rest":
 		root.visible = false
+		_sk_state = "rest"
+		if phase == "rest":
+			_sk_notice_at = -1.0
+			_sk_outcome = "fall"
 		return
 	root.visible = true
 	var t: float = fposmod(elapsed, SKIRMISH_PERIOD)
@@ -1077,62 +1088,150 @@ func _update_skirmish(elapsed: float, viewer_z: float) -> void:
 	var scorch: MeshInstance3D = _skirmish["scorch"]
 	var glow_a: MeshInstance3D = _skirmish["glow_a"]
 	var glow_b: MeshInstance3D = _skirmish["glow_b"]
+	var ctr: Vector3 = _skirmish["center"]
+	var pil_dx: float = pilgrim_pos.x - ctr.x
+	var pil_dz: float = pilgrim_pos.z - ctr.z
+	var pil_dist: float = sqrt(pil_dx * pil_dx + pil_dz * pil_dz)
+	# Reaction to the pilgrim: if they come close during gather or clash, both adepts halt
+	# and turn to face them. This changes the outcome from a fallen modao adept to a rout.
+	if (phase == "gather" or phase == "clash") and pil_dist < SKIRMISH_NOTICE_RADIUS and _sk_notice_at < 0.0:
+		_sk_notice_at = elapsed
+		_sk_outcome = "flee"
+	var pausing: bool = (phase == "gather" or phase == "clash") and _sk_notice_at >= 0.0 and elapsed < _sk_notice_at + SKIRMISH_NOTICE_PAUSE
+	var escalated: bool = phase == "clash" and _sk_notice_at >= 0.0 and not pausing
 	a.visible = true
 	b.visible = true
 	match phase:
 		"gather":
 			var u: float = clampf((t - SKIRMISH_GATHER_AT) / (SKIRMISH_CLASH_AT - SKIRMISH_GATHER_AT), 0.0, 1.0)
+			if pausing:
+				# Freeze both adepts at the pose they held when they spotted the pilgrim.
+				var t_notice: float = fposmod(_sk_notice_at, SKIRMISH_PERIOD)
+				var un: float = clampf((t_notice - SKIRMISH_GATHER_AT) / (SKIRMISH_CLASH_AT - SKIRMISH_GATHER_AT), 0.0, 1.0)
+				u = un
 			var dist: float = lerpf(9.5, 3.4, u)
-			a.position = Vector3(-dist, 0.05 + absf(sin(t * 5.0)) * 0.04, 0.0)
-			a.rotation = Vector3(0, -PI * 0.5, 0)
-			b.position = Vector3(dist, 0.05 + absf(sin(t * 5.0 + 1.0)) * 0.04, 0.0)
-			b.rotation = Vector3(0, PI * 0.5, 0)
+			a.position = Vector3(-dist, 0.05 + (0.0 if pausing else absf(sin(t * 5.0)) * 0.04), 0.0)
+			b.position = Vector3(dist, 0.05 + (0.0 if pausing else absf(sin(t * 5.0 + 1.0)) * 0.04), 0.0)
+			if pausing:
+				a.rotation = Vector3(0, atan2(-(pil_dx + dist), -(pil_dz)), 0)
+				b.rotation = Vector3(0, atan2(-(pil_dx - dist), -(pil_dz)), 0)
+			else:
+				a.rotation = Vector3(0, -PI * 0.5, 0)
+				b.rotation = Vector3(0, PI * 0.5, 0)
 			bolt.visible = false
 			flag.visible = false
 			scorch.visible = false
 			glow_a.visible = true
 			glow_b.visible = true
+			_sk_state = "notice" if pausing else "gather"
 		"clash":
-			var ang: float = (t - SKIRMISH_CLASH_AT) * 1.65
+			var ang: float
+			if pausing:
+				var tc: float = maxf(float(SKIRMISH_CLASH_AT), fposmod(_sk_notice_at, SKIRMISH_PERIOD))
+				ang = (tc - SKIRMISH_CLASH_AT) * 1.65
+			else:
+				ang = (t - SKIRMISH_CLASH_AT) * (2.35 if escalated else 1.65)
 			var ax: float = cos(ang) * 2.6
 			var az: float = sin(ang) * 2.6
 			var bx: float = -ax
 			var bz: float = -az
-			a.position = Vector3(ax, 0.08 + sin(t * 4.2) * 0.28, az)
-			b.position = Vector3(bx, 0.3 + sin(t * 5.1 + 0.7) * 0.36, bz)
-			a.rotation = Vector3(-0.14 * sin(t * 4.4), atan2(-(bx - ax), -(bz - az)), 0)
-			b.rotation = Vector3(-0.2 * sin(t * 5.3 + 0.7), atan2(-(ax - bx), -(az - bz)), 0)
-			bolt.visible = true
-			bolt.position = Vector3((ax + bx) * 0.5, 1.6 + sin(t * 6.4) * 0.5, (az + bz) * 0.5)
-			var pulse: float = 0.55 + 0.45 * absf(sin(t * 6.2))
-			bolt.scale = Vector3(pulse, pulse, pulse)
-			bolt.rotation.y = t * 3.0
+			if pausing:
+				a.position = Vector3(ax, 0.08, az)
+				b.position = Vector3(bx, 0.3, bz)
+				a.rotation = Vector3(0, atan2(-(pil_dx - ax), -(pil_dz - az)), 0)
+				b.rotation = Vector3(0, atan2(-(pil_dx - bx), -(pil_dz - bz)), 0)
+				bolt.visible = false
+				_sk_state = "notice"
+				glow_a.visible = true
+				glow_b.visible = true
+			else:
+				a.position = Vector3(ax, 0.08 + sin(t * 4.2) * 0.28, az)
+				b.position = Vector3(bx, 0.3 + sin(t * 5.1 + 0.7) * 0.36, bz)
+				a.rotation = Vector3(-0.14 * sin(t * 4.4), atan2(-(bx - ax), -(bz - az)), 0)
+				b.rotation = Vector3(-0.2 * sin(t * 5.3 + 0.7), atan2(-(ax - bx), -(az - bz)), 0)
+				bolt.visible = true
+				bolt.position = Vector3((ax + bx) * 0.5, 1.6 + sin(t * 6.4) * 0.5, (az + bz) * 0.5)
+				var pulse: float = (0.55 + 0.45 * absf(sin(t * 6.2))) * (1.35 if escalated else 1.0)
+				bolt.scale = Vector3(pulse, pulse, pulse)
+				bolt.rotation.y = t * (4.2 if escalated else 3.0)
+				_sk_state = "escalate" if escalated else "clash"
+				glow_a.visible = true
+				glow_b.visible = true
 			flag.visible = false
 			scorch.visible = false
-			glow_a.visible = true
-			glow_b.visible = true
 		"aftermath":
 			var t2: float = t - SKIRMISH_AFTER_AT
-			# The modao adept falls and fades; the xiandao victor sheathes and walks off; a torn banner remains.
-			b.position = Vector3(1.5, 0.22 - clampf((t2 - 5.0) * 0.12, 0.0, 0.9), 0.2)
-			b.rotation = Vector3(-PI * 0.5, 0.4, 0.0)
-			b.visible = t2 < 13.0
-			a.position = Vector3(-2.2 - minf(t2, 12.0) * 0.35, 0.05 + absf(sin(t * 4.0)) * 0.04, 0.4 + t2 * 0.12)
-			a.rotation = Vector3(0, PI * 0.5, 0)
-			a.visible = t2 < 17.2
+			flag.visible = true
+			scorch.visible = true
 			bolt.visible = false
 			glow_a.visible = false
 			glow_b.visible = false
-			flag.visible = true
-			scorch.visible = true
 			flag.rotation.z = sin(t * 2.2) * 0.04
+			if _sk_outcome == "flee":
+				# The modao adept breaks away and escapes up the hillside; the xiandao victor
+				# lowers their blade and remains standing beside the abandoned banner.
+				a.position = Vector3(-1.9, 0.05 + absf(sin(t * 2.0)) * 0.02, 0.3)
+				a.rotation = Vector3(0, PI * 0.6, 0)
+				a.visible = t2 < 16.0
+				b.visible = t2 < 2.6
+				b.position = Vector3(1.5 - t2 * 4.2, 0.1 + absf(sin(t2 * 7.0)) * 0.35, 0.2)
+				b.rotation = Vector3(-0.25, PI * 0.5, 0)
+				_sk_state = "aftermath-flee"
+			else:
+				# The modao adept falls and fades; the xiandao victor sheathes and walks off.
+				b.position = Vector3(1.5, 0.22 - clampf((t2 - 5.0) * 0.12, 0.0, 0.9), 0.2)
+				b.rotation = Vector3(-PI * 0.5, 0.4, 0.0)
+				b.visible = t2 < 13.0
+				a.position = Vector3(-2.2 - minf(t2, 12.0) * 0.35, 0.05 + absf(sin(t * 4.0)) * 0.04, 0.4 + t2 * 0.12)
+				a.rotation = Vector3(0, PI * 0.5, 0)
+				a.visible = t2 < 17.2
+				_sk_state = "aftermath-fall"
+
+
+func skirmish_state() -> String:
+	return _sk_state
+
+
+func skirmish_outcome() -> String:
+	return _sk_outcome
+
+
+func _build_dialogue_spots() -> void:
+	_dialogue_spots.clear()
+	for def in Dialogue.SPOTS:
+		var pad: Dictionary = {}
+		for p in _pads:
+			if p["id"] == String(def["pad"]):
+				pad = p
+				break
+		if pad.is_empty():
+			continue
+		var root: Node3D = pad["root"]
+		var local: Vector3 = def["local"]
+		var wp: Vector3 = root.position + local
+		var rec: Dictionary = def.duplicate(true)
+		rec["x"] = wp.x
+		rec["y"] = wp.y
+		rec["z"] = wp.z
+		_dialogue_spots.append(rec)
+
+
+func dialogue_spots() -> Array:
+	return _dialogue_spots
+
+
+func dialogue_spot_near(pos: Vector3, radius: float) -> Dictionary:
+	for s in _dialogue_spots:
+		if Vector2(pos.x - float(s["x"]), pos.z - float(s["z"])).length() <= radius:
+			return s
+	return {}
 
 
 # ---------------------------------------------------------------------------
 # Per-frame update
 # ---------------------------------------------------------------------------
 
-func update(elapsed: float, viewer_z: float) -> void:
+func update(elapsed: float, viewer_z: float, pilgrim_pos: Vector3 = Vector3(1.0e9, 0.0, 1.0e9)) -> void:
 	if not _built:
 		return
 	for pad in _pads:
@@ -1211,7 +1310,7 @@ func update(elapsed: float, viewer_z: float) -> void:
 		bn.rotation.y = atan2(-(ahead_x - bx2), 2.0)
 		bn.rotation.z = sin(elapsed * 1.4 + float(fb["phase"])) * 0.05
 
-	_update_skirmish(elapsed, viewer_z)
+	_update_skirmish(elapsed, viewer_z, pilgrim_pos)
 	_update_motes(elapsed, viewer_z)
 
 
@@ -1250,4 +1349,5 @@ func debug(viewer_z: float) -> Dictionary:
 		"duels": _duels.size(), "boats": _boats.size(), "motes": _motes.size(),
 		"near_pads": near_pad_ids(viewer_z),
 		"skirmish": not _skirmish.is_empty(), "skirmish_z": SKIRMISH_Z,
+		"dialogue_spots": _dialogue_spots.size(),
 	}

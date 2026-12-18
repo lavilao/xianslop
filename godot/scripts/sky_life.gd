@@ -7,6 +7,11 @@ extends Node3D
 const DRAGON_LENGTH := 72.0
 const FENGHUANG_YAW_FIX := 0.0
 const CRANE_YAW_FIX := 0.0
+const QILIN_NOTICE_RADIUS := 24.0
+const QILIN_FLEE_RADIUS := 15.0
+const QILIN_NOTICE_TIME := 2.2
+const QILIN_FLEE_TIME := 7.0
+const QILIN_FLEE_SPEED := 7.5
 
 var dragon_holder: Node3D
 var dragon_model: Node3D
@@ -21,6 +26,14 @@ var qilin_holder: Node3D
 var qilin_body: Node3D
 var qilin_head: Node3D
 var qilin_tail: Node3D
+var _qilin_state := "calm"
+var _qilin_notice_at := -1.0
+var _qilin_flee_at := -1.0
+var _qilin_calm_until := -1.0
+var _qilin_freeze := Vector3.ZERO
+var _qilin_flee_from := Vector3.ZERO
+var _qilin_flee_dir := Vector3.ZERO
+var _qilin_look := Vector3.ZERO
 var cranes: Array = []
 var spirit_koi: Array = []
 var astral_koi: Array = []
@@ -316,23 +329,79 @@ func _build_qilin() -> void:
 	qilin_body.add_child(body_mi)
 
 
-func _update_qilin(elapsed: float, viewer_z: float) -> void:
+## Qingyan Qilin reacts to the pilgrim: within QILIN_NOTICE_RADIUS it stops and
+## turns its head to watch; if the pilgrim stays within QILIN_FLEE_RADIUS after
+## the pause it leaps away up the hillside for a few seconds, then settles.
+func _update_qilin(elapsed: float, viewer_z: float, viewer_pos: Vector3) -> void:
 	var def: Dictionary = WorldData.get_sky_habitat("qingyan-qilin")
 	if not WorldData.sky_habitat_in_view(def, viewer_z):
 		qilin_holder.visible = false
 		return
 	qilin_holder.visible = true
 	var st: Dictionary = WorldData.qilin_state_at(def, elapsed)
-	qilin_holder.position = Vector3(st["x"], st["y"], st["z"])
-	qilin_holder.rotation.y = _yaw_for_dir(float(st["heading_x"]), float(st["heading_z"]))
+	var base_pos := Vector3(st["x"], st["y"], st["z"])
+	var d_to_pil: float = Vector2(viewer_pos.x - base_pos.x, viewer_pos.z - base_pos.z).length()
+	if _qilin_state == "calm" and elapsed >= _qilin_calm_until and d_to_pil < QILIN_NOTICE_RADIUS:
+		_qilin_state = "notice"
+		_qilin_notice_at = elapsed
+		_qilin_freeze = base_pos
+		_qilin_look = viewer_pos
+	var pos := base_pos
+	var yaw: float = _yaw_for_dir(float(st["heading_x"]), float(st["heading_z"]))
 	var graze: bool = st["phase"] == "graze"
 	var leap: float = float(st["leap"])
+	var alert_tilt := 0.0
+	if _qilin_state == "notice":
+		# Frozen, staring at the pilgrim with head raised.
+		pos = _qilin_freeze
+		_qilin_look = viewer_pos
+		graze = false
+		leap = 0.0
+		alert_tilt = 0.1
+		if elapsed >= _qilin_notice_at + QILIN_NOTICE_TIME:
+			var near_now: float = Vector2(viewer_pos.x - pos.x, viewer_pos.z - pos.z).length()
+			if near_now < QILIN_FLEE_RADIUS:
+				_qilin_state = "flee"
+				_qilin_flee_at = elapsed
+				_qilin_flee_from = pos
+				var away := Vector3(pos.x - viewer_pos.x, 0.0, pos.z - viewer_pos.z)
+				if away.length() < 0.5:
+					away = Vector3(1.0, 0.0, 0.0)
+				_qilin_flee_dir = away.normalized()
+			else:
+				_qilin_state = "calm"
+				_qilin_calm_until = elapsed + 4.0
+	elif _qilin_state == "flee":
+		var ft: float = elapsed - _qilin_flee_at
+		if ft >= QILIN_FLEE_TIME:
+			_qilin_state = "calm"
+			_qilin_calm_until = elapsed + 8.0
+		else:
+			var fx: float = _qilin_flee_from.x + _qilin_flee_dir.x * QILIN_FLEE_SPEED * ft
+			var fz: float = _qilin_flee_from.z + _qilin_flee_dir.z * QILIN_FLEE_SPEED * ft
+			var fy: float = WorldData.ground_height_at(fx, fz) + 0.08 + absf(sin(ft * 7.0)) * 1.5
+			pos = Vector3(fx, fy, fz)
+			yaw = atan2(-_qilin_flee_dir.x, -_qilin_flee_dir.z)
+			graze = false
+			leap = absf(sin(ft * 7.0)) * 1.2
+			alert_tilt = -0.08
+	if _qilin_state == "notice" or _qilin_state == "flee":
+		var ldx: float = _qilin_look.x - pos.x
+		var ldz: float = _qilin_look.z - pos.z
+		if _qilin_state == "notice" and Vector2(ldx, ldz).length() > 0.2:
+			yaw = atan2(-ldx, -ldz)
+	qilin_holder.position = pos
+	qilin_holder.rotation.y = yaw
 	qilin_body.position.y = sin(elapsed * 1.8) * 0.04 - (0.12 if graze else 0.0) + leap * 0.1
-	qilin_body.rotation.x = (-0.14 if graze else 0.05) + sin(elapsed * 2.4) * (0.03 if graze else 0.09) - leap * 0.07
+	qilin_body.rotation.x = (-0.14 if graze else 0.05) + alert_tilt + sin(elapsed * 2.4) * (0.03 if graze else 0.09) - leap * 0.07
 	qilin_head.rotation.x = (0.85 if graze else -0.06) + sin(elapsed * (1.3 if graze else 2.6)) * (0.12 if graze else 0.06)
-	qilin_head.rotation.y = sin(elapsed * 0.6) * (0.25 if graze else 0.08)
+	qilin_head.rotation.y = 0.0 if _qilin_state == "notice" else sin(elapsed * 0.6) * (0.25 if graze else 0.08)
 	qilin_tail.rotation.x = -0.28 - (0.12 if graze else 0.36) + sin(elapsed * 2.2) * 0.18
 	qilin_tail.rotation.z = sin(elapsed * 1.5) * 0.22
+
+
+func qilin_state() -> String:
+	return _qilin_state
 
 
 func _build_cranes() -> void:
@@ -399,7 +468,7 @@ func _yaw_for_dir(dx: float, dz: float) -> float:
 func update(elapsed: float, viewer_z: float, viewer_pos: Vector3) -> void:
 	_update_dragon(elapsed, viewer_z)
 	_update_fenghuang(elapsed, viewer_z)
-	_update_qilin(elapsed, viewer_z)
+	_update_qilin(elapsed, viewer_z, viewer_pos)
 	_update_cranes(elapsed, viewer_z)
 	_update_koi(elapsed, viewer_z)
 	_update_lanterns(elapsed, viewer_pos)

@@ -7,11 +7,15 @@ extends RefCounted
 const DEFAULT_PATH := "user://soulstream_save.json"
 
 
-static func save_to(path: String, sim: SimState) -> bool:
+## `settings` holds player audio trims (music_gain, sfx_gain, muted) saved alongside progress.
+static func save_to(path: String, sim: SimState, settings: Dictionary = {}) -> bool:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_string(JSON.stringify(sim.to_save_dict()))
+	var data: Dictionary = sim.to_save_dict()
+	for k in settings:
+		data[k] = settings[k]
+	f.store_string(JSON.stringify(data))
 	f.close()
 	return true
 

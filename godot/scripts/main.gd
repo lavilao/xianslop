@@ -39,6 +39,11 @@ var _saved: Dictionary = {}
 var _nosave := false
 var _prev_fh_phase := ""
 var _prev_skirmish_phase := ""
+var _dialogue_active := false
+var _dialogue_spot_id := ""
+var _dialogue_line := 0
+var _dialogue_hold: Dictionary = {}
+var _dialogue_seen: Array = []
 
 
 func _ready() -> void:
@@ -99,6 +104,10 @@ func _ready() -> void:
 	if not _nosave:
 		_saved = SaveGame.load_from(SaveGame.DEFAULT_PATH)
 		hud.set_has_save(not _saved.is_empty())
+		_apply_saved_audio()
+		if String(_params.get("mute", "0")) == "1":
+			audio.set_muted(true)
+			hud.set_muted(true)
 	if _params.has("yaw"):
 		cam_yaw = float(String(_params.get("yaw")))
 	if _params.has("pitch"):
@@ -242,6 +251,8 @@ func _process(delta: float) -> void:
 	elapsed += dt
 
 	if sim.phase == "playing" and not _journal_open:
+		_update_dialogue()
+	if sim.phase == "playing" and not _journal_open and not _dialogue_active:
 		var input := {
 			"forward": Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP),
 			"backward": Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN),
@@ -268,7 +279,7 @@ func _process(delta: float) -> void:
 	sky_life.update(elapsed, sim.z, Vector3(sim.x, sim.y, sim.z))
 	soul_stream.update(dt, elapsed, Vector3(sim.x, sim.y, sim.z), _cam_pos, 0.85)
 	pilgrim.update_pilgrim(sim, dt, elapsed, _cam_pos)
-	realm_life.update(elapsed, sim.z)
+	realm_life.update(elapsed, sim.z, Vector3(sim.x, sim.y, sim.z))
 	audio.update(dt, WorldData.get_realm_blend_at_z(sim.z), sim.gliding and sim.phase == "playing" and not _journal_open, sim.phase == "title")
 	_update_world_cues()
 	_update_ambient(dt)
@@ -393,9 +404,76 @@ func _handle_events(events: Array) -> void:
 func _autosave() -> void:
 	if _nosave or sim.phase == "title":
 		return
-	if SaveGame.save_to(SaveGame.DEFAULT_PATH, sim):
+	var settings := {"music_gain": audio.music_gain, "sfx_gain": audio.sfx_gain, "muted": audio.muted}
+	if SaveGame.save_to(SaveGame.DEFAULT_PATH, sim, settings):
 		_saved = SaveGame.load_from(SaveGame.DEFAULT_PATH)
 		hud.set_has_save(true)
+
+
+func _apply_saved_audio() -> void:
+	if _saved.is_empty():
+		return
+	if _saved.has("music_gain"):
+		audio.music_gain = clampf(float(_saved["music_gain"]), -36.0, 6.0)
+	if _saved.has("sfx_gain"):
+		audio.sfx_gain = clampf(float(_saved["sfx_gain"]), -36.0, 6.0)
+	if _saved.has("muted"):
+		var m: bool = bool(_saved["muted"])
+		audio.set_muted(m)
+		hud.set_muted(m)
+
+
+# ---------------------------------------------------------------------------
+# Roadside dialogue moments
+# ---------------------------------------------------------------------------
+
+func _update_dialogue() -> void:
+	for s in realm_life.dialogue_spots():
+		var id: String = String(s["id"])
+		var d: float = Vector2(sim.x - float(s["x"]), sim.z - float(s["z"])).length()
+		if d > 7.5 and _dialogue_hold.has(id):
+			_dialogue_hold.erase(id)
+		if not _dialogue_active and d <= 4.8 and not _dialogue_hold.has(id):
+			_open_dialogue(s)
+			return
+
+
+func _open_dialogue(spot: Dictionary) -> void:
+	_dialogue_active = true
+	_dialogue_spot_id = String(spot["id"])
+	_dialogue_line = 0
+	_dialogue_hold[_dialogue_spot_id] = true
+	if not _dialogue_seen.has(_dialogue_spot_id):
+		_dialogue_seen.append(_dialogue_spot_id)
+	audio.play("place", -9.0)
+	hud.show_dialogue(spot, 0)
+	_jump_queued = false
+	_dash_queued = false
+	_pulse_queued = false
+
+
+func _advance_dialogue() -> void:
+	if not _dialogue_active:
+		return
+	var spot: Dictionary = Dialogue.get_spot(_dialogue_spot_id)
+	if spot.is_empty():
+		_close_dialogue()
+		return
+	_dialogue_line += 1
+	if _dialogue_line >= (spot["lines"] as Array).size():
+		_close_dialogue()
+	else:
+		hud.show_dialogue(spot, _dialogue_line)
+		audio.play("place", -12.0, 1.15)
+
+
+func _close_dialogue() -> void:
+	if not _dialogue_active:
+		return
+	_dialogue_active = false
+	_dialogue_spot_id = ""
+	_dialogue_line = 0
+	hud.hide_dialogue()
 
 
 func _update_world_cues() -> void:
@@ -410,7 +488,7 @@ func _update_world_cues() -> void:
 		_prev_fh_phase = fh_phase
 	# A bronze gong when the Xuan roadside skirmish comes to blows nearby.
 	if absf(sim.z - RealmLife.SKIRMISH_Z) < 150.0:
-		var sk: String = realm_life.skirmish_phase(elapsed)
+		var sk: String = realm_life.skirmish_state()
 		if sk != _prev_skirmish_phase and sk == "clash" and sim.phase == "playing":
 			audio.play("event_start", -5.0)
 		_prev_skirmish_phase = sk
@@ -426,6 +504,13 @@ func _track_footsteps() -> void:
 
 
 func _handle_key(keycode: int) -> void:
+	if _dialogue_active:
+		match keycode:
+			KEY_E, KEY_F, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+				_advance_dialogue()
+			KEY_ESCAPE, KEY_J:
+				_close_dialogue()
+		return
 	match keycode:
 		KEY_ENTER, KEY_KP_ENTER:
 			if sim.phase == "title":
@@ -448,14 +533,19 @@ func _handle_key(keycode: int) -> void:
 		KEY_M:
 			audio.set_muted(not audio.muted)
 			hud.set_muted(audio.muted)
+			_autosave()
 		KEY_BRACKETLEFT:
 			audio.adjust_music(-3.0)
+			_autosave()
 		KEY_BRACKETRIGHT:
 			audio.adjust_music(3.0)
+			_autosave()
 		KEY_MINUS:
 			audio.adjust_sfx(-3.0)
+			_autosave()
 		KEY_EQUAL:
 			audio.adjust_sfx(3.0)
+			_autosave()
 		KEY_SPACE:
 			if sim.phase == "playing":
 				_jump_queued = true
@@ -471,7 +561,15 @@ func _handle_key(keycode: int) -> void:
 
 
 func _teleport_to_realm(realm_index: int) -> void:
-	sim = SimState.new("playing", clampi(realm_index, 0, 4), null)
+	# Move along the route without losing relics, places or stage; the next step
+	# fires the realm event and autosaves, like walking across the border.
+	var spawn_zs := [545.0, 265.0, -15.0, -295.0, -575.0]
+	_close_dialogue()
+	_dialogue_hold.clear()
+	sim.warp_to_place(float(spawn_zs[clampi(realm_index, 0, 4)]))
+	# Run one step so the realm crossing fires its banner and autosave right away
+	# (a dialogue at the arrival point would otherwise hold the next step).
+	_handle_events(sim.step({}, 0.05))
 	_cam_ready = false
 	_next_step_stride = 2.4
 	hud._hint_timer = 0.0
@@ -490,7 +588,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			if sim.phase == "title":
+			if _dialogue_active:
+				_advance_dialogue()
+			elif sim.phase == "title":
 				_start_game()
 			elif sim.phase == "playing" and not _journal_open and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -500,10 +600,12 @@ func _start_game() -> void:
 	if sim.phase != "title":
 		return
 	if not _saved.is_empty():
-		# Continue the saved pilgrimage.
+		# Continue the saved pilgrimage, restoring audio trims and mute state.
 		sim = SimState.from_save_dict(_saved, "playing")
 		_prev_fh_phase = ""
 		_prev_skirmish_phase = ""
+		_dialogue_hold.clear()
+		_apply_saved_audio()
 		sim.phase = "gameover" if sim.ascended_divine else "playing"
 	else:
 		sim.phase = "playing"
@@ -519,6 +621,7 @@ func _start_game() -> void:
 func _pause_game() -> void:
 	if sim.phase != "playing":
 		return
+	_close_dialogue()
 	_autosave()
 	sim.phase = "paused"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -534,6 +637,8 @@ func _resume_game() -> void:
 func _return_to_title() -> void:
 	if sim.phase == "playing" or sim.phase == "paused":
 		_autosave()
+	_close_dialogue()
+	_dialogue_hold.clear()
 	_journal_open = false
 	hud.set_journal_open(false)
 	sim = SimState.new("title", 0, null)
@@ -543,6 +648,8 @@ func _return_to_title() -> void:
 
 
 func _restart_game() -> void:
+	_close_dialogue()
+	_dialogue_hold.clear()
 	_journal_open = false
 	hud.set_journal_open(false)
 	if not _nosave:
@@ -581,6 +688,9 @@ func _publish_debug() -> void:
 		"muted": audio.muted, "audio": audio.debug(), "realm_life": realm_life.debug(sim.z),
 		"places": sim.visited_places.duplicate(), "save": (not _nosave) and SaveGame.has_save(),
 		"skirmish": realm_life.skirmish_phase(elapsed),
+		"skirmish_state": realm_life.skirmish_state(), "skirmish_outcome": realm_life.skirmish_outcome(),
+		"qilin": sky_life.qilin_state(),
+		"dialogue": {"open": _dialogue_active, "spot": _dialogue_spot_id, "line": _dialogue_line, "seen": _dialogue_seen.duplicate()},
 	}
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.__soulstream = %s;" % JSON.stringify(info))

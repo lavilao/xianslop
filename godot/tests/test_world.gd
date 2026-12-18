@@ -30,6 +30,8 @@ func _initialize() -> void:
 	test_sky_life()
 	test_simulation()
 	test_open_pocket()
+	test_warp_keeps_progress()
+	test_dialogue()
 	test_realm_life()
 	test_audio()
 	test_persistence()
@@ -250,6 +252,32 @@ func test_sky_life() -> void:
 	check(qhead_graze > 0.4 and sky.qilin_head.rotation.x < 0.3, "qilin lowers its head to graze and raises it to prance")
 	sky.update(60.0, 420.0, Vector3.ZERO)
 	check(not sky.qilin_holder.visible, "qilin hidden when viewer is far")
+	# Reactive Qilin: notices the pilgrim, freezes and watches, then flees if approached.
+	var qfar := Vector3(1000.0, 0.0, 1000.0)
+	sky.update(20.0, 150.0, qfar)
+	check(sky.qilin_state() == "calm", "qilin is calm with the pilgrim far away")
+	var qbase: Vector3 = sky.qilin_holder.position
+	sky.update(20.0, 150.0, Vector3(qbase.x + 18.0, 0.0, qbase.z))
+	check(sky.qilin_state() == "notice", "qilin notices a pilgrim within 24 m")
+	var qfrozen: Vector3 = sky.qilin_holder.position
+	sky.update(21.0, 150.0, Vector3(qbase.x + 18.0, 0.0, qbase.z))
+	check(sky.qilin_holder.position.distance_to(qfrozen) < 0.01, "qilin freezes while it watches the pilgrim")
+	check(absf(wrapf(sky.qilin_holder.rotation.y - (-PI * 0.5), -PI, PI)) < 0.3, "qilin turns its head toward the pilgrim")
+	sky.update(22.5, 150.0, Vector3(qfrozen.x + 8.0, 0.0, qfrozen.z))
+	check(sky.qilin_state() == "flee", "qilin flees when the pilgrim stays close")
+	var qflee0: Vector3 = sky.qilin_holder.position
+	sky.update(24.0, 150.0, Vector3(qfrozen.x + 8.0, 0.0, qfrozen.z))
+	check(sky.qilin_holder.position.distance_to(qfrozen) > 8.0, "qilin leaps away from the pilgrim")
+	check(sky.qilin_holder.position.distance_to(qflee0) > 4.0, "qilin keeps running while fleeing")
+	sky.update(31.0, 150.0, qfar)
+	check(sky.qilin_state() == "calm", "qilin settles after its flight")
+	# Notice then walk away: it calms without fleeing.
+	sky.update(40.0, 150.0, qfar)
+	var qbase2: Vector3 = sky.qilin_holder.position
+	sky.update(40.0, 150.0, Vector3(qbase2.x + 18.0, 0.0, qbase2.z))
+	check(sky.qilin_state() == "notice", "qilin notices a second time after calming")
+	sky.update(45.0, 150.0, qfar)
+	check(sky.qilin_state() == "calm", "qilin returns to its routine if the pilgrim leaves")
 	get_root().remove_child(sky)
 	sky.free()
 
@@ -529,6 +557,31 @@ func test_realm_life() -> void:
 	check(not sk_bolt.visible, "bolt gone in the aftermath")
 	rl.update(58.0, 300.0)
 	check(not sk_root.visible, "skirmish culled for distant viewers")
+	# Reactive skirmish: the pilgrim's approach changes the fight and its outcome.
+	var sk_ctr: Vector3 = rl._skirmish["center"]
+	var near_pilgrim := sk_ctr + Vector3(3.0, 0.0, 1.0)
+	var far_pilgrim := sk_ctr + Vector3(120.0, 0.0, 0.0)
+	rl.update(80.0, -62.0, far_pilgrim)   # rest resets the event
+	rl.update(30.0, -62.0, near_pilgrim)
+	check(rl.skirmish_state() == "notice", "gather halts when the pilgrim comes close")
+	rl.update(80.0, -62.0, far_pilgrim)
+	rl.update(40.0, -62.0, near_pilgrim)
+	check(rl.skirmish_state() == "notice", "clash halts and both adepts watch the pilgrim")
+	check(not sk_bolt.visible, "spirit bolt vanishes while the adepts stare")
+	var pa: Vector3 = sk_a.position
+	rl.update(41.0, -62.0, near_pilgrim)
+	check(sk_a.position.distance_to(pa) < 0.01, "adepts stay frozen during the notice pause")
+	rl.update(43.0, -62.0, near_pilgrim)
+	check(rl.skirmish_state() == "escalate" and sk_bolt.visible, "clash resumes harder after the pause")
+	rl.update(58.0, -62.0, far_pilgrim)
+	check(rl.skirmish_state() == "aftermath-flee" and rl.skirmish_outcome() == "flee", "approaching makes the modao adept flee")
+	check(not sk_b.visible, "fleeing modao adept has left the field")
+	check(sk_a.visible and sk_flag.visible and sk_scorch.visible, "xiandao victor stands beside the fallen banner")
+	rl.update(80.0, -62.0, far_pilgrim)
+	rl.update(40.0, -62.0, far_pilgrim)
+	check(rl.skirmish_state() == "clash" and rl.skirmish_outcome() == "fall", "undisturbed clash keeps its normal outcome")
+	rl.update(58.0, -62.0, far_pilgrim)
+	check(rl.skirmish_state() == "aftermath-fall" and sk_b.visible, "undisturbed clash leaves the fallen modao adept")
 	get_root().remove_child(rl)
 	rl.free()
 
@@ -560,6 +613,54 @@ func test_open_pocket() -> void:
 	for i in 200:
 		s.step({"left": true, "camera_yaw": 0.0}, 0.05)
 	check(s.x >= cx - 64.01, "grove pocket clamps at its outer edge (offset %.1f)" % (s.x - cx))
+
+
+func test_warp_keeps_progress() -> void:
+	var s := SimState.new("playing", 0, 500.0)
+	s.discovered_relic_ids = ["mortal-hearth"]
+	s.visited_places = ["wutong-grove"]
+	s.max_qi = 120.0
+	s.warp_to_place(265.0)
+	var evs: Array = s.step({}, 0.05)
+	var got_realm := false
+	for ev in evs:
+		if ev["type"] == "realm" and int(ev["realm_index"]) == 1:
+			got_realm = true
+	check(got_realm, "warping across a realm border fires the realm event")
+	check(s.realm_index == 1, "warp updates the realm on the next step")
+	check(s.discovered_relic_ids.has("mortal-hearth") and s.visited_places.has("wutong-grove"), "warp keeps relics and places")
+	check_near(s.z, 265.0, 0.1, "warp moves the pilgrim to the target")
+	check_near(s.qi, s.max_qi, 0.01, "warp keeps qi")
+
+
+func test_dialogue() -> void:
+	check(Dialogue.SPOTS.size() == 3, "three dialogue figures are defined")
+	var ids: Array = []
+	var pads: Array = []
+	for d in Dialogue.SPOTS:
+		ids.append(d["id"])
+		pads.append(d["pad"])
+		check(String(d["name"]) != "" and String(d["chinese"]) != "" and String(d["role"]) != "", "dialogue %s has name, Chinese name and role" % d["id"])
+		check((d["lines"] as Array).size() >= 3, "dialogue %s has at least three lines" % d["id"])
+		for line in d["lines"]:
+			check(String(line).length() > 20, "dialogue %s line is real text" % d["id"])
+		check(Color(String(d["color"])).a > 0.9, "dialogue %s has an opaque colour" % d["id"])
+	check(pads[0] != pads[1] and pads[1] != pads[2] and pads[0] != pads[2], "dialogue figures stand at different places")
+	check(not Dialogue.get_spot("shendao-preacher").is_empty() and Dialogue.get_spot("nobody").is_empty(), "dialogue lookup works")
+	var rl := RealmLife.new()
+	get_root().add_child(rl)
+	rl.setup()
+	var spots: Array = rl.dialogue_spots()
+	check(spots.size() == 3, "three dialogue spots placed in the world")
+	var realms: Array = []
+	for sp in spots:
+		realms.append(WorldData.get_realm_index_at_z(float(sp["z"])))
+		var near: Dictionary = rl.dialogue_spot_near(Vector3(float(sp["x"]) + 2.0, float(sp["y"]), float(sp["z"])), 4.8)
+		check(not near.is_empty() and near["id"] == sp["id"], "dialogue spot %s is found when the pilgrim is close" % sp["id"])
+		check(rl.dialogue_spot_near(Vector3(float(sp["x"]) + 20.0, float(sp["y"]), float(sp["z"])), 4.8).is_empty(), "dialogue spot %s is not found from afar" % sp["id"])
+	check(realms[0] != realms[1] and realms[1] != realms[2], "dialogue figures live in different realms")
+	get_root().remove_child(rl)
+	rl.free()
 
 
 func test_persistence() -> void:
@@ -595,6 +696,13 @@ func test_persistence() -> void:
 	win.ascended_divine = true
 	var w2 := SimState.from_save_dict(win.to_save_dict(), "playing")
 	check(w2.ascended_divine and w2.phase == "gameover", "ascended save restores to the end screen")
+	# Audio settings are saved alongside progress.
+	check(SaveGame.save_to(path, s, {"music_gain": 6.0, "sfx_gain": -3.0, "muted": true}), "save writes audio settings")
+	var with_settings: Dictionary = SaveGame.load_from(path)
+	check_near(float(with_settings.get("music_gain", 0.0)), 6.0, 0.001, "saved music trim")
+	check_near(float(with_settings.get("sfx_gain", 0.0)), -3.0, 0.001, "saved effects trim")
+	check(bool(with_settings.get("muted", false)), "saved mute flag")
+	check(SimState.from_save_dict(with_settings, "playing").discovered_relic_ids.size() == 2, "progress and settings share one save file")
 	SaveGame.clear(path)
 	check(not SaveGame.has_save(path), "test save removed")
 	check(SaveGame.load_from(path).is_empty(), "missing save loads empty")

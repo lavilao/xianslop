@@ -190,7 +190,7 @@ look. See `docs/GODOT_REWRITE.md` and `godot/README.md` for the exact status, an
 The living world and audio pass is also implemented: all 15 stage pads carry their staged
 vignettes with figures and motion, roadside villagers, sect drill formations, ten duels and four
 soul-ferry boats are in place, the Fenghuang is a procedural vermilion firebird, and all audio
-is synthesised in code with an M mute toggle. The test suite now has 574 checks. See
+is synthesised in code with an M mute toggle. The test suite now has 633 checks. See
 `docs/GODOT_REWRITE.md`.
 
 The follow-up pass chosen by the user is implemented: save/continue persistence; five
@@ -201,6 +201,13 @@ left-behind banner and scorch mark; a procedural Qingyan Qilin that grazes and p
 Spiritual hillside; richer humanoid figure meshes; a Fenghuang flight call; and a synced
 `docs/WORLD_CONTENT.md`.
 
-Still open after the rewrite: touch controls, dialogue or interaction with vignette figures,
-a segment-animated serpentine dragon body, GPU performance measurements, richer skirmish or
-creature behaviours, and the wider expansion phases above.
+The reactive pass is also implemented: the save now includes the volume trims and mute flag and
+is restored on continue (verified in the exported web build across a page reload); the realm
+shortcut warps with `warp_to_place` and keeps relics, places and stage; three roadside figures
+(Shendao preacher, Jade Sect sentinel, astral scholar) open short dismissable dialogue on
+approach; the Xuan skirmish notices and escalates when the pilgrim comes close and its outcome
+changes from `fall` to `flee`; and the Qingyan Qilin notices and flees from a close pilgrim.
+
+Still open after the rewrite: touch controls, dialogue for the remaining vignette figures,
+quests, a segment-animated serpentine dragon body, GPU performance measurements, richer
+skirmish or creature behaviours, and the wider expansion phases above.

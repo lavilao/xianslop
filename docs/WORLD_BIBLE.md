@@ -202,11 +202,17 @@ These placements are implementation choices, not final canon. Their wider ecolog
 
 **Godot additions (proposed content, implemented as deterministic scenery):**
 - **Qingyan Qilin (青岩麒麟)** — a third living creature on the Spiritual Mountain hillside east of
-  the road (Z 152, 34 m east). It grazes for 40 s, then prances a 56 s loop with leaps; it is
-  non-interactive and follows its 96 s cycle. Its role in sect belief or omens is not yet canon.
-- **Xuan roadside skirmish** — an autonomous two-adept clash beside the road at Z -62 (13 m
-  west). It repeats a 72 s cycle: rest, gather, clash, aftermath (a fallen adept, a planted torn
-  banner and a scorch mark remain until the next cycle). It is independent of the pilgrim.
+  the road (Z 152, 34 m east). It grazes for 40 s, then prances a 56 s loop with leaps; within
+  24 m it notices the pilgrim (freezes, turns, raises its head) and within 15 m it flees before
+  calming. Its role in sect belief or omens is not yet canon.
+- **Xuan roadside skirmish** — a two-adept clash beside the road at Z -62 (13 m west). It
+  repeats a 72 s cycle: rest, gather, clash, aftermath (a fallen adept, a planted torn banner and
+  a scorch mark remain until the next cycle). If the pilgrim comes within 18 m during gather or
+  clash, both adepts pause and turn to the pilgrim, then escalate; the modao adept flees instead
+  of falling and the xiandao adept stands watch. Without an approach the modao adept falls.
+- **Dialogue figures** — the Shendao preacher (Mortal sermon pad), the Jade Sect sentinel
+  (Spiritual gate ruin) and the astral scholar (Immortal scholar pad) speak a few lines when the
+  pilgrim approaches. Their words are implementation choices, not final canon.
 
 ## Four Symbols and directional mythology
 

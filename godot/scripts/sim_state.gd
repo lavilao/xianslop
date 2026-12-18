@@ -340,6 +340,22 @@ func _z_is_abyss(zv: float) -> bool:
 	return zv < -286.0 and zv > -556.0
 
 
+## Move the pilgrim to another point on the route while keeping relics, places,
+## qi and cultivation progress. The next step() emits a realm event if the realm changed.
+func warp_to_place(target_z: float, target_x: Variant = null) -> void:
+	z = clampf(target_z, WorldData.WORLD_Z_MIN + 6.0, WorldData.WORLD_Z_MAX - 6.0)
+	x = WorldData.path_center_x(z) if target_x == null else float(target_x)
+	y = WorldData.ground_height_at(x, z)
+	vx = 0.0
+	vy = 0.0
+	vz = 0.0
+	grounded = true
+	gliding = false
+	in_updraft = false
+	dash_timer = 0.0
+	jump_buffer_timer = 0.0
+
+
 # ---------------------------------------------------------------------------
 # Save / restore (plain dictionaries; SaveGame handles the file)
 # ---------------------------------------------------------------------------
