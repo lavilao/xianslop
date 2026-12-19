@@ -7,6 +7,8 @@ signal start_requested
 signal resume_requested
 signal title_requested
 signal restart_requested
+signal music_slider_changed(value: float)
+signal sfx_slider_changed(value: float)
 
 const IVORY := Color("#f4ead6")
 const GOLD := Color("#e9c47c")
@@ -49,6 +51,9 @@ var lbl_dlg_role: Label
 var lbl_dlg_line: Label
 var lbl_dlg_prompt: Label
 var lbl_dlg_cn: Label
+var music_slider: HSlider
+var sfx_slider: HSlider
+var _syncing_sliders := false
 var _dialogue_open := false
 var _dlg_portrait_panel: PanelContainer
 
@@ -362,6 +367,49 @@ func _overlay_root() -> CenterContainer:
 	return c
 
 
+func _audio_row(text: String, slider: HSlider) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	var l := _label(text, font_body, 16, SOFT)
+	l.custom_minimum_size = Vector2(150, 0)
+	row.add_child(l)
+	row.add_child(slider)
+	return row
+
+
+func _audio_slider(initial: float) -> HSlider:
+	var s := HSlider.new()
+	s.min_value = -24.0
+	s.max_value = 6.0
+	s.step = 1.0
+	s.value = initial
+	s.custom_minimum_size = Vector2(280, 24)
+	return s
+
+
+func _on_music_slider(value: float) -> void:
+	if not _syncing_sliders:
+		music_slider_changed.emit(value)
+
+
+func _on_sfx_slider(value: float) -> void:
+	if not _syncing_sliders:
+		sfx_slider_changed.emit(value)
+
+
+## Move the pause-menu volume sliders to the current trims (dB).
+func set_audio_values(music_db: float, sfx_db: float) -> void:
+	if music_slider == null or sfx_slider == null:
+		return
+	if absf(music_slider.value - music_db) < 0.01 and absf(sfx_slider.value - sfx_db) < 0.01:
+		return
+	_syncing_sliders = true
+	music_slider.value = clampf(music_db, -24.0, 6.0)
+	sfx_slider.value = clampf(sfx_db, -24.0, 6.0)
+	_syncing_sliders = false
+
+
 func _build_pause() -> void:
 	pause_root = _overlay_root()
 	var pc := PanelContainer.new()
@@ -373,6 +421,13 @@ func _build_pause() -> void:
 	pc.add_child(vb)
 	vb.add_child(_label("遁 · PAUSED", font_title, 42, IVORY, HORIZONTAL_ALIGNMENT_CENTER))
 	vb.add_child(_label("The world waits; the stream keeps flowing.", font_body, 16, SOFT, HORIZONTAL_ALIGNMENT_CENTER))
+	music_slider = _audio_slider(0.0)
+	music_slider.value_changed.connect(_on_music_slider)
+	vb.add_child(_audio_row("Music volume", music_slider))
+	sfx_slider = _audio_slider(0.0)
+	sfx_slider.value_changed.connect(_on_sfx_slider)
+	vb.add_child(_audio_row("Effects volume", sfx_slider))
+	vb.add_child(_label("Music and effects trims are kept with your pilgrimage.", font_body, 13, SOFT, HORIZONTAL_ALIGNMENT_CENTER))
 	var btn_resume := _button("Resume the walk   [Esc]", 22)
 	btn_resume.pressed.connect(func(): resume_requested.emit())
 	vb.add_child(btn_resume)
@@ -462,7 +517,9 @@ func set_has_save(has_save: bool) -> void:
 		title_prompt.text = "Click or press Enter to continue the pilgrimage" if has_save else "Click or press Enter to begin the pilgrimage"
 
 
-func update_hud(sim: SimState, delta: float, title_active: bool, paused: bool) -> void:
+func update_hud(sim: SimState, delta: float, title_active: bool, paused: bool, music_db := 1000.0, sfx_db := 1000.0) -> void:
+	if paused and music_db < 100.0:
+		set_audio_values(music_db, sfx_db if sfx_db < 100.0 else music_db)
 	title_root.visible = title_active
 	hud_root.visible = not title_active
 	pause_root.visible = paused

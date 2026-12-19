@@ -22,8 +22,22 @@ It is not an exhaustive asset-by-asset technical audit. Re-check the source befo
 > - reactive Xuan roadside skirmish at Z -62 (gather, clash, aftermath with banner and scorch,
 >   rest; 72 s loop) that notices and escalates when the pilgrim comes within 18 m, with the
 >   outcome changing from `fall` to `flee`;
-> - three dialogue figures (Shendao preacher at Z 507.7, Jade Sect sentinel at Z 262.1, astral
->   scholar at Z -312.5) with seal portrait, name, role and three dismissable lines each;
+> - seven dialogue figures across all five realms (Shendao preacher at Z 507.7, bell keeper at
+>   the Mortal bell ruin, Jade Sect sentinel at Z 262.1, drill instructor at the Spiritual drill
+>   pad, Yellow Springs boatman at the Xuan ferry, astral scholar at Z -312.5, empty-throne
+>   herald at the Divine throne ruin) with seal portrait, name, role and three dismissable lines
+>   each;
+> - two more open-pocket places beside the Wutong Grove: **Starfall Terrace** (Mortal, Z 360,
+>   east; procedural lost-observatory ruin with pillar avenue, standing stones, bronze gnomon,
+>   sealed bronze door, hidden star-shard hollow and leaning tower) and **Lantern Field** (Xuan,
+>   Z -208, west; still pool bridged over the chasm with registry gate, steles, mirror slab and
+>   30 drifting lanterns). Places are data-driven in `WorldData.PLACES`; the lost civilisation's
+>   identity, age and fate remain unresolved;
+> - serpentine Yunhe Long: 46 animated body segments with gold fins, procedural head, four
+>   clawed limbs and a pearl; a positional dragon call when it enters its crossing. The Wutong
+>   Fenghuang now nests for 12 s after landing, then preens before flying, in a built nest;
+> - Qilin's Rest: a ring of six jade stones beside the Qingyan Qilin's grazing ground, and a
+>   positional jade chime when the Qilin notices the pilgrim.
 > - five procedural realm ambience beds, five realm music loops, fourteen one-shots, M mute and
 >   music/effects volume keys;
 > - JSON save/continue persistence (autosave on relic, place, breakthrough, realm, pause,

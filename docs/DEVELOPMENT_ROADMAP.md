@@ -183,14 +183,14 @@ A task is complete only when:
 **Status:** The game has been rewritten in Godot 4.8 under `godot/`. The pilgrimage corridor,
 the five realms, the soul stream, the two sky-life cycles, relic shrines, updrafts, the Cloud-Top
 Palace landmark and the full movement/progression simulation are ported and covered by headless
-tests (335 checks). CC0 architecture, creature and prop models are integrated for the world's
+tests (781 checks). CC0 architecture, creature and prop models are integrated for the world's
 look. See `docs/GODOT_REWRITE.md` and `godot/README.md` for the exact status, and
 `godot/CREDITS.md` for model and font licences.
 
 The living world and audio pass is also implemented: all 15 stage pads carry their staged
 vignettes with figures and motion, roadside villagers, sect drill formations, ten duels and four
 soul-ferry boats are in place, the Fenghuang is a procedural vermilion firebird, and all audio
-is synthesised in code with an M mute toggle. The test suite now has 633 checks. See
+is synthesised in code with an M mute toggle. The test suite now has 781 checks. See
 `docs/GODOT_REWRITE.md`.
 
 The follow-up pass chosen by the user is implemented: save/continue persistence; five
@@ -208,6 +208,22 @@ shortcut warps with `warp_to_place` and keeps relics, places and stage; three ro
 approach; the Xuan skirmish notices and escalates when the pilgrim comes close and its outcome
 changes from `fall` to `flee`; and the Qingyan Qilin notices and flees from a close pilgrim.
 
+The creature / place / feel pass is also implemented: the Yunhe Long is now a serpentine body
+of 46 animated segments with gold fins, a procedural head and four clawed limbs; the Wutong
+Fenghuang nests and preens in a built nest between flights; the Qingyan Qilin grazes beside a
+ring of jade stones (Qilin's Rest) and a jade chime plays when it notices the pilgrim. Two more
+open pockets join the Wutong Grove: the Starfall Terrace, a lost mortal observatory east of the
+Mortal road (pillar avenue, seven standing stones with defaced guardians, bronze gnomon, sealed
+bronze door, hidden hollow with a star shard, leaning tower), and the Lantern Field, a still
+pool bridged over the Xuan chasm (rimmed pool, registry gate, steles, mirror slab, 30 soul
+lanterns). Places are now data-driven in `WorldData.PLACES`. The pilgrim gained swinging
+sleeved arms, a glide spread, landing squash and take-off stretch, with a small camera field of
+view kick. Audio gained 10 s music loops, an 8 s wonder layer triggered by discoveries, six new
+externals-free one-shots (16 total including a dragon call and Qilin chime), a positional 3D
+voice pool for those two calls, and Music/Effects volume sliders in the pause menu; cloud cover,
+sun, ambient light and fog now breathe slowly. Four more figures speak (seven in total across
+all five realms) and continuing a save no longer shows stale toasts.
+
 Still open after the rewrite: touch controls, dialogue for the remaining vignette figures,
-quests, a segment-animated serpentine dragon body, GPU performance measurements, richer
-skirmish or creature behaviours, and the wider expansion phases above.
+quests, interiors for the new pockets, GPU performance measurements, richer skirmish or
+creature behaviours, adaptive music per place, and the wider expansion phases above.

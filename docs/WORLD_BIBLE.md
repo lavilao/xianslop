@@ -201,10 +201,26 @@ These two creatures are implemented with deterministic behaviour (see docs/WORLD
 These placements are implementation choices, not final canon. Their wider ecology, relationships to sects and mortals, sound cues and migration are still open.
 
 **Godot additions (proposed content, implemented as deterministic scenery):**
+- **Yunhe Long** — now a serpentine body of 46 segments that follows its route in a travelling
+  wave with gold dorsal fins, a procedural jade head and four clawed limbs. Its route, timing
+  and crossing habit are unchanged; where it goes between crossings is still open.
+- **Wutong Fenghuang** — nests for 12 s after landing (head bowed, body low), preens, then flies.
+  Its nest is a built bowl with three eggs in the canopy.
 - **Qingyan Qilin (青岩麒麟)** — a third living creature on the Spiritual Mountain hillside east of
   the road (Z 152, 34 m east). It grazes for 40 s, then prances a 56 s loop with leaps; within
   24 m it notices the pilgrim (freezes, turns, raises its head) and within 15 m it flees before
-  calming. Its role in sect belief or omens is not yet canon.
+  calming. Its role in sect belief or omens is not yet canon. A ring of six jade stones,
+  **Qilin's Rest**, stands beside its grazing ground as a habitat landmark (implementation
+  choice, not canon).
+- **Starfall Terrace (坠星台)** — an open pocket east of the Mortal road at Z 360. Seven standing
+  stones ring a bronze gnomon on a stepped plinth; three guardian figures have their faces
+  chiselled away. A round bronze door with a seam and no handle is set in a low mound, a walled
+  hollow to the north holds a glowing star shard, and a leaning tower marks the place from the
+  road. The builders, their era and the purpose of the door are deliberately unresolved.
+- **Lantern Field (灯原)** — an open pocket west of the Xuan road at Z -208, on a floor bridged
+  over the chasm. A still dark pool is ringed by standing lantern poles and 30 drifting soul
+  lanterns, with a broken registry gate, five steles and a dark mirror slab. The ferrymen's
+  claim that each flame keeps one name is local belief, not established cosmology.
 - **Xuan roadside skirmish** — a two-adept clash beside the road at Z -62 (13 m west). It
   repeats a 72 s cycle: rest, gather, clash, aftermath (a fallen adept, a planted torn banner and
   a scorch mark remain until the next cycle). If the pilgrim comes within 18 m during gather or

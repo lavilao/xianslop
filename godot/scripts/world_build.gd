@@ -18,10 +18,12 @@ static func build(root: Node3D) -> Dictionary:
 	_build_spires(root)
 	_build_vegetation(root)
 	out["landmarks"] = _build_landmarks(root)
+	out["qilin_rest"] = (out["landmarks"] as Dictionary).get("qilin_rest", Vector3.ZERO)
 	_build_cloud_palace(root, out)
 	_build_shrines(root, out)
 	_build_updrafts(root, out)
 	_build_mist(root, out)
+	out["pocket_lanterns"] = _build_pockets(root)
 	return out
 
 
@@ -130,6 +132,10 @@ static func _skip_scatter(x: float, z: float, road_clear: float) -> bool:
 		return true
 	if WorldData.is_on_spur(x, z, 6.0):
 		return true
+	# Keep the open pockets clear so their own places read clearly.
+	for p in WorldData.OPEN_POCKETS:
+		if signf(x - cx) == float(p["side"]) and off < float(p["half_width"]) + 2.0 and absf(z - float(p["z"])) < float(p["z_half"]) + 2.0:
+			return true
 	var cp := WorldData.CLOUD_PALACE
 	if Vector2(x - float(cp["x"]), z - float(cp["z"])).length() < 44.0:
 		return true
@@ -528,7 +534,266 @@ static func _build_landmarks(root: Node3D) -> Dictionary:
 	var beacon := _make_beam(Vector3(WorldData.APEX_ALTAR_X, 165.0, WorldData.APEX_ALTAR_Z), 0.9, 170.0, Color("#fff0c0"), 0.5)
 	lm.add_child(beacon)
 
+	# Qilin's Rest: a quiet ring of jade stones on the Spiritual hillside where the
+	# Qingyan Qilin grazes. A landmark for its habitat, not an explained shrine.
+	var qdef: Dictionary = WorldData.get_sky_habitat("qingyan-qilin")
+	var qst: Dictionary = WorldData.qilin_state_at(qdef, 10.0)
+	var qbase := Vector3(float(qst["x"]), WorldData.ground_height_at(float(qst["x"]), float(qst["z"])), float(qst["z"]))
+	var qmk := MeshKit.new()
+	for k in 6:
+		var qa: float = float(k) / 6.0 * TAU + 0.5
+		var qx: float = qbase.x + cos(qa) * 7.0
+		var qz: float = qbase.z + sin(qa) * 7.0
+		var qy: float = WorldData.ground_height_at(qx, qz)
+		var qh: float = 1.1 + float((k * 3) % 4) * 0.35
+		qmk.box(Vector3(1.5, qh, 0.7), Color("#4f8f84").lerp(Color("#8fb9a4"), float(k % 3) * 0.25), Vector3(qx, qy + qh * 0.42, qz), Vector3(0.06 * (k - 2), -qa, 0.05 * (k % 3 - 1)))
+	qmk.torus(6.9, 0.16, Color("#bfe0c8"), Vector3(qbase.x, qbase.y + 0.1, qbase.z), Vector3.ZERO, 24, 4)
+	var qmi := MeshInstance3D.new()
+	qmi.name = "QilinRest"
+	qmi.mesh = qmk.commit()
+	qmi.material_override = MeshLib.colored_material()
+	qmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lm.add_child(qmi)
+	out["qilin_rest"] = qbase
+
 	return out
+
+
+# ---------------------------------------------------------------------------
+# Open pocket destinations: Starfall Terrace (Mortal) and Lantern Field (Xuan)
+# ---------------------------------------------------------------------------
+
+static func _pocket_mat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.88
+	m.metallic = 0.04
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+static func _pocket_glow_mat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(col.r * 1.3, col.g * 1.3, col.b * 1.3)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = 1.4
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+static func _add_pocket_mi(parent: Node3D, node_name: String, mk: MeshKit, mat: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	mi.mesh = mk.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+static func _lantern_node(col: Color, mat: StandardMaterial3D) -> MeshInstance3D:
+	var mk := MeshKit.new()
+	mk.octa(0.42, Color.WHITE, Vector3.ZERO, Vector3(0.85, 1.25, 0.85))
+	mk.cyl(0.1, 0.16, 0.16, Color(0.75, 0.75, 0.75), Vector3(0, 0.5, 0), Vector3.ZERO, 6)
+	mk.cyl(0.12, 0.08, 0.14, Color(0.6, 0.6, 0.6), Vector3(0, -0.52, 0), Vector3.ZERO, 6)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mk.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m: StandardMaterial3D = mat.duplicate() as StandardMaterial3D
+	m.albedo_color = Color(col.r * 1.3, col.g * 1.3, col.b * 1.3)
+	m.emission = col
+	mi.material_override = m
+	return mi
+
+
+static func _build_pockets(root: Node3D) -> Array:
+	var lanterns: Array = []
+	var mat := _pocket_mat(Color.WHITE)
+	var glow := _pocket_glow_mat(Color.WHITE)
+
+	# ---- Starfall Terrace: a lost mortal observatory east of the Mortal road ---
+	var c: Vector3 = WorldData.pocket_center("starfall-terrace")
+	var st := Node3D.new()
+	st.name = "StarfallTerrace"
+	st.position = Vector3(c.x, WorldData.ground_height_at(c.x, c.z), c.z)
+	root.add_child(st)
+	var stone := Color("#cfc4ab")
+	var warm := Color("#b39f7f")
+	var moss := Color("#7f9470")
+	var dark := Color("#5a5347")
+	var bronze := Color("#ad7a3e")
+	var gold := Color("#f4cc6a")
+	var mk := MeshKit.new()
+	# Broken approach avenue from the road (west, local -X).
+	for k in 8:
+		var ax: float = -46.0 + float(k) * 4.2
+		for s in [-1.0, 1.0]:
+			if (k + (0 if s < 0.0 else 1)) % 4 == 3:
+				continue
+			var hh: float = 2.0 + float((k * 7 + int(s) * 3) % 5) * 0.42
+			mk.box(Vector3(1.6, 0.4, 1.6), dark, Vector3(ax, 0.2, s * 4.8))
+			mk.cyl(0.42, 0.54, hh, stone.lerp(warm, 0.25 * float(k % 3)), Vector3(ax, 0.3 + hh * 0.5, s * 4.8), Vector3(0.05 * s, 0, 0.04 * float(k % 3 - 1)), 7)
+	# Ring of seven standing stones, one fallen, three with chiselled-away faces.
+	for k in 7:
+		var ang: float = float(k) / 7.0 * TAU + 0.25
+		var px: float = cos(ang) * 15.5
+		var pz: float = sin(ang) * 15.5
+		if k == 2:
+			mk.box(Vector3(2.2, 1.3, 7.6), stone.lerp(moss, 0.45), Vector3(px * 0.9, 0.55, pz * 0.9), Vector3(0.0, -ang + 0.6, 0.18))
+		else:
+			var hh2: float = 4.6 + float((k * 5) % 4) * 0.55
+			mk.box(Vector3(2.6, hh2, 1.5), stone.lerp(moss, 0.15 + 0.07 * float(k)), Vector3(px, hh2 * 0.5, pz), Vector3(0.04 * float(k - 3), -ang + PI * 0.5, 0.05 * float(k % 3 - 1)))
+			if k == 0 or k == 3 or k == 5:
+				var fx: float = px - cos(ang) * 0.95
+				var fz: float = pz - sin(ang) * 0.95
+				mk.box(Vector3(1.8, 0.5, 1.1), dark, Vector3(fx, hh2 + 0.2, fz), Vector3(0, -ang + PI * 0.5, 0))
+				mk.sphere(0.5, stone.lightened(0.1), Vector3(fx, hh2 + 0.78, fz), Vector3(0.85, 1.05, 0.85), 5, 8)
+	# Stepped circular plinth with a bronze gnomon and a star-chart floor.
+	mk.cyl(9.2, 9.9, 0.45, dark, Vector3(0, 0.22, 0), Vector3.ZERO, 28)
+	mk.cyl(7.0, 7.4, 0.5, stone, Vector3(0, 0.68, 0), Vector3.ZERO, 24)
+	mk.cyl(3.4, 3.6, 0.34, warm, Vector3(0, 1.06, 0), Vector3.ZERO, 20)
+	for s2 in [-1.0, 1.0]:
+		mk.box(Vector3(0.75, 2.5, 0.75), dark, Vector3(s2 * 2.3, 2.2, 0.0))
+	mk.torus(4.0, 0.24, bronze, Vector3(0, 5.3, 0), Vector3(1.05, 0.0, 0.25), 28, 6)
+	mk.torus(3.05, 0.15, bronze.lerp(gold, 0.5), Vector3(0, 5.3, 0), Vector3(0.35, 0.6, 1.2), 24, 5)
+	mk.box(Vector3(0.16, 4.8, 0.16), gold, Vector3(0, 5.7, 0), Vector3(0.5, 0.0, 0.35))
+	for k in 12:
+		var a2: float = float(k) * 0.61
+		var rr: float = 0.8 + float(k % 4) * 0.62
+		mk.octa(0.17, gold, Vector3(cos(a2) * rr, 1.27, sin(a2) * rr), Vector3(1.0, 0.5, 1.0))
+	# Sealed round bronze door set knee-deep in a stone mound: no handle, seam only.
+	mk.sphere(4.6, stone.lerp(moss, 0.28), Vector3(19.0, 0.4, 2.0), Vector3(1.0, 0.55, 1.15), 6, 12)
+	mk.box(Vector3(1.3, 4.7, 1.3), dark, Vector3(17.3, 2.25, -0.6))
+	mk.box(Vector3(1.3, 4.7, 1.3), dark, Vector3(17.3, 2.25, 4.6))
+	mk.box(Vector3(1.5, 1.2, 6.8), dark, Vector3(17.3, 4.8, 2.0))
+	mk.cyl(2.05, 2.05, 0.55, bronze, Vector3(17.3, 2.25, 2.0), Vector3(0, 0, PI * 0.5), 20)
+	# Hidden hollow to the north: low walls, steps and a star shard on an altar.
+	mk.box(Vector3(10.4, 0.3, 10.0), dark, Vector3(0, 0.12, -18.4))
+	mk.box(Vector3(10.4, 1.5, 0.9), stone.lerp(moss, 0.35), Vector3(0, 0.72, -23.3))
+	mk.box(Vector3(0.9, 1.3, 9.6), stone.lerp(moss, 0.3), Vector3(-4.8, 0.62, -18.4))
+	mk.box(Vector3(0.9, 1.3, 9.6), stone.lerp(moss, 0.3), Vector3(4.8, 0.62, -18.4))
+	for s3 in 3:
+		mk.box(Vector3(4.6 - float(s3) * 0.6, 0.24, 1.1), warm, Vector3(0, 0.14, -14.2 - float(s3) * 1.05))
+	mk.box(Vector3(2.3, 1.05, 1.3), stone, Vector3(0, 0.64, -19.7))
+	mk.box(Vector3(2.7, 0.28, 1.7), dark, Vector3(0, 1.28, -19.7))
+	# Leaning observatory tower: the far silhouette seen from the road.
+	mk.cyl(2.2, 3.3, 7.2, stone.lerp(warm, 0.2), Vector3(27.0, 3.4, -9.0), Vector3(0.03, 0.2, 0.07), 10)
+	mk.cyl(1.8, 2.3, 6.0, warm.lerp(stone, 0.45), Vector3(27.6, 9.5, -9.2), Vector3(0.05, 0.5, 0.11), 10)
+	mk.torus(2.1, 0.26, bronze, Vector3(28.1, 12.8, -9.4), Vector3(0.42, 0.0, 0.1), 14, 5)
+	mk.cyl(0.75, 1.45, 2.3, dark, Vector3(28.3, 14.0, -9.5), Vector3(0.12, 0, 0.13), 8)
+	# Fallen rubble around the ring.
+	for k in 9:
+		var ra: float = float(k) * 2.3
+		var rrad: float = 11.0 + float(k % 4) * 2.6
+		mk.box(Vector3(0.9 + 0.4 * float(k % 3), 0.5, 0.8), stone.lerp(dark, 0.45), Vector3(cos(ra) * rrad, 0.24, sin(ra) * rrad), Vector3(0.2 * float(k % 3 - 1), ra, 0.15))
+	_add_pocket_mi(st, "TerraceStone", mk, mat)
+	# Glow: star shard in the hollow, four ring braziers and the door's seam light.
+	var gk := MeshKit.new()
+	gk.octa(0.46, Color("#bff6ff"), Vector3(0, 2.25, -19.7), Vector3(0.8, 1.5, 0.8))
+	gk.octa(0.26, gold, Vector3(0, 2.75, -19.7), Vector3(0.8, 1.3, 0.8))
+	for k in 4:
+		var ga: float = float(k) / 4.0 * TAU + 0.7
+		gk.octa(0.3, Color("#ffc873"), Vector3(cos(ga) * 11.2, 3.4, sin(ga) * 11.2), Vector3(0.85, 1.35, 0.85))
+	gk.box(Vector3(0.08, 3.5, 0.14), Color("#ffe6a6"), Vector3(17.0, 2.25, 2.0))
+	_add_pocket_mi(st, "TerraceGlow", gk, glow)
+
+	# ---- Lantern Field: a lantern-lit still pool west of the Xuan road --------
+	var c2: Vector3 = WorldData.pocket_center("lantern-field")
+	var lf := Node3D.new()
+	lf.name = "LanternField"
+	lf.position = Vector3(c2.x, WorldData.ground_height_at(c2.x, c2.z), c2.z)
+	root.add_child(lf)
+	var xstone := Color("#716a96")
+	var xdark := Color("#3d375a")
+	var xrose := Color("#ff7fa2")
+	var xblue := Color("#8fb8ff")
+	var xviolet := Color("#c9a2ff")
+	var lmk := MeshKit.new()
+	# Rim of the still pool, causeway from the road (east, local +X), registry gate.
+	lmk.torus(13.2, 0.62, xdark, Vector3(0, 0.3, 0), Vector3.ZERO, 32, 6)
+	lmk.torus(14.0, 0.2, xstone.lightened(0.15), Vector3(0, 0.5, 0), Vector3.ZERO, 32, 5)
+	for k in 7:
+		var bx: float = 15.0 + float(k) * 2.6
+		lmk.box(Vector3(2.3, 0.34, 3.6), xstone.lerp(xdark, 0.35 + 0.12 * float(k % 2)), Vector3(bx, 0.17, sin(float(k) * 0.7) * 0.8))
+	for s4 in [-1.0, 1.0]:
+		var ph: float = 7.2 if s4 < 0.0 else 4.2
+		lmk.cyl(0.62, 0.78, ph, xdark, Vector3(33.0, ph * 0.5, s4 * 4.4), Vector3.ZERO, 8)
+		lmk.box(Vector3(0.9, 0.7, 0.9), xstone, Vector3(33.0, ph + 0.3, s4 * 4.4))
+	lmk.box(Vector3(1.5, 1.0, 11.4), xdark, Vector3(33.0, 7.75, 0.0), Vector3(0.0, 0.0, 0.08))
+	for k in 3:
+		lmk.box(Vector3(0.1, 1.9, 1.5), xrose if k == 1 else xviolet, Vector3(32.2, 6.4, -2.6 + float(k) * 2.6), Vector3(0.1, 0.0, 0.05))
+	# Registry steles around the far half, and a dark mirror slab at the west edge.
+	for k in 5:
+		var sa: float = PI * 0.55 + float(k) * 0.42
+		var sx: float = cos(sa) * 18.0
+		var sz: float = sin(sa) * 18.0
+		lmk.box(Vector3(1.3, 3.2 + float(k % 2) * 0.7, 0.5), xstone.lerp(xdark, 0.25), Vector3(sx, 1.6, sz), Vector3(0.04 * float(k - 2), -sa + PI * 0.5, 0.0))
+		lmk.octa(0.16, xblue, Vector3(sx, 2.2, sz), Vector3(0.8, 0.9, 0.8))
+	lmk.box(Vector3(1.1, 5.4, 2.9), Color("#151a30"), Vector3(-17.8, 2.75, 0.0), Vector3(0.0, 0.0, -0.05))
+	lmk.box(Vector3(1.3, 0.5, 3.3), xdark, Vector3(-17.8, 0.25, 0.0))
+	lmk.box(Vector3(0.16, 5.8, 0.3), xstone, Vector3(-17.6, 2.9, -1.6), Vector3(0.0, 0.0, -0.05))
+	lmk.box(Vector3(0.16, 5.8, 0.3), xstone, Vector3(-17.6, 2.9, 1.6), Vector3(0.0, 0.0, -0.05))
+	# Standing lantern poles ring the pool.
+	var glow_cols := [xrose, xblue, xviolet, Color("#ffd08a")]
+	for k in 18:
+		var la: float = float(k) / 18.0 * TAU + 0.2
+		var lrad: float = 16.6 + float(k % 3) * 1.5
+		var lx: float = cos(la) * lrad
+		var lz: float = sin(la) * lrad
+		var lh: float = 2.3 + float(k % 4) * 0.35
+		lmk.cyl(0.11, 0.16, lh, xdark, Vector3(lx, lh * 0.5, lz), Vector3(0, 0, 0.04 * float(k % 3 - 1)), 6)
+		lmk.box(Vector3(0.1, 0.1, 1.1), xdark, Vector3(lx, lh, lz), Vector3(0, la + PI * 0.5, 0))
+		lmk.cyl(0.2, 0.32, 0.24, xdark, Vector3(lx - cos(la) * 0.5, lh + 0.2, lz - sin(la) * 0.5), Vector3.ZERO, 6)
+	_add_pocket_mi(lf, "FieldStone", lmk, mat)
+	# Still pool surface: a dark mirror sheet with a faint inner glow.
+	var pool := MeshInstance3D.new()
+	pool.name = "StillPool"
+	var pool_mesh := CylinderMesh.new()
+	pool_mesh.top_radius = 12.7
+	pool_mesh.bottom_radius = 12.7
+	pool_mesh.height = 0.16
+	pool_mesh.radial_segments = 36
+	pool_mesh.rings = 1
+	pool.mesh = pool_mesh
+	var pool_mat := StandardMaterial3D.new()
+	pool_mat.albedo_color = Color("#141b36")
+	pool_mat.roughness = 0.1
+	pool_mat.metallic = 0.55
+	pool_mat.emission_enabled = true
+	pool_mat.emission = Color("#2b3a72")
+	pool_mat.emission_energy_multiplier = 0.55
+	pool.material_override = pool_mat
+	pool.position = Vector3(0, 0.14, 0)
+	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lf.add_child(pool)
+	var gmk := MeshKit.new()
+	gmk.torus(12.3, 0.12, Color("#9fb4ff"), Vector3(0, 0.26, 0), Vector3.ZERO, 36, 4)
+	gmk.octa(0.4, xblue, Vector3(-17.5, 1.6, 0.0), Vector3(0.7, 1.4, 0.7))
+	_add_pocket_mi(lf, "FieldGlow", gmk, glow)
+	# Standing lantern lights.
+	for k in 18:
+		var la2: float = float(k) / 18.0 * TAU + 0.2
+		var lrad2: float = 16.6 + float(k % 3) * 1.5
+		var lh2: float = 2.3 + float(k % 4) * 0.35
+		var col: Color = glow_cols[k % 4]
+		var ln := _lantern_node(col, glow)
+		ln.position = Vector3(cos(la2) * lrad2 - cos(la2) * 0.5, lh2 - 0.15, sin(la2) * lrad2 - sin(la2) * 0.5)
+		lf.add_child(ln)
+		lanterns.append({"node": ln, "base": ln.position, "phase": float(k) * 1.7, "drift": 0.06, "bob": 0.12, "speed": 0.9})
+	# Floating soul lanterns drifting over the pool.
+	for k in 12:
+		var fa: float = float(k) * 2.4
+		var fr: float = 2.0 + float((k * 5) % 9)
+		var fy: float = 0.9 + float((k * 3) % 5) * 0.55
+		var fn := _lantern_node(glow_cols[k % 4].lerp(Color("#fff0d0"), 0.25), glow)
+		fn.position = Vector3(cos(fa) * fr, fy, sin(fa) * fr)
+		fn.scale = Vector3.ONE * (0.8 + 0.12 * float(k % 3))
+		lf.add_child(fn)
+		lanterns.append({"node": fn, "base": fn.position, "phase": float(k) * 2.1, "drift": 1.1, "bob": 0.45, "speed": 0.45})
+	return lanterns
 
 
 # ---------------------------------------------------------------------------

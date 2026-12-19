@@ -286,17 +286,19 @@ func step(input: Dictionary, raw_dt: float) -> Array:
 				"relic_title": relic["title"], "relic_inscription": relic["inscription"]})
 			break
 
-	# Place discovery: the Wutong Grove roost off the Mortal road.
-	if not visited_places.has("wutong-grove"):
-		var grove: Vector3 = WorldData.fenghuang_grove_center()
-		if Vector2(x - grove.x, z - grove.z).length() <= WorldData.GROVE_DISCOVERY_RADIUS:
-			visited_places.append("wutong-grove")
+	# Place discovery: named destinations off the road (grove, terrace, lantern field).
+	for place in WorldData.PLACES:
+		var pid: String = place["id"]
+		if visited_places.has(pid):
+			continue
+		if Vector2(x - float(place["x"]), z - float(place["z"])).length() <= float(place["radius"]):
+			visited_places.append(pid)
 			active_place_toast = {
-				"id": "wutong-grove", "title": "Wutong Grove", "chinese": "梧桐林",
-				"inscription": "The old grove the valley folk leave uncut. The firebird roosts here, and no axe has touched these trees in living memory.",
-				"timer": 6.5,
+				"id": pid, "title": place["title"], "chinese": place["chinese"],
+				"inscription": place["inscription"], "timer": 6.5,
 			}
-			events.append({"type": "place", "place_id": "wutong-grove"})
+			events.append({"type": "place", "place_id": pid})
+			break
 
 	# Realm transition
 	var new_realm := WorldData.get_realm_index_at_z(z)
@@ -399,6 +401,10 @@ static func from_save_dict(data: Dictionary, start_phase: String) -> SimState:
 	s.scarf_segments = maxi(5, int(data.get("scarf_segments", 5)))
 	s.elapsed_seconds = maxf(0.0, float(data.get("elapsed_seconds", 0.0)))
 	s.ascended_divine = bool(data.get("ascended_divine", false))
+	# A continued pilgrimage starts clean: no stale toast from an earlier session.
+	s.active_relic_toast = null
+	s.active_place_toast = null
+	s.active_realm_banner = null
 	if s.ascended_divine:
 		s.phase = "gameover"
 	return s

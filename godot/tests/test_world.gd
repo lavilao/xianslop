@@ -28,8 +28,11 @@ func _initialize() -> void:
 	test_soul_stream()
 	test_cloud_palace()
 	test_sky_life()
+	test_dragon_body()
 	test_simulation()
+	test_pilgrim_feel()
 	test_open_pocket()
+	test_new_places()
 	test_warp_keeps_progress()
 	test_dialogue()
 	test_realm_life()
@@ -634,7 +637,7 @@ func test_warp_keeps_progress() -> void:
 
 
 func test_dialogue() -> void:
-	check(Dialogue.SPOTS.size() == 3, "three dialogue figures are defined")
+	check(Dialogue.SPOTS.size() == 7, "seven dialogue figures are defined")
 	var ids: Array = []
 	var pads: Array = []
 	for d in Dialogue.SPOTS:
@@ -645,20 +648,27 @@ func test_dialogue() -> void:
 		for line in d["lines"]:
 			check(String(line).length() > 20, "dialogue %s line is real text" % d["id"])
 		check(Color(String(d["color"])).a > 0.9, "dialogue %s has an opaque colour" % d["id"])
-	check(pads[0] != pads[1] and pads[1] != pads[2] and pads[0] != pads[2], "dialogue figures stand at different places")
+	var pads_unique := true
+	for i in pads.size():
+		for j in range(i + 1, pads.size()):
+			if pads[i] == pads[j]:
+				pads_unique = false
+	check(pads_unique, "dialogue figures stand at different places")
 	check(not Dialogue.get_spot("shendao-preacher").is_empty() and Dialogue.get_spot("nobody").is_empty(), "dialogue lookup works")
 	var rl := RealmLife.new()
 	get_root().add_child(rl)
 	rl.setup()
 	var spots: Array = rl.dialogue_spots()
-	check(spots.size() == 3, "three dialogue spots placed in the world")
-	var realms: Array = []
+	check(spots.size() == 7, "seven dialogue spots placed in the world")
+	var realms_seen: Array = []
 	for sp in spots:
-		realms.append(WorldData.get_realm_index_at_z(float(sp["z"])))
+		var ri := WorldData.get_realm_index_at_z(float(sp["z"]))
+		if not realms_seen.has(ri):
+			realms_seen.append(ri)
 		var near: Dictionary = rl.dialogue_spot_near(Vector3(float(sp["x"]) + 2.0, float(sp["y"]), float(sp["z"])), 4.8)
 		check(not near.is_empty() and near["id"] == sp["id"], "dialogue spot %s is found when the pilgrim is close" % sp["id"])
 		check(rl.dialogue_spot_near(Vector3(float(sp["x"]) + 20.0, float(sp["y"]), float(sp["z"])), 4.8).is_empty(), "dialogue spot %s is not found from afar" % sp["id"])
-	check(realms[0] != realms[1] and realms[1] != realms[2], "dialogue figures live in different realms")
+	check(realms_seen.size() == 5, "dialogue figures live in all five realms (%s)" % str(realms_seen))
 	get_root().remove_child(rl)
 	rl.free()
 
@@ -696,6 +706,11 @@ func test_persistence() -> void:
 	win.ascended_divine = true
 	var w2 := SimState.from_save_dict(win.to_save_dict(), "playing")
 	check(w2.ascended_divine and w2.phase == "gameover", "ascended save restores to the end screen")
+	# A continued run starts without stale toast overlays.
+	s.active_relic_toast = {"title": "Old", "inscription": "Old", "timer": 3.0}
+	s.active_place_toast = {"title": "Old", "inscription": "Old", "timer": 3.0}
+	var clean := SimState.from_save_dict(s.to_save_dict(), "playing")
+	check(clean.active_relic_toast == null and clean.active_place_toast == null and clean.active_realm_banner == null, "continue clears stale relic and place toasts")
 	# Audio settings are saved alongside progress.
 	check(SaveGame.save_to(path, s, {"music_gain": 6.0, "sfx_gain": -3.0, "muted": true}), "save writes audio settings")
 	var with_settings: Dictionary = SaveGame.load_from(path)
@@ -749,8 +764,19 @@ func test_audio() -> void:
 				mdistinct = false
 		check(mdistinct, "music %d differs from earlier realms" % i)
 		music_first.append(mu[2000])
+	# Wonder layer: 8 s looping chime pad.
+	var wnd: PackedFloat32Array = AudioSynth.wonder()
+	check(wnd.size() == int(AudioSynth.WONDER_LOOP_SECONDS * AudioSynth.RATE), "wonder layer length")
+	var wpeak := 0.0
+	var wenergy := 0.0
+	for k in range(0, wnd.size(), 7):
+		wpeak = maxf(wpeak, absf(wnd[k]))
+		wenergy += wnd[k] * wnd[k]
+	check(wpeak > 0.2 and wpeak <= 1.0, "wonder layer level (%.2f)" % wpeak)
+	check(wenergy > 0.5, "wonder layer not silent")
+	check(absf(wnd[wnd.size() - 1] - wnd[0]) < 0.3, "wonder layer loops without a click (%.3f)" % absf(wnd[wnd.size() - 1] - wnd[0]))
 	# Event one-shots.
-	check(AudioDirector.SFX_NAMES.size() == 14, "fourteen event sounds defined")
+	check(AudioDirector.SFX_NAMES.size() == 16, "sixteen event sounds defined")
 	for nm in AudioDirector.SFX_NAMES:
 		var buf: PackedFloat32Array = AudioSynth.sfx(String(nm))
 		var dur := float(buf.size()) / float(AudioSynth.RATE)
@@ -786,8 +812,201 @@ func test_audio() -> void:
 	ad.adjust_sfx(-3.0)
 	check_near(ad.music_gain, -6.0, 0.001, "music volume trim")
 	check_near(ad.sfx_gain, -3.0, 0.001, "effects volume trim")
+	ad.set_music_gain(-12.0)
+	ad.set_sfx_gain(-9.0)
+	check_near(ad.music_gain, -12.0, 0.001, "music slider sets the trim")
+	check_near(ad.sfx_gain, -9.0, 0.001, "effects slider sets the trim")
+	# Positional one-shots and the wonder layer.
+	ad.play_at("dragon_call", Vector3(3.0, 40.0, 100.0), 0.0)
+	check(String(ad.debug().get("last_positional", "")) == "dragon_call", "positional one-shot plays at a world position")
+	ad.trigger_wonder(2.0)
+	for i in 30:
+		ad.update(0.05, WorldData.get_realm_blend_at_z(400.0), false, false)
+	var wdbg: Dictionary = ad.debug()
+	check(float(wdbg.get("wonder_db", -80.0)) > -40.0, "wonder layer swells in after a discovery (%.1f dB)" % float(wdbg.get("wonder_db", -80.0)))
+	check(float(wdbg.get("wonder_timer", 0.0)) > 0.0, "wonder layer timer is running")
 	get_root().remove_child(ad)
 	ad.free()
+
+
+func test_dragon_body() -> void:
+	var def: Dictionary = WorldData.get_sky_habitat("yunhe-long")
+	var n: int = int(def["segments"])
+	check(n == 46, "dragon body has 46 segments")
+	var p_head: Vector3 = WorldData.long_body_point(def, 0.5, 0, 12.0)
+	var p_next: Vector3 = WorldData.long_body_point(def, 0.5, 1, 12.0)
+	var route: Vector3 = WorldData.long_route_point(def, 0.5)
+	check(p_head.distance_to(route) < 2.0, "dragon head rides the route (%.2f m off)" % p_head.distance_to(route))
+	check(p_head.distance_to(p_next) < float(def["segment_spacing"]) * 1.6 and p_head.distance_to(p_next) > 0.6, "dragon segments sit about one spacing apart (%.2f)" % p_head.distance_to(p_next))
+	var p_mid_a: Vector3 = WorldData.long_body_point(def, 0.5, 22, 0.0)
+	var p_mid_b: Vector3 = WorldData.long_body_point(def, 0.5, 22, 1.0)
+	check(p_mid_a.distance_to(p_mid_b) > 1.0, "dragon body snakes over time at a fixed route point (%.2f m)" % p_mid_a.distance_to(p_mid_b))
+	var p_head_b: Vector3 = WorldData.long_body_point(def, 0.5, 0, 1.0)
+	check(p_head.distance_to(p_head_b) < 1.5, "dragon head stays steady while the body sways")
+	var prev: Vector3 = WorldData.long_body_point(def, 0.5, 0, 12.0)
+	var span := 0.0
+	for i in range(1, n):
+		var cur: Vector3 = WorldData.long_body_point(def, 0.5, i, 12.0)
+		span += prev.distance_to(cur)
+		prev = cur
+	check(span > 55.0 and span < 110.0, "dragon body spans about 72 m along its serpentine path (%.1f m)" % span)
+	var p_tail: Vector3 = WorldData.long_body_point(def, 0.5, n - 1, 12.0)
+	check(p_tail.z > p_head.z, "dragon tail trails behind the head")
+	# Built dragon: segments, fins, head and limbs, culled when far.
+	var sky := SkyLife.new()
+	get_root().add_child(sky)
+	sky.setup()
+	check(sky.dragon_body_mm != null and sky.dragon_body_mm.instance_count == n, "procedural dragon MultiMesh has one segment per body point")
+	check(sky.dragon_head != null and sky.dragon_limbs.size() == 4, "dragon has a head and four clawed limbs")
+	check(sky.fenghuang_nest != null, "fenghuang nest is built in the canopy")
+	sky.update(33.0, 150.0, Vector3.ZERO)
+	check(sky.dragon_holder.visible, "dragon visible mid-crossing")
+	var head_w: Vector3 = WorldData.long_body_point(def, 0.5, 0, 33.0)
+	check(sky.dragon_segment_position(0).distance_to(head_w) < 0.05, "dragon segment 0 follows the head route point")
+	check(sky.dragon_segment_position(20).distance_to(head_w) > 12.0, "dragon body trails far behind its head")
+	check(sky.dragon_head.position.distance_to(head_w) < 4.0, "dragon head mesh sits just ahead of the body")
+	sky.update(100.0, 150.0, Vector3.ZERO)
+	check(not sky.dragon_holder.visible, "dragon hidden between crossings")
+	# Fenghuang nesting and preening phases.
+	var fh: Dictionary = WorldData.get_sky_habitat("wutong-fenghuang")
+	var flight_end: float = float(fh["perched_seconds"]) + float(fh["flight_seconds"])
+	check(WorldData.fenghuang_phase_at(fh, flight_end + 2.0) == "nesting", "fenghuang nests just after landing")
+	check(WorldData.fenghuang_phase_at(fh, 100.0) == "preening", "fenghuang preens before its next flight")
+	check(WorldData.fenghuang_phase_at(fh, float(fh["perched_seconds"]) + 10.0) == "flying", "fenghuang phase is flying mid-loop")
+	sky.update(flight_end + 3.0, 430.0, Vector3.ZERO)
+	check(sky.fenghuang_state() == "nesting", "fenghuang settles into the nest")
+	var nest_y: float = sky.fenghuang_body.position.y
+	var nest_head: float = sky.fenghuang_head.rotation.x
+	sky.update(100.0, 430.0, Vector3.ZERO)
+	check(sky.fenghuang_state() == "preening", "fenghuang preens on the perch")
+	check(sky.fenghuang_body.position.y > nest_y + 0.3, "nesting bird sits lower than a preening bird")
+	check(nest_head > 0.4 and sky.fenghuang_head.rotation.x < 0.4, "nesting bird bows its head over the nest")
+	check(sky.fenghuang_nest.visible, "nest stays visible in the grove")
+	get_root().remove_child(sky)
+	sky.free()
+
+
+func test_pilgrim_feel() -> void:
+	var pil := Pilgrim.new()
+	get_root().add_child(pil)
+	pil.setup()
+	check(pil.body != null and pil.arm_l != null and pil.arm_r != null, "pilgrim has a body and two sleeved arms")
+	check(pil.scarf_mi != null, "pilgrim keeps the luminous scarf")
+	var cam := Vector3(0.0, 6.0, 560.0)
+	# Walking: arms swing back and forth.
+	var s := SimState.new("playing", 0, 545.0)
+	var min_arm := 100.0
+	var max_arm := -100.0
+	for i in 60:
+		s.step({"forward": true, "camera_yaw": 0.0}, 1.0 / 60.0)
+		pil.update_pilgrim(s, 1.0 / 60.0, float(i) / 60.0, cam)
+		var ax: float = pil.arm_l.rotation.x
+		min_arm = minf(min_arm, ax)
+		max_arm = maxf(max_arm, ax)
+	check(max_arm - min_arm > 0.25, "arms swing while walking (range %.2f rad)" % (max_arm - min_arm))
+	# Gliding: arms spread wide and sweep back.
+	var s2 := SimState.new("playing", 0, 545.0)
+	s2.step({"jump_pressed": true, "jump_held": true, "camera_yaw": 0.0}, 1.0 / 60.0)
+	for i in 34:
+		s2.step({"jump_held": true, "camera_yaw": 0.0}, 1.0 / 60.0)
+	check(s2.gliding, "sim enters Qi Glide for the pose check")
+	for i in 30:
+		pil.update_pilgrim(s2, 0.05, 2.0 + float(i) * 0.05, cam)
+	var gp: Dictionary = pil.pose()
+	check(float(gp["spread"]) > 0.9, "arms spread wide in Qi Glide (%.2f)" % float(gp["spread"]))
+	check(float(gp["arm_l_z"]) < -0.9 and float(gp["arm_r_z"]) > 0.9, "sleeves rise outward in Qi Glide")
+	check(float(gp["arm_l_x"]) < -0.2, "arms sweep back in Qi Glide")
+	# Jump then fall: landing squashes the body.
+	var s3 := SimState.new("playing", 0, 545.0)
+	s3.step({"jump_pressed": true, "jump_held": true, "camera_yaw": 0.0}, 1.0 / 60.0)
+	pil.update_pilgrim(s3, 1.0 / 60.0, 3.0, cam)
+	var landed_pose: Dictionary = {}
+	for i in 240:
+		var was_grounded: bool = s3.grounded
+		s3.step({"jump_held": false, "camera_yaw": 0.0}, 1.0 / 60.0)
+		pil.update_pilgrim(s3, 1.0 / 60.0, 3.0 + float(i) / 60.0, cam)
+		if s3.grounded and not was_grounded:
+			landed_pose = pil.pose()
+			break
+	check(not landed_pose.is_empty(), "pilgrim lands after the jump")
+	if not landed_pose.is_empty():
+		check(float(landed_pose["squash"]) > 0.1, "landing squashes the body (%.2f)" % float(landed_pose["squash"]))
+		check(float(landed_pose["body_scale_y"]) < 0.98, "body compresses on landing (%.2f)" % float(landed_pose["body_scale_y"]))
+	for i in 40:
+		pil.update_pilgrim(s3, 0.05, 8.0, cam)
+	check(float(pil.pose()["squash"]) < 0.02, "landing squash relaxes again")
+	get_root().remove_child(pil)
+	pil.free()
+
+
+func test_new_places() -> void:
+	check(WorldData.OPEN_POCKETS.size() == 3, "three open pockets defined")
+	check(WorldData.PLACES.size() == 3, "three named places defined")
+	check(not WorldData.get_place("wutong-grove").is_empty() and not WorldData.get_place("starfall-terrace").is_empty() and not WorldData.get_place("lantern-field").is_empty(), "places are looked up by id")
+	var grove: Vector3 = WorldData.fenghuang_grove_center()
+	var grove_place: Dictionary = WorldData.get_place("wutong-grove")
+	check_near(float(grove_place["x"]), grove.x, 0.5, "grove place sits at the grove")
+	check_near(float(grove_place["z"]), grove.z, 0.5, "grove place z")
+	# Starfall Terrace: east pocket in Mortal Valley, flat floor.
+	var st: Dictionary = WorldData.get_place("starfall-terrace")
+	var stz: float = float(st["z"])
+	check(stz > 280.0 and stz < 560.0, "starfall terrace lies in Mortal Valley")
+	check(WorldData.corridor_limit(stz, 1.0) >= 70.0, "starfall terrace opens the east side")
+	check_near(WorldData.corridor_limit(stz, -1.0), 44.0, 0.001, "west side stays the normal corridor at the terrace")
+	var floor_a: float = WorldData.ground_height_at(float(st["x"]) - 8.0, stz - 6.0)
+	var floor_b: float = WorldData.ground_height_at(float(st["x"]) + 8.0, stz + 6.0)
+	var base: float = WorldData.base_elevation_at_z(stz)
+	check(absf(floor_a - floor_b) < 2.5, "terrace floor is gentle across the ruin (%.2f m)" % absf(floor_a - floor_b))
+	check(floor_a - base < 9.0, "terrace floor stays near road level (%.1f m up)" % (floor_a - base))
+	# Lantern Field: west pocket in Xuan Abyss, bridged over the chasm.
+	var lf: Dictionary = WorldData.get_place("lantern-field")
+	var lfz: float = float(lf["z"])
+	check(lfz < -4.0 and lfz > -276.0, "lantern field lies in Xuan Abyss")
+	check(WorldData.corridor_limit(lfz, -1.0) >= 62.0, "lantern field opens the west side")
+	check_near(WorldData.corridor_limit(lfz, 1.0), 44.0, 0.001, "east side stays the normal corridor at the field")
+	var lf_ground: float = WorldData.ground_height_at(float(lf["x"]), lfz)
+	var lf_base: float = WorldData.base_elevation_at_z(lfz)
+	check(absf(lf_ground - lf_base) < 6.0, "lantern field floor bridges the chasm (%.1f m from road level)" % absf(lf_ground - lf_base))
+	var chasm: float = WorldData.ground_height_at(WorldData.path_center_x(-120.0) - 40.0, -120.0)
+	check(WorldData.base_elevation_at_z(-120.0) - chasm > 15.0, "Xuan chasm is still open away from the field")
+	# Places are clear of the stage pads.
+	for place in WorldData.PLACES:
+		for pad in WorldData.STAGE_PADS:
+			check(Vector2(float(place["x"]) - float(pad["x"]), float(place["z"]) - float(pad["z"])).length() > 25.0, "place %s clear of stage pad z=%.1f" % [place["id"], float(pad["z"])])
+	# Walking into each new place fires its discovery and toast.
+	var s := SimState.new("playing", 0, stz)
+	s.x = float(st["x"]) - 6.0
+	s.y = WorldData.ground_height_at(s.x, s.z)
+	var evs: Array = s.step({}, 0.05)
+	var got := false
+	for ev in evs:
+		if ev["type"] == "place" and ev["place_id"] == "starfall-terrace":
+			got = true
+	check(got, "reaching Starfall Terrace fires the place discovery")
+	check(s.visited_places.has("starfall-terrace") and s.active_place_toast != null and String(s.active_place_toast["title"]) == "Starfall Terrace", "Starfall Terrace toast is shown")
+	var s2 := SimState.new("playing", 2, lfz)
+	s2.x = float(lf["x"]) + 4.0
+	s2.y = WorldData.ground_height_at(s2.x, s2.z)
+	var evs2: Array = s2.step({}, 0.05)
+	var got2 := false
+	for ev in evs2:
+		if ev["type"] == "place" and ev["place_id"] == "lantern-field":
+			got2 = true
+	check(got2, "reaching Lantern Field fires the place discovery")
+	check(s2.visited_places.has("lantern-field") and s2.active_place_toast != null and String(s2.active_place_toast["title"]) == "Lantern Field", "Lantern Field toast is shown")
+	var evs3: Array = s2.step({}, 0.05)
+	var again := false
+	for ev in evs3:
+		if ev["type"] == "place":
+			again = true
+	check(not again, "a discovered place does not fire twice")
+	# Pocket scenery is built into the world with animated lanterns.
+	var wroot := Node3D.new()
+	get_root().add_child(wroot)
+	var wb := WorldBuild.build(wroot)
+	check((wb.get("pocket_lanterns", []) as Array).size() >= 20, "lantern field builds drifting soul lanterns (%d)" % (wb.get("pocket_lanterns", []) as Array).size())
+	check(wb.has("qilin_rest"), "Qilin's Rest stones are placed on the hillside")
+	check(wroot.get_node_or_null("StarfallTerrace") != null and wroot.get_node_or_null("LanternField") != null, "both pocket destinations are built in the world")
 
 
 func test_models() -> void:

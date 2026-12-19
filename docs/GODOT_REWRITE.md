@@ -20,13 +20,18 @@ reference; the Godot project is the rewrite requested by the user.
 - **Soul stream** (`godot/scripts/soul_stream.gd`): Catmull-Rom spline through the waypoints,
   glowing ribbon tube, 620 stream motes + 150 ambient motes + 160 pooled burst motes in one
   MultiMesh, expanding pulse ring, realm-coloured.
-- **Sky life** (`godot/scripts/sky_life.gd`): Yunhe Long celestial dragon (CC0 dragon model, 72 m,
-  rides the 150 s / 66 s aerial cycle with cloud-sea fade and a drifting pearl), Wutong Fenghuang
-  (procedural vermilion-and-gold firebird: crested head, two nine-feather wing fans that fold when
-  perched and flap in flight, six tail plumes with gold eyes; 104 s perch/flight cycle), three
-  spirit cranes, three underworld spirit koi, two astral koi, eighteen drifting wish lanterns.
-  All motion is deterministic from elapsed time; visibility culling by viewer Z; nothing reacts
-  to the player.
+- **Sky life** (`godot/scripts/sky_life.gd`): Yunhe Long celestial dragon is now a serpentine
+  body of 46 MultiMesh segments with gold dorsal fins that follow its route in a travelling wave
+  (`WorldData.long_body_point`), led by a procedural jade head (antlers, whiskers, gold eyes,
+  flame mane) and four clawed limbs that paddle as the body passes, with the drifting pearl. It
+  rides the 150 s / 66 s aerial cycle with cloud-sea fade and a positional dragon call when it
+  enters the crossing. Wutong Fenghuang (procedural vermilion-and-gold firebird: crested head,
+  two nine-feather wing fans, six tail plumes with gold eyes) has a 104 s cycle and three
+  activities: it nests (bows over a built nest, sits low, still tail) for 12 s after landing,
+  then preens (head sweeps the shoulder feathers) before flying. Three spirit cranes, three
+  underworld spirit koi, two astral koi and eighteen drifting wish lanterns complete the sky.
+  Motion is deterministic from elapsed time with visibility culling by viewer Z; only the Qilin
+  reacts to the pilgrim (see below).
 - **Living world** (`godot/scripts/realm_life.gd`, port of `src/game/realmLife.ts` and the
   roadside parts of `src/game/livingWorld.ts`):
   - **Figure meshes** (`_figure_mesh`) now carry a crossed collar, hanging sleeves with hands, a
@@ -61,16 +66,22 @@ reference; the Godot project is the rewrite requested by the user.
   - Five 4-second looping ambience beds, one per realm, cross-faded by the same realm blend that
     drives the atmosphere: Mortal warm wind with a low drone, Spiritual bamboo wind with airy
     chimes, Xuan hollow abyss moan, Immortal shimmering high pad, Divine choir-like pad.
-  - Five 6-second looping **music** pieces, one per realm (a sparse pentatonic bell melody over a
-    soft drone, seeded per realm), cross-faded by the same blend at -21 dB and ducked on the title.
-    The `[` and `]` keys trim music by 3 dB per press; `-` and `=` trim effects. Trims and the
-    mute flag are saved with the pilgrimage and restored on continue.
+  - Five 10-second looping **music** pieces, one per realm (a pentatonic bell melody with a
+    low answering bell every fifth step over a soft drone, seeded per realm), cross-faded by the
+    same blend at -21 dB and ducked on the title. The `[` and `]` keys trim music by 3 dB per
+    press; `-` and `=` trim effects, and the pause menu now has Music and Effects volume sliders.
+    Trims and the mute flag are saved with the pilgrimage and restored on continue.
+  - An 8-second **wonder layer** (high chimes over a soft fifth drone) swells in for 8-10 s on a
+    relic, place discovery, breakthrough or realm crossing.
+  - A pool of four **positional** `AudioStreamPlayer3D` voices plays the dragon call and the Qilin
+    chime from their world positions; the other one-shots stay non-positional.
   - Event sounds triggered from the actual pilgrim events: footsteps (from stride distance while
     grounded, alternating pitch), jump, land, Wind Step dash, Spirit Pulse, relic discovery chime,
     place discovery chime ("place"), breakthrough swell, realm gong, updraft whoosh, Qi Glide
     wind loop (while gliding), the Fenghuang's rising call when it leaves its perch within view
     ("fenghuang_call"), the bronze gong when the Xuan skirmish begins nearby ("event_start") and
-    the ascension hymn at the Apex Altar. Fourteen one-shots in total.
+    the ascension hymn at the Apex Altar, the dragon call when Yunhe Long enters its crossing and
+    the Qilin chime when it notices the pilgrim. Sixteen one-shots in total.
   - Mixed quietly: ambience at -16 dB (ducked 5 dB on the title screen), one-shots between -11 dB
     (footsteps) and 0 dB (breakthrough, victory).
   - `M` toggles mute on the Master bus and the HUD shows "Sound muted · press M to unmute".
@@ -78,18 +89,33 @@ reference; the Godot project is the rewrite requested by the user.
   with realm-blended vertex colours; MultiMesh karst spires, far peaks, rocks, floating-void
   islands and five kinds of procedural tree; custom sky shader (gradient, sun, painted cloud
   decks, stars, celestial nebula); valley mist sheet; per-realm fog, ambient, sun colour and
-  elevation blended across 38 m transition bands; glow, ACES tonemapping and grading.
-- **Hybrid open pocket and place discovery**: `WorldData.OPEN_POCKETS` widens the 44 m corridor
-  on the west side of Mortal Valley around Z 430 (to 64 m) so the pilgrim can leave the road and
-  walk into the Wutong Grove. Reaching it fires a "place" event, a "Wutong Grove" toast and
-  records `visited_places` in the simulation. It is discovered once per pilgrimage.
+  elevation blended across 38 m transition bands; glow, ACES tonemapping and grading. Cloud
+  cover, sun energy, ambient light and fog density now breathe slowly (about a 2-3 minute
+  cycle) so the long walk never looks frozen.
+- **Open pockets and place discovery**: `WorldData.OPEN_POCKETS` now holds three pockets where
+  the pilgrim leaves the 44 m corridor: the **Wutong Grove** (Mortal, Z 430, west, to 64 m), the
+  **Starfall Terrace** (Mortal, Z 360, east, to 80 m) and the **Lantern Field** (Xuan Abyss,
+  Z -208, west, to 72 m; a flat floor bridges the chasm there). The two new pockets blend the
+  hillside or chasm into a gentle floor and are kept clear of scatter trees and spires. Their
+  scenery is procedural in `world_build.gd` (`_build_pockets`): Starfall Terrace has a broken
+  pillar avenue, seven standing stones (one fallen, three with chiselled-away guardian faces), a
+  stepped plinth with a bronze armillary gnomon and gold star chart, a sealed round bronze door
+  with a seam and no handle, a walled hollow with a glowing star shard, and a leaning observatory
+  tower as the far silhouette; Lantern Field has a dark still pool with a stone rim and causeway,
+  a broken registry gate with rose and violet banners, five registry steles, a dark mirror slab,
+  18 standing lantern poles and 12 floating soul lanterns that drift and bob. Places are listed
+  in `WorldData.PLACES` (id, title, Chinese title, inscription, position, radius); reaching one
+  fires a "place" event, a toast and records `visited_places` once per pilgrimage.
+- **Qilin's Rest**: a ring of six jade stones on the Spiritual hillside beside the Qingyan
+  Qilin's grazing ground (a habitat landmark, not an explained shrine).
 - **Sky life (third creature)**: a procedural Qingyan Qilin (jade scales, antlers, flame mane,
   four legs, plume tail) built in `sky_life.gd` from `WorldData.qilin_state_at`: it grazes with
   its head lowered for 40 s, then prances a 56 s loop with leaps on the Spiritual hillside east
   of the road (Z 152), culled beyond 170 m. It reacts to the pilgrim: within 24 m it notices
   (freezes, turns to face the pilgrim, head raised for 2.2 s); if the pilgrim is within 15 m it
   then flees for 7 s at 7.5 m/s with leaps before calming on a cooldown, otherwise it calms.
-  State is exposed as `qilin_state()` (`graze`, `prance`, `notice`, `flee`, `calm`).
+  State is exposed as `qilin_state()` (`graze`, `prance`, `notice`, `flee`, `calm`). A positional
+  jade chime plays from the hillside when it lifts its head to notice the pilgrim.
 - **Reactive world event**: the Xuan roadside skirmish in `realm_life.gd` (`_build_skirmish`,
   `_update_skirmish`, `skirmish_phase`) at Z -62, 13 m west of the road. A 72 s loop: rest (26 s,
   hidden), gather (8 s, a xiandao and a modao adept walk in), clash (20 s, circling with glowing
@@ -100,10 +126,13 @@ reference; the Godot project is the rewrite requested by the user.
   larger bolt) and the outcome becomes `flee`: the modao adept flees instead of falling and the
   xiandao adept stands watch. Without an approach the outcome is `fall`. State resets on rest;
   exposed as `skirmish_state()` and `skirmish_outcome()`.
-- **Dialogue figures** (`godot/scripts/dialogue.gd`, `Dialogue.SPOTS`): three roadside figures
-  speak when the pilgrim comes within 4.8 m: the Shendao preacher on the Mortal sermon pad
-  (Z 507.7), the Jade Sect sentinel at the Spiritual gate ruin (Z 262.1) and the astral scholar
-  on the Immortal scholar pad (Z -312.5). Each has a seal portrait, name, role and three lines.
+- **Dialogue figures** (`godot/scripts/dialogue.gd`, `Dialogue.SPOTS`): seven figures across all
+  five realms speak when the pilgrim comes within 4.8 m: the Shendao preacher (Mortal sermon
+  pad, Z 507.7), the keeper of the cracked bell (Mortal bell ruin, Z 507.5), the Jade Sect
+  sentinel (Spiritual gate ruin, Z 262.1), the Jade Sect drill instructor (Spiritual drill pad,
+  Z 258.5), the Yellow Springs boatman (Xuan ferry pad, Z -136.5), the astral scholar (Immortal
+  scholar pad, Z -312.5) and the herald of the empty throne (Divine throne ruin, Z -664.5). Each
+  has a seal portrait, name, role and three lines.
   The HUD shows a bottom dialogue panel; E, F, Enter, Space or click advances, Esc or J closes;
   the simulation pauses while a dialogue is open and the figure re-arms after the pilgrim moves
   7.5 m away. `dialogue_spots()` and `dialogue_spot_near()` expose the spots.
@@ -125,7 +154,10 @@ reference; the Godot project is the rewrite requested by the user.
   it, including the saved volume trims; Restart clears the save; `?nosave=1` and `?autostart=1`
   disable saving and loading. Verified end to end in the exported web build (see Verification).
 - **Pilgrim**: procedural robed pilgrim with hood, sash and scroll bundle; camera-facing luminous
-  scarf ribbon whose length grows with relics and cultivation stage.
+  scarf ribbon whose length grows with relics and cultivation stage. The two arms now hang on
+  shoulder pivots and swing with the stride, spread wide and sweep back in Qi Glide, and trail
+  back in a Wind Step dash; the body squashes on landing and stretches on take-off, and the
+  camera widens its field of view slightly while gliding or dashing.
 - **HUD** (`godot/scripts/hud.gd`): title screen, realm name, cultivation stage, qi bar, relic
   counter, pilgrimage progress, realm banner, relic toast, breakthrough line, mute indicator,
   dialogue panel, Chronicle journal, pause overlay, ascension overlay. Fonts: Cinzel + Ma Shan Zheng (SIL OFL).
@@ -135,7 +167,16 @@ reference; the Godot project is the rewrite requested by the user.
 
 ## Verification
 
-- `godot --headless --path godot --script res://tests/test_world.gd` — 633 checks, all pass.
+- `godot --headless --path godot --script res://tests/test_world.gd` — 781 checks, all pass.
+  New checks cover: the serpentine dragon body (46 segments on the route, spacing, travelling
+  wave, 55-110 m span, tail behind head, MultiMesh/head/limbs/fins, culling), Fenghuang nesting
+  and preening phases and nest, the pilgrim's arm swing, glide spread, landing squash and
+  recovery, the two new pockets (corridor limits on each side, gentle terrace floor, bridged
+  Xuan floor, open chasm elsewhere, clearance from stage pads), place discovery and toasts for
+  Starfall Terrace and Lantern Field (once only), built pocket scenery and drifting lanterns,
+  Qilin's Rest, the seven dialogue figures across five realms, the 10 s music loops, the wonder
+  layer (length, level, seam), the two new one-shots (16 total), positional `play_at`, the
+  wonder trigger, volume setters and the cleared toasts on continue.
   New checks cover: all 15 stage pads have figures and motion kinds on their flat pads, expected
   figure counts and motion kinds per key pad, roadside counts (8 villagers, 10 duels, 4 boats,
   5 beacons, 89 motes), crowd motion over time, distance culling, duel circling, ferry-boat
@@ -209,31 +250,61 @@ reference; the Godot project is the rewrite requested by the user.
     Qilin turned toward the pilgrim on the ridge) and then `qilin: "flee"`
     (`shots/godot-v-qilin-flee.png`, the ridge empty).
 
+- Browser check of the creature / place / feel pass (exported web build, Chromium, new preview
+  origin, no console errors in any run; only browser warnings about audio autoplay before a
+  gesture and software GL readback):
+  - Starfall Terrace: loading at the ruin (`?autostart=1&realm=0&z=360&x=31`) recorded
+    `places: ["starfall-terrace"]`, showed the "Starfall Terrace" toast and started the wonder
+    layer (`wonder: true`, rising to -30.4 dB). `shots/godot-w-starfall-discover.png` shows the
+    pilgrim on the plinth inside the gold armillary ring with the toast, star-chart studs and
+    standing stones; `shots/godot-w-starfall-overview.png` shows the ruin from the road side
+    with the defaced guardian stone, fallen stone, gnomon and the leaning tower at the right.
+  - Lantern Field: loading at the pool (`?autostart=1&realm=2&z=-208&x=-62`) recorded
+    `places: ["lantern-field"]` with the toast and wonder layer. `shots/godot-w-lantern-discover.png`
+    shows the pilgrim on the glowing pool edge among floating lanterns with the toast;
+    `shots/godot-w-lantern-overview.png` shows the rimmed pool, standing and floating lanterns,
+    registry gate and causeway from above.
+  - Dragon: at `?autostart=1&realm=1&z=200&t=33` the debug reported `dragon_segments: 46` and
+    `audio.last_positional: "dragon_call"`; `shots/godot-w-dragon-serpent.png` shows the jade
+    serpentine body with gold fins snaking across Spiritual Mountain in an S-curve with its pearl.
+  - Fenghuang: at `?autostart=1&realm=0&z=430&t=82` the debug reported `fenghuang: "nesting"`;
+    `shots/godot-w-fenghuang-nest.png` shows the firebird settled low in the canopy with head
+    bowed over the nest among the blossom trees.
+  - Pause menu: `shots/godot-w-pause-sliders.png` shows the Music volume and Effects volume
+    sliders in the pause overlay.
+
 ## Known limitations and differences from the TypeScript prototype
 
-- **Vignette figures are mostly ambient**: three roadside figures (Shendao preacher, Jade Sect
-  sentinel, astral scholar) have short dismissable dialogue; the other vignette figures never
-  react to, block or talk to the pilgrim, and there are no quests or combat. The prototype's
+- **Vignette figures are mostly ambient**: seven figures (preacher, bell keeper, Jade Sect
+  sentinel, drill instructor, Yellow Springs boatman, astral scholar, empty-throne herald) have
+  short dismissable dialogue; the other vignette figures never react to, block or talk to the
+  pilgrim, and there are no quests or combat. The prototype's
   Shendaoist roadside preacher shrines with rotating halo wheels and orbiting scrolls were not
   ported as separate roadside shrines (the pad sermon keeps the preacher and halo ring).
 - **Audio is procedural and simple**: mono 16 kHz synthesis, no music, no positional audio, no
   per-channel volume sliders (only the Master-bus mute). The mix was checked by state and
   synthesis tests, not by ear in this environment.
-- **Fenghuang**: now a procedural vermilion firebird rather than the tinted peacock. The peacock
-  GLB is still in `assets/models/` but is no longer loaded by the game. Its perch sits in the
-  canopy of the cherry-blossom grove rather than on a dedicated wutong trunk, and its flight is
-  the deterministic 104 s loop (no nesting, feeding or reactions).
-- **Not ported to Godot**: touch controls; the original HUD's display-range selector; the dragon
-  remains a static sculpted mesh flown along its route rather than a segment-animated serpentine
-  body.
+- **Fenghuang**: a procedural vermilion firebird rather than the tinted peacock (the peacock GLB
+  is still in `assets/models/` but is no longer loaded). Its perch sits among the blossom
+  canopies rather than on a dedicated wutong trunk; the nest is a procedural bowl with three eggs
+  that can be hidden by the canopy from some angles. Nesting and preening are simplest-phase
+  poses (no feeding, no eggs hatching, no reaction to the pilgrim).
+- **Dragon**: the body is now segment-animated and serpentine, but its route and timing are the
+  same fixed 150 s / 66 s crossing loop; it does not rest in clouds, follow rivers or react to
+  the pilgrim. The CC0 `chinese-dragon.glb` model is no longer loaded by the game.
+- **Pockets**: the two new places are scenery and discovery only: the sealed door does not open,
+  the star shard and mirror slab are static props, and there is no interior. The Wutong Grove
+  floor is unchanged; only the two new pockets use the flat-floor blend.
+- **Not ported to Godot**: touch controls; the original HUD's display-range selector.
 - **Simulation depth**: the Qilin cycle and the Xuan skirmish are deterministic elapsed-time
   loops with distance culling plus one reaction tier each (notice, then flee or escalate); they
   do not persist outcomes between sessions or vary between cycles beyond that. The Wutong Grove
   pocket is the only open pocket so far, and its grove is the existing cherry-blossom grove (no
   dedicated wutong trees were added).
-- **Audio limits**: still mono 16 kHz synthesis, no positional 3D audio; music is one 6 s loop
-  per realm; volume trims are keyboard-only (saved with the pilgrimage, no sliders); the mix was
-  checked by state and synthesis tests, not by ear.
+- **Audio limits**: still mono 16 kHz synthesis; music is one 10 s loop per realm plus the
+  shared wonder layer (no adaptive layers per place); only the dragon call and Qilin chime are
+  positional; the mix was checked by state and synthesis tests and browser debug values, not by
+  ear.
 - **Persistence limits**: one save slot; saves position, progress and audio settings, not
   world-event state (the skirmish and creatures always run on session elapsed time). Reload and
   continue were verified in the exported web build in Chromium; other browsers were not tested.

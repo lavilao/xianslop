@@ -1,8 +1,11 @@
 class_name SkyLife
 extends Node3D
-## Living sky: Yunhe Long (celestial dragon), Wutong Fenghuang, spirit cranes,
-## underworld spirit koi, astral koi and drifting wish lanterns.
-## All motion is deterministic from elapsed time; nothing reacts to the player.
+## Living sky: Yunhe Long (a serpentine dragon built from body segments that
+## follow its route with a travelling wave), Wutong Fenghuang (nests, preens,
+## flies), Qingyan Qilin, spirit cranes, underworld spirit koi, astral koi and
+## drifting wish lanterns.
+## All motion is deterministic from elapsed time; Qilin reacts to the pilgrim.
+## Ordering of path points: index 0 is the head, the tail trails behind.
 
 const DRAGON_LENGTH := 72.0
 const FENGHUANG_YAW_FIX := 0.0
@@ -14,8 +17,17 @@ const QILIN_FLEE_TIME := 7.0
 const QILIN_FLEE_SPEED := 7.5
 
 var dragon_holder: Node3D
-var dragon_model: Node3D
+var dragon_body_mm: MultiMesh
+var dragon_body_mmi: MultiMeshInstance3D
+var dragon_fin_mm: MultiMesh
+var dragon_head: Node3D
+var dragon_limbs: Array = []
 var dragon_pearl: MeshInstance3D
+var _dragon_mat: StandardMaterial3D
+var _dragon_fin_mat: StandardMaterial3D
+var _dragon_points: Array = []
+var _fenghuang_state := "perched"
+var fenghuang_nest: Node3D
 var fenghuang_holder: Node3D
 var fenghuang_body: Node3D
 var fenghuang_head: Node3D
@@ -80,15 +92,113 @@ func _build_dragon() -> void:
 	dragon_holder.name = "YunheLong"
 	dragon_holder.visible = false
 	add_child(dragon_holder)
-	dragon_model = MeshLib.make_creature("chinese-dragon", DRAGON_LENGTH)
-	MeshLib.set_cast_shadow(dragon_model, false)
-	# Lay the creature along -Z (forward) so look_at() aims it along its route.
-	var sz: Vector3 = dragon_model.get_meta("size", Vector3.ONE)
-	if sz.x > sz.z:
-		dragon_model.rotation_degrees.y = 90.0
-	dragon_holder.add_child(dragon_model)
+	var def: Dictionary = WorldData.get_sky_habitat("yunhe-long")
+	var n: int = int(def["segments"])
+	_dragon_mat = StandardMaterial3D.new()
+	_dragon_mat.vertex_color_use_as_albedo = true
+	_dragon_mat.roughness = 0.5
+	_dragon_mat.metallic = 0.08
+	_dragon_mat.emission_enabled = true
+	_dragon_mat.emission = Color(0.14, 0.48, 0.46)
+	_dragon_mat.emission_energy_multiplier = 0.24
+	_dragon_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_dragon_fin_mat = _dragon_mat.duplicate() as StandardMaterial3D
+	_dragon_fin_mat.emission = Color(1.0, 0.62, 0.22)
+
+	# Body: one shared ellipsoid mesh placed once per segment through a MultiMesh.
+	var seg_mk := MeshKit.new()
+	seg_mk.sphere(1.0, Color.WHITE, Vector3.ZERO, Vector3.ONE, 7, 10)
+	var seg_mesh := seg_mk.commit()
+	dragon_body_mm = MultiMesh.new()
+	dragon_body_mm.transform_format = MultiMesh.TRANSFORM_3D
+	dragon_body_mm.use_colors = true
+	dragon_body_mm.mesh = seg_mesh
+	dragon_body_mm.instance_count = n
+	dragon_body_mmi = MultiMeshInstance3D.new()
+	dragon_body_mmi.name = "DragonBody"
+	dragon_body_mmi.multimesh = dragon_body_mm
+	dragon_body_mmi.material_override = _dragon_mat
+	dragon_body_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dragon_holder.add_child(dragon_body_mmi)
+
+	# Dorsal fins: a second MultiMesh riding on top of the body segments.
+	var fin_mk := MeshKit.new()
+	fin_mk.cone(0.34, 1.15, Color.WHITE, Vector3(0, 0.5, 0), Vector3(-0.4, 0, 0), 5)
+	dragon_fin_mm = MultiMesh.new()
+	dragon_fin_mm.transform_format = MultiMesh.TRANSFORM_3D
+	dragon_fin_mm.use_colors = true
+	dragon_fin_mm.mesh = fin_mk.commit()
+	dragon_fin_mm.instance_count = n
+	var fin_mmi := MultiMeshInstance3D.new()
+	fin_mmi.name = "DragonFins"
+	fin_mmi.multimesh = dragon_fin_mm
+	fin_mmi.material_override = _dragon_fin_mat
+	fin_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dragon_holder.add_child(fin_mmi)
+
+	# Head: sculpted jade skull with gold eyes, ivory antlers and long whiskers.
+	dragon_head = Node3D.new()
+	dragon_head.name = "DragonHead"
+	dragon_holder.add_child(dragon_head)
+	var jade := Color("#3a9a92")
+	var deep := Color("#1c5662")
+	var gold := Color("#f2c25a")
+	var ivory := Color("#efe2bd")
+	var vermilion := Color("#d8562a")
+	var hk := MeshKit.new()
+	hk.sphere(1.15, jade, Vector3(0, 0.05, 0), Vector3(0.95, 0.86, 1.25), 7, 12)
+	hk.sphere(0.8, jade, Vector3(0, -0.1, -1.15), Vector3(1.0, 0.82, 1.3), 6, 10)
+	hk.box(Vector3(1.15, 0.62, 1.9), jade, Vector3(0, -0.08, -1.95), Vector3(0.05, 0, 0))
+	hk.sphere(0.52, deep, Vector3(0, 0.06, -2.85), Vector3(1.1, 0.86, 0.8))
+	hk.box(Vector3(0.95, 0.3, 1.55), ivory, Vector3(0, -0.48, -1.92), Vector3(0.08, 0, 0))
+	for sx in [-1.0, 1.0]:
+		# Brow ridges and bright eyes.
+		hk.box(Vector3(0.62, 0.26, 0.9), deep, Vector3(sx * 0.55, 0.44, -1.15), Vector3(0.28, sx * 0.2, sx * -0.25))
+		hk.octa(0.24, gold, Vector3(sx * 0.68, 0.14, -1.42), Vector3(0.8, 1.0, 1.3))
+		hk.octa(0.12, Color("#fff6c8"), Vector3(sx * 0.76, 0.16, -1.5), Vector3(0.8, 1.0, 1.3))
+		# Antlers sweeping back with one branch each.
+		hk.cone(0.15, 2.5, ivory, Vector3(sx * 0.5, 1.3, 0.55), Vector3(0.62, 0, sx * -0.34), 5)
+		hk.cone(0.1, 1.25, ivory, Vector3(sx * 0.78, 1.95, 1.35), Vector3(1.0, 0, sx * -0.5), 5)
+		hk.cone(0.08, 0.85, ivory, Vector3(sx * 0.36, 1.75, 1.15), Vector3(0.85, 0, sx * 0.3), 5)
+		# Long whiskers trailing from the snout.
+		hk.box(Vector3(0.07, 0.07, 3.9), ivory, Vector3(sx * 0.72, -0.3, -2.55), Vector3(0.12, sx * 0.32, 0))
+		# Teeth.
+		for tk in 3:
+			hk.cone(0.07, 0.34, ivory, Vector3(sx * 0.36, -0.42, -1.55 - float(tk) * 0.5), Vector3(PI, 0, 0), 4)
+		# Flame mane sweeping behind the jaw.
+		for mk_i in 4:
+			hk.cone(0.2, 1.25 - float(mk_i) * 0.14, gold if mk_i % 2 == 0 else vermilion,
+				Vector3(sx * (0.72 + 0.1 * float(mk_i)), 0.25 + float(mk_i) * 0.26, 0.95 + float(mk_i) * 0.3),
+				Vector3(1.25, sx * -0.35, 0), 5)
+	hk.cone(0.14, 1.6, gold, Vector3(0, 1.2, 0.55), Vector3(0.9, 0, 0), 5)
+	hk.cone(0.12, 1.35, vermilion, Vector3(0, 1.15, 1.15), Vector3(1.1, 0, 0), 5)
+	var head_mi := MeshInstance3D.new()
+	head_mi.name = "HeadMesh"
+	head_mi.mesh = hk.commit()
+	head_mi.material_override = _dragon_mat
+	head_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dragon_head.add_child(head_mi)
+
+	# Four clawed limbs that paddle as the body passes.
+	for k in 4:
+		var limb := Node3D.new()
+		limb.name = "Limb%d" % k
+		var lk := MeshKit.new()
+		lk.cyl(0.34, 0.24, 1.9, jade, Vector3(0, -0.85, 0), Vector3(0.25, 0, 0), 7)
+		lk.sphere(0.3, deep, Vector3(0, -1.8, 0.3))
+		lk.cyl(0.2, 0.14, 1.25, jade, Vector3(0, -2.35, -0.15), Vector3(-0.55, 0, 0), 6)
+		for c in 3:
+			lk.cone(0.11, 0.62, gold, Vector3((float(c) - 1.0) * 0.24, -2.86, -0.72), Vector3(-1.15, 0, (float(c) - 1.0) * 0.35), 5)
+		var lmi := MeshInstance3D.new()
+		lmi.mesh = lk.commit()
+		lmi.material_override = _dragon_mat
+		lmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		limb.add_child(lmi)
+		dragon_holder.add_child(limb)
+		dragon_limbs.append(limb)
+
 	dragon_pearl = _unshaded_glow(2.1, Color(1.0, 0.86, 0.5), 1.6)
-	dragon_pearl.position = Vector3(0, 1.0, -30.0)
+	dragon_pearl.position = Vector3(0, 0, 0)
 	dragon_holder.add_child(dragon_pearl)
 
 
@@ -112,6 +222,31 @@ func _build_fenghuang() -> void:
 	fenghuang_holder.name = "WutongFenghuang"
 	add_child(fenghuang_holder)
 	var mat := _phoenix_mat()
+	# Nest in the old wutong canopy where the firebird settles after each flight.
+	var nest := Node3D.new()
+	nest.name = "FenghuangNest"
+	var fh_def: Dictionary = WorldData.get_sky_habitat("wutong-fenghuang")
+	var grove: Vector3 = WorldData.fenghuang_grove(fh_def)
+	nest.position = Vector3(grove.x, grove.y + float(fh_def["perch_height"]) - 1.15, grove.z)
+	add_child(nest)
+	var nk := MeshKit.new()
+	nk.torus(2.35, 0.42, Color("#6b4a2c"), Vector3.ZERO, Vector3.ZERO, 16, 5)
+	for tw in 13:
+		var ang_t: float = float(tw) / 13.0 * TAU
+		nk.box(Vector3(2.9, 0.12, 0.26), Color("#7d5a36") if tw % 2 == 0 else Color("#5a3d25"),
+			Vector3(cos(ang_t) * 2.1, 0.28 + 0.1 * sin(float(tw) * 1.7), sin(ang_t) * 2.1),
+			Vector3(0.1 * sin(float(tw)), ang_t + 1.2, 0.16 * cos(float(tw) * 2.0)))
+	# Three warm eggs resting in the nest cup.
+	for ek in 3:
+		var ea: float = float(ek) * TAU / 3.0 + 0.4
+		nk.octa(0.36, Color("#ffd27a") if ek != 1 else Color("#ff9a5c"), Vector3(cos(ea) * 0.55, 0.12, sin(ea) * 0.55), Vector3(0.85, 1.15, 0.85))
+	var nest_mi := MeshInstance3D.new()
+	nest_mi.name = "NestMesh"
+	nest_mi.mesh = nk.commit()
+	nest_mi.material_override = _phoenix_mat()
+	nest_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nest.add_child(nest_mi)
+	fenghuang_nest = nest
 	var vermilion := Color("#e2451f")
 	var flame := Color("#f2762b")
 	var gold := Color("#ffc24a")
@@ -474,6 +609,20 @@ func update(elapsed: float, viewer_z: float, viewer_pos: Vector3) -> void:
 	_update_lanterns(elapsed, viewer_pos)
 
 
+static func _smooth01(v: float) -> float:
+	var t: float = clampf(v, 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+## Position of one body segment (0 = head) for tests and review.
+func dragon_segment_position(index: int) -> Vector3:
+	return _dragon_points[index] if index >= 0 and index < _dragon_points.size() else Vector3.ZERO
+
+
+func fenghuang_state() -> String:
+	return _fenghuang_state
+
+
 func _update_dragon(elapsed: float, viewer_z: float) -> void:
 	var def: Dictionary = WorldData.get_sky_habitat("yunhe-long")
 	if not WorldData.sky_habitat_in_view(def, viewer_z):
@@ -485,38 +634,75 @@ func _update_dragon(elapsed: float, viewer_z: float) -> void:
 		return
 	dragon_holder.visible = true
 	var u: float = sight["u"]
-	var p: Vector3 = WorldData.long_route_point(def, u)
-	var ahead: Vector3 = WorldData.long_route_point(def, minf(1.0, u + 0.025))
-	var dir := ahead - p
-	if dir.length() < 0.01:
-		dir = Vector3(0, 0, -1)
-	# Serpentine drift of the head keeps the gaze fixed on the valley.
-	var wave := elapsed * 1.15 + u * 44.0
-	p += Vector3(sin(wave) * 1.6, sin(wave * 0.72 + 1.4) * 1.4, 0)
-	# The head route point is the front of the creature; pull back so the body trails behind.
-	var heading := dir.normalized()
-	dragon_holder.position = p - heading * (DRAGON_LENGTH * 0.38)
-	var look := dragon_holder.position + heading * 10.0
-	dragon_holder.look_at_from_position(dragon_holder.position, look, Vector3.UP)
+	var n: int = int(def["segments"])
+	var seg_len: float = float(def["segment_spacing"])
+	var base_radius: float = float(def["body_radius"])
+	var points: Array = []
+	points.resize(n)
+	for i in n:
+		points[i] = WorldData.long_body_point(def, u, i, elapsed)
+	_dragon_points = points
+	var head_dir: Vector3 = ((points[0] as Vector3) - (points[1] as Vector3)).normalized()
+	var tail_c := Color("#1d4a6e")
+	var face_c := Color("#3fa79c")
+	var last_dir := head_dir
+	for i in n:
+		var p: Vector3 = points[i]
+		var dir: Vector3 = ((points[i] as Vector3) - (points[mini(i + 1, n - 1)] as Vector3)).normalized() if i < n - 1 else last_dir
+		if dir.length() < 0.01:
+			dir = head_dir
+		last_dir = dir
+		var frac: float = float(i) / float(maxi(1, n - 1))
+		var neck: float = lerpf(0.55, 1.0, _smooth01(float(i) / 4.0))
+		var taper: float = lerpf(1.0, 0.2, _smooth01((frac - 0.55) / 0.45))
+		var rad: float = base_radius * neck * taper
+		var look := Basis.looking_at(dir, Vector3.UP)
+		dragon_body_mm.set_instance_transform(i, Transform3D(look.scaled(Vector3(rad, rad * 0.9, seg_len * 0.84)), p))
+		dragon_body_mm.set_instance_color(i, face_c.lerp(tail_c, frac))
+		# Gold-to-vermilion dorsal fins along the back.
+		var fin_basis := look.scaled(Vector3(rad * 0.8, rad * (0.7 + 0.5 * sin(PI * frac)), rad * 0.8))
+		dragon_fin_mm.set_instance_transform(i, Transform3D(fin_basis, p + Vector3(0.0, rad * 0.72, 0.0)))
+		dragon_fin_mm.set_instance_color(i, Color("#ffd36a").lerp(Color("#e2542a"), frac))
+	# The head rides just in front of the first segment and looks down the route.
+	var p0: Vector3 = points[0]
+	dragon_head.position = p0 + head_dir * 1.9
+	dragon_head.rotation = Basis.looking_at(head_dir, Vector3.UP).get_euler()
+	dragon_head.rotate_object_local(Vector3.FORWARD, sin(elapsed * 2.1) * 0.08)
+	# Four limbs paddle beside segments 8, 12, 25 and 29.
+	var limb_idx := [8, 12, 25, 29]
+	for k in dragon_limbs.size():
+		var idx: int = mini(int(limb_idx[k]), n - 2)
+		var lp: Vector3 = points[idx]
+		var ld: Vector3 = (lp - (points[idx + 1] as Vector3)).normalized()
+		var side_k: float = -1.0 if k % 2 == 0 else 1.0
+		var side_vec := Vector3(-ld.z, 0.0, ld.x) * side_k
+		var limb: Node3D = dragon_limbs[k]
+		limb.position = lp + side_vec * base_radius * 1.15 + Vector3(0.0, -base_radius * 0.35, 0.0)
+		limb.rotation = Vector3(0.45 + sin(elapsed * 3.0 + float(k) * 1.4) * 0.5, atan2(-ld.x, -ld.z), side_k * 0.6)
+	# Drifting pearl leading the head.
+	dragon_pearl.position = p0 + head_dir * 8.5 + Vector3(sin(elapsed * 1.7) * 1.4, 1.2 + sin(elapsed * 2.3) * 0.8, 0.0)
 	var fade: float = sight["fade"]
 	_set_transparency(dragon_holder, 1.0 - fade)
-	dragon_pearl.position = Vector3(sin(elapsed * 1.7) * 1.2, 1.6 + sin(elapsed * 2.3) * 0.8, -DRAGON_LENGTH * 0.52)
 
 
 func _update_fenghuang(elapsed: float, viewer_z: float) -> void:
 	var def: Dictionary = WorldData.get_sky_habitat("wutong-fenghuang")
 	if not WorldData.sky_habitat_in_view(def, viewer_z):
 		fenghuang_holder.visible = false
+		_fenghuang_state = "away"
 		return
 	fenghuang_holder.visible = true
 	var st: Dictionary = WorldData.fenghuang_state_at(def, elapsed)
 	var flying: bool = st["phase"] == "flying"
+	var activity: String = WorldData.fenghuang_phase_at(def, elapsed)
+	_fenghuang_state = activity
+	var nesting: bool = activity == "nesting"
 	var open: float = float(st.get("wing_open", 1.0 if flying else 0.0))
 	fenghuang_holder.position = Vector3(st["x"], st["y"], st["z"])
 	fenghuang_holder.rotation = Vector3(0, _yaw_for_dir(st["heading_x"], st["heading_z"]), 0)
 	var flap: float = sin(elapsed * 2.6) if flying else 0.0
-	fenghuang_body.position.y = sin(elapsed * 1.4) * 0.18 * (1.0 if flying else 0.4)
-	fenghuang_body.rotation.x = (-0.12 if flying else 0.05) + sin(elapsed * 1.1) * 0.04
+	fenghuang_body.position.y = sin(elapsed * 1.4) * (0.18 if flying else 0.04) - (0.62 if nesting else 0.0)
+	fenghuang_body.rotation.x = (-0.12 if flying else 0.05) + (0.12 if nesting else 0.0) + sin(elapsed * 1.1) * 0.04
 	# Perched: wings sweep back along the body and fold; flying: spread and flap.
 	var sweep: float = (1.0 - open) * -1.15
 	fenghuang_wing_r.rotation.y = sweep
@@ -527,17 +713,27 @@ func _update_fenghuang(elapsed: float, viewer_z: float) -> void:
 	var wing_len: float = 0.55 + 0.45 * open
 	fenghuang_wing_r.scale = Vector3(wing_len, 1.0, 1.0)
 	fenghuang_wing_l.scale = Vector3(-wing_len, 1.0, 1.0)
-	fenghuang_head.rotation.x = sin(elapsed * 1.3 + 0.5) * 0.1 - (0.12 if flying else -0.05)
+	if nesting:
+		# Head bowed over the nest, tail settled, wings tucked.
+		fenghuang_head.rotation.x = 0.62 + sin(elapsed * 0.9 + 0.4) * 0.06
+		fenghuang_head.rotation.y = sin(elapsed * 0.5) * 0.18
+	elif flying:
+		fenghuang_head.rotation.x = sin(elapsed * 1.3 + 0.5) * 0.1 - 0.12
+		fenghuang_head.rotation.y = 0.0
+	else:
+		# Preening: the head sweeps across the shoulder feathers.
+		fenghuang_head.rotation.x = 0.18 + sin(elapsed * 1.8) * 0.12
+		fenghuang_head.rotation.y = sin(elapsed * 0.9) * 0.55
 	for t in fenghuang_tails:
 		var node: Node3D = t["node"]
 		var k: int = int(t["index"])
 		var spread: float = float(t["spread"])
 		var wave: float = sin(elapsed * 2.0 + float(k) * 0.7)
 		node.rotation = Vector3(
-			(0.32 - 0.3 * open) + sin(elapsed * 1.7 + float(k)) * 0.08 - 0.1 * open,
-			spread * (0.8 + 0.9 * open) + wave * 0.12 * open,
-			sin(elapsed * 1.5 + float(k) * 0.9) * 0.08)
-		node.scale = Vector3.ONE * (0.72 + 0.28 * open)
+			(0.32 - 0.3 * open) + sin(elapsed * 1.7 + float(k)) * (0.02 if nesting else 0.08) - 0.1 * open,
+			spread * (0.8 + 0.9 * open) + wave * (0.03 if nesting else 0.12) * open,
+			sin(elapsed * 1.5 + float(k) * 0.9) * (0.02 if nesting else 0.08))
+		node.scale = Vector3.ONE * (0.72 + 0.28 * open - (0.12 if nesting else 0.0))
 
 
 func _update_cranes(elapsed: float, viewer_z: float) -> void:

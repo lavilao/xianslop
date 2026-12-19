@@ -9,7 +9,9 @@ const SFX_NAMES: Array = AudioSynth.SFX_NAMES
 const AMBIENCE_DB := -16.0
 const MUSIC_DB := -21.0
 const GLIDE_DB := -15.0
+const WONDER_DB := -17.0
 const POOL_SIZE := 10
+const POSITIONAL_POOL := 4
 
 var muted := false
 var _amb: Array = []
@@ -23,6 +25,12 @@ var _pool_idx := 0
 var _sfx: Dictionary = {}
 var _glide: AudioStreamPlayer
 var _glide_db := -80.0
+var _wonder: AudioStreamPlayer
+var _wonder_db := -80.0
+var wonder_timer := 0.0
+var _pos_pool: Array = []
+var _pos_idx := 0
+var _last_positional := ""
 var _built := false
 
 
@@ -59,6 +67,20 @@ func setup() -> void:
 	_glide.stream = AudioSynth.stream(AudioSynth.sfx("glide_loop"), true)
 	_glide.volume_db = -80.0
 	add_child(_glide)
+	_wonder = AudioStreamPlayer.new()
+	_wonder.name = "WonderLayer"
+	_wonder.stream = AudioSynth.stream(AudioSynth.wonder(), true)
+	_wonder.volume_db = -80.0
+	add_child(_wonder)
+	for i in POSITIONAL_POOL:
+		var p3 := AudioStreamPlayer3D.new()
+		p3.name = "Positional_%d" % i
+		p3.unit_size = 14.0
+		p3.max_distance = 190.0
+		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p3.panning_strength = 0.8
+		add_child(p3)
+		_pos_pool.append(p3)
 
 
 ## Play a synthesised one-shot. Skipped while muted so a muted game stays quiet.
@@ -74,6 +96,37 @@ func play(sfx_name: String, db := 0.0, pitch := 1.0) -> void:
 	p.volume_db = db + sfx_gain
 	p.pitch_scale = pitch
 	p.play()
+
+
+## Play a one-shot in the world at `pos` so the camera hears where it comes from.
+func play_at(sfx_name: String, pos: Vector3, db := 0.0, pitch := 1.0) -> void:
+	if not _built or muted or _pos_pool.is_empty():
+		return
+	var stream: Variant = _sfx.get(sfx_name, null)
+	if stream == null:
+		return
+	var p: AudioStreamPlayer3D = _pos_pool[_pos_idx]
+	_pos_idx = (_pos_idx + 1) % _pos_pool.size()
+	p.stream = stream
+	p.position = pos
+	p.volume_db = db + sfx_gain
+	p.pitch_scale = pitch
+	if is_inside_tree() and p.is_inside_tree():
+		p.play()
+	_last_positional = sfx_name
+
+
+## Ask the wonder layer to swell in for `seconds` (discoveries, relics, crossings).
+func trigger_wonder(seconds := 8.0) -> void:
+	wonder_timer = maxf(wonder_timer, seconds)
+
+
+func set_music_gain(v: float) -> void:
+	music_gain = clampf(v, -36.0, 6.0)
+
+
+func set_sfx_gain(v: float) -> void:
+	sfx_gain = clampf(v, -36.0, 6.0)
 
 
 func set_muted(m: bool) -> void:
@@ -144,6 +197,16 @@ func update(dt: float, blend: Dictionary, glide_active: bool, title_active: bool
 			_glide.play()
 	elif _glide.playing:
 		_glide.stop()
+	if wonder_timer > 0.0:
+		wonder_timer = maxf(0.0, wonder_timer - dt)
+	var w_target := (WONDER_DB + music_gain) if (wonder_timer > 0.0 and not title_active) else -80.0
+	_wonder_db = lerpf(_wonder_db, w_target, clampf(dt * 1.4, 0.0, 1.0))
+	if _wonder_db > -60.0:
+		_wonder.volume_db = _wonder_db
+		if not _wonder.playing and _wonder.is_inside_tree():
+			_wonder.play()
+	elif _wonder.playing:
+		_wonder.stop()
 
 
 func debug() -> Dictionary:
@@ -161,5 +224,8 @@ func debug() -> Dictionary:
 		"music_realms": music_active,
 		"music_gain": music_gain, "sfx_gain": sfx_gain,
 		"gliding": _glide.playing if _glide != null else false,
+		"wonder": _wonder.playing if _wonder != null else false,
+		"wonder_db": snappedf(_wonder_db, 0.1), "wonder_timer": snappedf(wonder_timer, 0.1),
+		"last_positional": _last_positional,
 		"master_muted": AudioServer.is_bus_mute(0),
 	}

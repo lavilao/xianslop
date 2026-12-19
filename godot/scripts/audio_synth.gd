@@ -10,8 +10,9 @@ extends RefCounted
 const RATE := 16000
 const LOOP_SECONDS := 4.0
 
-const SFX_NAMES: Array = ["footstep", "jump", "land", "dash", "pulse", "relic", "breakthrough", "realm", "updraft", "victory", "glide", "fenghuang_call", "place", "event_start"]
-const MUSIC_LOOP_SECONDS := 6.0
+const SFX_NAMES: Array = ["footstep", "jump", "land", "dash", "pulse", "relic", "breakthrough", "realm", "updraft", "victory", "glide", "fenghuang_call", "place", "event_start", "dragon_call", "qilin_chime"]
+const MUSIC_LOOP_SECONDS := 10.0
+const WONDER_LOOP_SECONDS := 8.0
 # Pentatonic note banks per realm (Hz), from low and hollow to high and bright.
 const MUSIC_SCALES: Array = [
 	[293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25],
@@ -125,6 +126,8 @@ static func ambience(realm_index: int) -> PackedFloat32Array:
 # ---------------------------------------------------------------------------
 
 ## A sparse pentatonic bell melody over a soft drone, deterministic per realm.
+## 10 s loop: the longer phrase lets notes ring out and adds a low answering
+## bell every fifth step so the tune does not repeat in one breath.
 static func music(realm_index: int) -> PackedFloat32Array:
 	var scale: Array = MUSIC_SCALES[clampi(realm_index, 0, MUSIC_SCALES.size() - 1)]
 	var n := int(MUSIC_LOOP_SECONDS * RATE)
@@ -133,23 +136,28 @@ static func music(realm_index: int) -> PackedFloat32Array:
 	raw.resize(n + fade)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4241 + realm_index * 197
-	var steps := 12
+	var steps := 20
 	var step_len := MUSIC_LOOP_SECONDS / float(steps)
 	for s in steps:
-		if s % 4 == 3 and rng.randf() < 0.55:
+		if s % 4 == 3 and rng.randf() < 0.5:
 			continue
 		var idx: int = rng.randi_range(0, scale.size() - 1)
 		var f: float = float(scale[idx])
-		var start: float = maxf(0.0, float(s) * step_len + rng.randf_range(-0.02, 0.02))
+		var start: float = maxf(0.0, float(s) * step_len + rng.randf_range(-0.025, 0.025))
 		var i0 := int(start * RATE)
-		var dur := int(2.2 * RATE)
+		var dur := int(2.6 * RATE)
+		var second: bool = s % 5 == 0
+		var f_lo: float = float(scale[(idx + 2) % scale.size()]) * 0.5
 		for j in dur:
 			var k := i0 + j
 			if k >= raw.size():
 				break
 			var tt := float(j) / float(RATE)
-			var env: float = minf(1.0, tt * 90.0) * exp(-tt * 2.6)
-			raw[k] += (sin(TAU * f * tt) * 0.55 + sin(TAU * f * 2.0 * tt) * 0.16 + sin(TAU * f * 3.0 * tt) * 0.05) * env
+			var env: float = minf(1.0, tt * 90.0) * exp(-tt * 2.4)
+			var v: float = (sin(TAU * f * tt) * 0.55 + sin(TAU * f * 2.0 * tt) * 0.16 + sin(TAU * f * 3.0 * tt) * 0.05) * env
+			if second:
+				v += (sin(TAU * f_lo * tt) * 0.34 + sin(TAU * f_lo * 2.0 * tt) * 0.1) * minf(1.0, tt * 60.0) * exp(-tt * 1.6)
+			raw[k] += v
 	var root: float = float(scale[0]) * 0.5
 	for i in raw.size():
 		var t := float(i) / float(RATE)
@@ -165,6 +173,36 @@ static func music(realm_index: int) -> PackedFloat32Array:
 			out[i] = raw[i]
 	_normalize(out, 0.5)
 	return out
+
+
+## Wonder layer: an 8 s loop of high, airy chimes and a soft fifth drone.
+## It fades in for a few seconds after a discovery, a relic or a realm crossing.
+static func wonder() -> PackedFloat32Array:
+	var n := int(WONDER_LOOP_SECONDS * RATE)
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var notes := [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5]
+	var starts := [0.1, 1.2, 2.3, 3.4, 4.5, 5.6, 6.7]
+	for s in starts.size():
+		var f: float = float(notes[s % notes.size()])
+		var i0 := int(float(starts[s]) * RATE)
+		var dur := int(2.8 * RATE)
+		for j in dur:
+			var tt := float(j) / float(RATE)
+			var env: float = minf(1.0, tt * 120.0) * exp(-tt * 1.9)
+			var v: float = (sin(TAU * f * tt) * 0.34 + sin(TAU * f * 2.0 * tt) * 0.1 + sin(TAU * f * 3.0 * tt) * 0.035) * env
+			buf[(i0 + j) % n] += v
+	# Soft sustained chord: every partial completes a whole number of cycles in 8 s.
+	var partials := [[130.75, 0.1], [196.0, 0.08], [261.75, 0.06], [392.0, 0.05], [523.5, 0.03]]
+	for i in n:
+		var t := float(i) / float(RATE)
+		var lfo: float = 0.65 + 0.35 * sin(TAU * t / WONDER_LOOP_SECONDS * 2.0 + 0.4)
+		var chord := 0.0
+		for p in partials:
+			chord += sin(TAU * float(p[0]) * t) * float(p[1])
+		buf[i] += chord * lfo
+	_normalize(buf, 0.45)
+	return buf
 
 
 # ---------------------------------------------------------------------------
@@ -371,6 +409,35 @@ static func sfx(kind: String) -> PackedFloat32Array:
 				lp9 += (rng.randf_range(-1.0, 1.0) - lp9) * 0.08
 				buf[i] = (sin(TAU * 82.0 * tg) * 0.5 + sin(TAU * 123.5 * tg) * 0.28 + sin(TAU * 166.0 * tg) * 0.16 + sin(TAU * 248.0 * tg) * 0.08 * exp(-tg * 4.0) + lp9 * 0.5) * eg
 			_normalize(buf, 0.6)
+		"dragon_call":
+			# A deep horn-like call that rises out of the cloud sea.
+			buf.resize(_dur(2.8))
+			var ph4 := 0.0
+			var lp10 := 0.0
+			for i in buf.size():
+				var td := float(i) / float(RATE)
+				var ud: float = clampf(td / 2.8, 0.0, 1.0)
+				var envd: float = sin(ud * PI) * (0.55 + 0.45 * sin(ud * PI * 0.5))
+				var fd: float = 98.0 + 46.0 * sin(ud * PI) + 2.5 * sin(TAU * 4.5 * td)
+				ph4 += TAU * fd / float(RATE)
+				lp10 += (rng.randf_range(-1.0, 1.0) - lp10) * 0.05
+				buf[i] = (sin(ph4) * 0.5 + sin(ph4 * 2.0) * 0.22 + sin(ph4 * 3.0) * 0.1 + sin(ph4 * 4.01) * 0.05 + lp10 * 0.35) * envd
+			_normalize(buf, 0.62)
+		"qilin_chime":
+			# Three quick jade notes when the Qilin lifts its head.
+			buf.resize(_dur(1.3))
+			var qnotes := [880.0, 1174.66, 1568.0]
+			for i in buf.size():
+				var tq := float(i) / float(RATE)
+				var vq := 0.0
+				for kq in qnotes.size():
+					var nq: float = tq - float(kq) * 0.13
+					if nq <= 0.0:
+						continue
+					var fq2: float = qnotes[kq]
+					vq += (sin(TAU * fq2 * nq) * 0.5 + sin(TAU * fq2 * 2.0 * nq) * 0.12) * minf(1.0, nq * 140.0) * exp(-nq * 3.2)
+				buf[i] = vq
+			_normalize(buf, 0.55)
 		_:
 			buf.resize(_dur(0.1))
 			buf.fill(0.0)

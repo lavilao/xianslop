@@ -39,6 +39,8 @@ var _saved: Dictionary = {}
 var _nosave := false
 var _prev_fh_phase := ""
 var _prev_skirmish_phase := ""
+var _prev_dragon_visible := false
+var _prev_qilin := "calm"
 var _dialogue_active := false
 var _dialogue_spot_id := ""
 var _dialogue_line := 0
@@ -90,6 +92,8 @@ func _ready() -> void:
 	hud.resume_requested.connect(_resume_game)
 	hud.title_requested.connect(_return_to_title)
 	hud.restart_requested.connect(_restart_game)
+	hud.music_slider_changed.connect(_on_music_slider)
+	hud.sfx_slider_changed.connect(_on_sfx_slider)
 	if String(_params.get("mute", "0")) == "1":
 		audio.set_muted(true)
 		hud.set_muted(true)
@@ -223,16 +227,20 @@ func _apply_atmosphere(z: float) -> void:
 	sky_mat.set_shader_parameter("sun_dir", _sun_dir)
 	sky_mat.set_shader_parameter("star_visibility", stars)
 	sky_mat.set_shader_parameter("space_mix", space_mix)
+	# Slow ambient weather: cloud cover and light breathe over a few minutes so
+	# the long walk never looks perfectly frozen.
+	var drift: float = sin(elapsed * 0.045 + 0.7)
+	var cloud_cover: float = 0.93 + 0.07 * sin(elapsed * 0.03 + 1.1)
 	sky_mat.set_shader_parameter("cloud_time", elapsed)
-	sky_mat.set_shader_parameter("cloud_cover", 1.0)
+	sky_mat.set_shader_parameter("cloud_cover", cloud_cover)
 
 	env.fog_light_color = fog
-	env.fog_density = fog_d
+	env.fog_density = fog_d * (1.0 + 0.06 * drift)
 	env.ambient_light_color = hemi_sky
-	env.ambient_light_energy = hemi_int * 0.42
+	env.ambient_light_energy = hemi_int * 0.42 * (1.0 + 0.04 * drift)
 
 	sun.light_color = sun_col
-	sun.light_energy = sun_int * 0.5 + 0.28
+	sun.light_energy = (sun_int * 0.5 + 0.28) * (1.0 + 0.05 * drift)
 	sun.look_at_from_position(_sun_dir * 100.0, Vector3.ZERO, Vector3.UP)
 
 	if mist_mat != null:
@@ -283,7 +291,7 @@ func _process(delta: float) -> void:
 	audio.update(dt, WorldData.get_realm_blend_at_z(sim.z), sim.gliding and sim.phase == "playing" and not _journal_open, sim.phase == "title")
 	_update_world_cues()
 	_update_ambient(dt)
-	hud.update_hud(sim, dt, sim.phase == "title", sim.phase == "paused")
+	hud.update_hud(sim, dt, sim.phase == "title", sim.phase == "paused", audio.music_gain, audio.sfx_gain)
 
 	_debug_poll += dt
 	if _debug_poll > 1.0:
@@ -306,6 +314,7 @@ func _update_camera(dt: float) -> void:
 			WorldData.base_elevation_at_z(470.0) + 13.5,
 			470.0)
 		camera.look_at(look, Vector3.UP)
+		camera.fov = lerpf(camera.fov, 58.0, clampf(dt * 3.0, 0.0, 1.0))
 		return
 
 	var target := Vector3(sim.x, sim.y + 2.3, sim.z)
@@ -322,6 +331,14 @@ func _update_camera(dt: float) -> void:
 		_cam_pos.y = gy
 	camera.global_position = _cam_pos
 	camera.look_at(target, Vector3.UP)
+	# Gentle field-of-view kick while gliding or dashing gives movement more speed.
+	var target_fov := 58.0
+	if sim.phase == "playing":
+		if sim.gliding:
+			target_fov = 64.0
+		elif sim.dash_timer > 0.0:
+			target_fov = 67.0
+	camera.fov = lerpf(camera.fov, target_fov, clampf(dt * 4.0, 0.0, 1.0))
 
 
 func _update_ambient(dt: float) -> void:
@@ -349,6 +366,14 @@ func _update_ambient(dt: float) -> void:
 	for u in world.get("updrafts", []):
 		var un: MeshInstance3D = u["node"]
 		un.rotation.y = elapsed * 0.6
+	# Lantern Field: lanterns bob and drift around their pole or over the pool.
+	for l in world.get("pocket_lanterns", []):
+		var ln: Node3D = l["node"]
+		var lb: Vector3 = l["base"]
+		var ph: float = float(l["phase"])
+		var sp: float = float(l["speed"])
+		ln.position = lb + Vector3(sin(elapsed * sp + ph) * float(l["drift"]), sin(elapsed * sp * 1.7 + ph) * float(l["bob"]), cos(elapsed * sp * 0.8 + ph) * float(l["drift"]))
+		ln.rotation.y = elapsed * 0.3 + ph
 	# Realm-tinted updraft + shrine accent stays static; no per-frame allocation.
 
 
@@ -375,11 +400,13 @@ func _handle_events(events: Array) -> void:
 				hud.refresh_journal(sim)
 			"relic":
 				audio.play("relic", -1.5)
+				audio.trigger_wonder(8.0)
 				soul_stream.spawn_burst(Vector3(sim.x, sim.y + 1.5, sim.z), accent, 28)
 				hud.refresh_journal(sim)
 				_autosave()
 			"place":
 				audio.play("place", -2.5)
+				audio.trigger_wonder(8.0)
 				soul_stream.spawn_burst(feet + Vector3(0, 1.6, 0), Color("#ffd27a"), 24)
 				hud.refresh_journal(sim)
 				_autosave()
@@ -388,9 +415,11 @@ func _handle_events(events: Array) -> void:
 				hud.show_breakthrough(stage)
 				soul_stream.spawn_burst(feet + Vector3(0, 1.2, 0), Color("#ffe9ae"), 30)
 				audio.play("breakthrough", 0.0)
+				audio.trigger_wonder(10.0)
 				_autosave()
 			"realm":
 				audio.play("realm", -5.0)
+				audio.trigger_wonder(8.0)
 				_autosave()
 			"updraft":
 				audio.play("updraft", -7.0)
@@ -408,6 +437,16 @@ func _autosave() -> void:
 	if SaveGame.save_to(SaveGame.DEFAULT_PATH, sim, settings):
 		_saved = SaveGame.load_from(SaveGame.DEFAULT_PATH)
 		hud.set_has_save(true)
+
+
+func _on_music_slider(value: float) -> void:
+	audio.set_music_gain(value)
+	_autosave()
+
+
+func _on_sfx_slider(value: float) -> void:
+	audio.set_sfx_gain(value)
+	_autosave()
 
 
 func _apply_saved_audio() -> void:
@@ -477,6 +516,21 @@ func _close_dialogue() -> void:
 
 
 func _update_world_cues() -> void:
+	# Yunhe Long: a deep call from the sky when the dragon enters its crossing.
+	var dg_def: Dictionary = WorldData.get_sky_habitat("yunhe-long")
+	var dg_vis := false
+	if WorldData.sky_habitat_in_view(dg_def, sim.z):
+		var dg_sight: Dictionary = WorldData.long_sighting_at(dg_def, elapsed)
+		dg_vis = bool(dg_sight["visible"]) and float(dg_sight["fade"]) > 0.25
+		if dg_vis and not _prev_dragon_visible and sim.phase == "playing":
+			audio.play_at("dragon_call", WorldData.long_body_point(dg_def, float(dg_sight["u"]), 0, elapsed), 1.0, 0.92)
+	_prev_dragon_visible = dg_vis
+	# Qilin: a small jade chime from the hillside when it lifts its head to watch.
+	var qs: String = sky_life.qilin_state()
+	if qs != _prev_qilin:
+		if qs == "notice" and sim.phase == "playing":
+			audio.play_at("qilin_chime", sky_life.qilin_holder.global_position + Vector3(0, 2.6, 0), 0.0, 1.0)
+		_prev_qilin = qs
 	# Fenghuang call when the firebird leaves its perch within earshot.
 	var fh_def: Dictionary = WorldData.get_sky_habitat("wutong-fenghuang")
 	var fh_phase := "perched"
@@ -612,6 +666,8 @@ func _start_game() -> void:
 	_title_time = 0.0
 	_cam_ready = false
 	hud._hint_timer = 0.0
+	_prev_dragon_visible = false
+	_prev_qilin = "calm"
 	if sim.phase == "playing":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
@@ -658,6 +714,8 @@ func _restart_game() -> void:
 		hud.set_has_save(false)
 	_prev_fh_phase = ""
 	_prev_skirmish_phase = ""
+	_prev_dragon_visible = false
+	_prev_qilin = "calm"
 	sim = SimState.new("playing", 0, null)
 	cam_yaw = 0.0
 	cam_pitch = 0.24
@@ -690,6 +748,9 @@ func _publish_debug() -> void:
 		"skirmish": realm_life.skirmish_phase(elapsed),
 		"skirmish_state": realm_life.skirmish_state(), "skirmish_outcome": realm_life.skirmish_outcome(),
 		"qilin": sky_life.qilin_state(),
+		"fenghuang": sky_life.fenghuang_state(),
+		"dragon_segments": sky_life.dragon_body_mm.instance_count if sky_life.dragon_body_mm != null else 0,
+		"places_known": WorldData.PLACES.size(), "pockets": WorldData.OPEN_POCKETS.size(),
 		"dialogue": {"open": _dialogue_active, "spot": _dialogue_spot_id, "line": _dialogue_line, "seen": _dialogue_seen.duplicate()},
 	}
 	if OS.has_feature("web"):

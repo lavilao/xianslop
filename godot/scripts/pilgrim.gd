@@ -2,11 +2,14 @@ class_name Pilgrim
 extends Node3D
 ## The anonymous pilgrim: a hooded, robed wanderer with a luminous scarf
 ## (the Journey-like signature) that grows with every relic and breakthrough.
+## Limbs, sleeves and the body react to walking, leaping, gliding, dashing and landing.
 
 const SCARF_SEG := 0.34
 const SCARF_MAX := 30
 
 var body: Node3D
+var arm_l: Node3D
+var arm_r: Node3D
 var scarf_mi: MeshInstance3D
 var scarf_mat: ShaderMaterial
 var _scarf_pts: PackedVector3Array = PackedVector3Array()
@@ -14,6 +17,11 @@ var _seg_count := 5
 var _last_yaw := 0.0
 var _walk_phase := 0.0
 var _lean := 0.0
+var _arm_spread := 0.0
+var _squash := 0.0
+var _stretch := 0.0
+var _was_grounded := true
+var _prev_vy := 0.0
 
 
 func _mat(color: Color, rough := 0.9, emission := 0.0) -> StandardMaterial3D:
@@ -39,6 +47,36 @@ func _mesh(primitive: PrimitiveMesh, mat: Material, pos: Vector3, rot_deg := Vec
 	return mi
 
 
+func _build_arm(side: float, robe_mat: Material, skin_mat: Material) -> Node3D:
+	# Shoulder pivot: rotating this node swings the whole sleeve and hand.
+	var pivot := Node3D.new()
+	pivot.name = "ArmL" if side < 0.0 else "ArmR"
+	pivot.position = Vector3(side * 0.3, 1.56, 0.02)
+	pivot.rotation.z = side * 0.35
+	body.add_child(pivot)
+	var sleeve := CylinderMesh.new()
+	sleeve.top_radius = 0.075
+	sleeve.bottom_radius = 0.15
+	sleeve.height = 0.62
+	sleeve.radial_segments = 8
+	sleeve.rings = 1
+	pivot.add_child(_mesh(sleeve, robe_mat, Vector3(0, -0.3, 0.0)))
+	# Wide hanging cuff opening.
+	var cuff := TorusMesh.new()
+	cuff.inner_radius = 0.09
+	cuff.outer_radius = 0.155
+	cuff.rings = 8
+	cuff.ring_segments = 5
+	pivot.add_child(_mesh(cuff, robe_mat, Vector3(0, -0.6, 0.0), Vector3(90, 0, 0)))
+	var hand := SphereMesh.new()
+	hand.radius = 0.062
+	hand.height = 0.124
+	hand.radial_segments = 8
+	hand.rings = 4
+	pivot.add_child(_mesh(hand, skin_mat, Vector3(0, -0.68, 0.0)))
+	return pivot
+
+
 func setup() -> void:
 	name = "Pilgrim"
 	body = Node3D.new()
@@ -50,6 +88,8 @@ func setup() -> void:
 	var sash_col := Color("#e8d2a2")
 	var skin_col := Color("#e6c6a2")
 	var hood_col := Color("#8f4524")
+	var robe_mat := _mat(robe_col)
+	var skin_mat := _mat(skin_col, 0.8)
 
 	var robe := CylinderMesh.new()
 	robe.top_radius = 0.2
@@ -57,7 +97,7 @@ func setup() -> void:
 	robe.height = 1.52
 	robe.radial_segments = 14
 	robe.rings = 2
-	body.add_child(_mesh(robe, _mat(robe_col), Vector3(0, 0.76, 0)))
+	body.add_child(_mesh(robe, robe_mat, Vector3(0, 0.76, 0)))
 
 	# Lower hem flare
 	var hem := CylinderMesh.new()
@@ -75,7 +115,7 @@ func setup() -> void:
 	torso.height = 0.42
 	torso.radial_segments = 12
 	torso.rings = 1
-	body.add_child(_mesh(torso, _mat(robe_col), Vector3(0, 1.52, 0)))
+	body.add_child(_mesh(torso, robe_mat, Vector3(0, 1.52, 0)))
 
 	# Sash
 	var sash := CylinderMesh.new()
@@ -86,21 +126,9 @@ func setup() -> void:
 	sash.rings = 1
 	body.add_child(_mesh(sash, _mat(sash_col, 0.7), Vector3(0, 1.32, 0)))
 
-	# Sleeves (angled cylinders)
-	for side in [-1.0, 1.0]:
-		var sleeve := CylinderMesh.new()
-		sleeve.top_radius = 0.075
-		sleeve.bottom_radius = 0.14
-		sleeve.height = 0.62
-		sleeve.radial_segments = 8
-		sleeve.rings = 1
-		body.add_child(_mesh(sleeve, _mat(robe_col), Vector3(side * 0.3, 1.42, 0.02), Vector3(0, 0, side * 24.0)))
-		var hand := SphereMesh.new()
-		hand.radius = 0.06
-		hand.height = 0.12
-		hand.radial_segments = 8
-		hand.rings = 4
-		body.add_child(_mesh(hand, _mat(skin_col, 0.8), Vector3(side * 0.43, 1.14, 0.02)))
+	# Sleeved arms on shoulder pivots.
+	arm_l = _build_arm(-1.0, robe_mat, skin_mat)
+	arm_r = _build_arm(1.0, robe_mat, skin_mat)
 
 	# Head and hood
 	var head := SphereMesh.new()
@@ -108,7 +136,7 @@ func setup() -> void:
 	head.height = 0.37
 	head.radial_segments = 14
 	head.rings = 8
-	body.add_child(_mesh(head, _mat(skin_col, 0.8), Vector3(0, 1.93, 0)))
+	body.add_child(_mesh(head, skin_mat, Vector3(0, 1.93, 0)))
 
 	var hood := SphereMesh.new()
 	hood.radius = 0.245
@@ -148,28 +176,76 @@ func _init_scarf(n: int, yaw: float) -> void:
 	_last_yaw = yaw
 
 
+## Current pose values (tests and review): arm angles, glide spread and landing squash.
+func pose() -> Dictionary:
+	return {
+		"arm_l_x": arm_l.rotation.x, "arm_r_x": arm_r.rotation.x,
+		"arm_l_z": arm_l.rotation.z, "arm_r_z": arm_r.rotation.z,
+		"spread": _arm_spread, "squash": _squash, "stretch": _stretch,
+		"lean": _lean, "body_scale_y": body.scale.y,
+	}
+
+
 func update_pilgrim(sim: SimState, dt: float, elapsed: float, cam_pos: Vector3) -> void:
 	position = Vector3(sim.x, sim.y, sim.z)
 	var speed := sqrt(sim.vx * sim.vx + sim.vz * sim.vz)
 	body.rotation.y = sim.facing_yaw
+
+	# Landing squash and take-off stretch.
+	var grounded: bool = sim.grounded
+	if grounded and not _was_grounded:
+		if _prev_vy < -5.0:
+			_squash = clampf(-_prev_vy / 26.0, 0.12, 0.5)
+		_stretch = 0.0
+	elif not grounded and _was_grounded:
+		_stretch = 0.16
+	_was_grounded = grounded
+	_prev_vy = sim.vy
+	_squash = lerpf(_squash, 0.0, clampf(dt * 9.0, 0.0, 1.0))
+	_stretch = lerpf(_stretch, 0.0, clampf(dt * 10.0, 0.0, 1.0))
 
 	# Body lean and bob.
 	var target_lean := 0.0
 	if sim.gliding:
 		target_lean = -0.5
 	elif sim.dash_timer > 0.0:
-		target_lean = -0.3
-	elif speed > 0.8 and sim.grounded:
+		target_lean = -0.34
+	elif speed > 0.8 and grounded:
 		target_lean = -0.07 * (speed / 11.5)
 	_lean = lerpf(_lean, target_lean, clampf(dt * 8.0, 0.0, 1.0))
 	body.rotation.x = _lean
-	if sim.grounded and speed > 0.6:
+	var bob := 0.0
+	if grounded and speed > 0.6:
 		_walk_phase += dt * (4.2 + speed * 0.4)
-		body.position.y = absf(sin(_walk_phase)) * 0.07
+		bob = absf(sin(_walk_phase)) * 0.07
 		body.rotation.z = sin(_walk_phase) * 0.035
 	else:
-		body.position.y = lerpf(body.position.y, 0.0, clampf(dt * 6.0, 0.0, 1.0))
 		body.rotation.z = lerpf(body.rotation.z, 0.0, clampf(dt * 6.0, 0.0, 1.0))
+	body.position.y = bob if grounded else lerpf(body.position.y, 0.0, clampf(dt * 6.0, 0.0, 1.0))
+	body.scale = Vector3(1.0 + 0.45 * _squash, 1.0 - _squash + _stretch, 1.0 + 0.45 * _squash)
+
+	# Arms: swing with the stride, spread wide in Qi Glide, sweep back in a dash.
+	var target_spread := 0.0
+	var target_arm_x := 0.0
+	if sim.gliding:
+		target_spread = 1.1
+		target_arm_x = -0.5
+	elif sim.dash_timer > 0.0:
+		target_spread = 0.2
+		target_arm_x = 0.95
+	elif not grounded:
+		target_spread = 0.4
+		target_arm_x = -0.25
+	_arm_spread = lerpf(_arm_spread, target_spread, clampf(dt * 10.0, 0.0, 1.0))
+	var swing_amp := 0.0
+	if grounded and speed > 0.6:
+		swing_amp = clampf(speed / 11.5, 0.0, 1.2) * 0.62
+	var swing := sin(_walk_phase) * swing_amp
+	var follow: float = clampf(dt * 14.0, 0.0, 1.0)
+	arm_l.rotation.x = lerpf(arm_l.rotation.x, target_arm_x + swing, follow)
+	arm_r.rotation.x = lerpf(arm_r.rotation.x, target_arm_x - swing, follow)
+	arm_l.rotation.z = lerpf(arm_l.rotation.z, -(0.35 + _arm_spread), follow)
+	arm_r.rotation.z = lerpf(arm_r.rotation.z, 0.35 + _arm_spread, follow)
 
 	# Scarf chain.
 	var want_segments: int = clampi(sim.scarf_segments + 3, 3, SCARF_MAX)
@@ -179,7 +255,7 @@ func update_pilgrim(sim: SimState, dt: float, elapsed: float, cam_pos: Vector3) 
 	var anchor := Vector3(back.x * 0.2, 1.42, back.z * 0.2)
 	var wind_x := sin(elapsed * 1.1) * 0.9
 	var wind_z := cos(elapsed * 0.8) * 0.6
-	var flutter: float = 1.0 + speed * 0.06 + (2.4 if sim.gliding else 0.0)
+	var flutter: float = 1.0 + speed * 0.06 + (2.4 if sim.gliding else 0.0) + (2.0 if sim.dash_timer > 0.0 else 0.0)
 	for i in range(_seg_count - 1, 0, -1):
 		var p := _scarf_pts[i]
 		var fl := Vector3(sin(elapsed * 4.2 + i * 0.7), sin(elapsed * 5.0 + i * 0.55) * 0.45, cos(elapsed * 3.6 + i * 0.85))
@@ -211,7 +287,7 @@ func update_pilgrim(sim: SimState, dt: float, elapsed: float, cam_pos: Vector3) 
 		var dir := (p1 - p0).normalized()
 		if dir.length() < 0.01:
 			dir = back
-		var mid_world := global_position + (p0 + p1) * 0.5
+		var mid_world := position + (p0 + p1) * 0.5
 		var to_cam := (cam_pos - mid_world).normalized()
 		var side := dir.cross(to_cam)
 		if side.length() < 0.001:

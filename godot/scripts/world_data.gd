@@ -145,12 +145,36 @@ const SKY_HABITATS: Array = [
 ]
 
 const FENGHUANG_TERRAIN_CLEARANCE := 7.0
+const FENGHUANG_NESTING_SECONDS := 12.0
+
+## Finer Fenghuang activity while perched: it settles on the nest just after
+## landing, then preens before taking off again.
+static func fenghuang_phase_at(def: Dictionary, elapsed: float) -> String:
+	var st: Dictionary = fenghuang_state_at(def, elapsed)
+	if st["phase"] == "flying":
+		return "flying"
+	var cycle: float = float(def["cycle_seconds"])
+	var ct := fposmod(elapsed, cycle)
+	var flight_end: float = float(def["perched_seconds"]) + float(def["flight_seconds"])
+	var since_land: float
+	if ct < float(def["perched_seconds"]):
+		since_land = (cycle - flight_end) + ct
+	else:
+		since_land = ct - flight_end
+	if since_land < FENGHUANG_NESTING_SECONDS:
+		return "nesting"
+	return "preening"
 
 # Open pockets: places where the pilgrim may leave the 44 m corridor on one side.
+# "flat" pockets blend the hillside (or the Xuan chasm) to a gentle floor inside
+# the pocket, so a destination can stand there; "floor" is its lateral offset.
 const OPEN_POCKETS: Array = [
-	{"id": "wutong-grove", "z": 430.0, "side": -1.0, "half_width": 64.0, "z_half": 24.0},
+	{"id": "wutong-grove", "z": 430.0, "side": -1.0, "half_width": 64.0, "z_half": 24.0, "flat": false, "floor": 55.0},
+	{"id": "starfall-terrace", "z": 360.0, "side": 1.0, "half_width": 80.0, "z_half": 24.0, "flat": true, "floor": 56.0},
+	{"id": "lantern-field", "z": -208.0, "side": -1.0, "half_width": 72.0, "z_half": 22.0, "flat": true, "floor": 46.0},
 ]
 const GROVE_DISCOVERY_RADIUS := 13.0
+const PLACE_DISCOVERY_RADIUS := 14.0
 
 const SKY_ISLANDS: Array = [
 	{"ox": -37.0, "oy": 34.0, "oz": 32.0, "scale": 1.2, "speed": 0.22, "phase": 0.4},
@@ -163,6 +187,53 @@ static var STAGE_PADS: Array = _build_stage_pads()
 static var RELIC_SECRETS: Array = _build_relics()
 static var SPIRIT_UPDRAFTS: Array = _build_updrafts()
 static var CLOUD_PALACE: Dictionary = _build_cloud_palace()
+static var PLACES: Array = _build_places()
+
+
+static func open_pocket(id: String) -> Dictionary:
+	for p in OPEN_POCKETS:
+		if p["id"] == id:
+			return p
+	return {}
+
+
+static func pocket_center(id: String) -> Vector3:
+	var p: Dictionary = open_pocket(id)
+	if p.is_empty():
+		return Vector3.ZERO
+	var pz: float = float(p["z"])
+	var px: float = path_center_x(pz) + float(p["side"]) * float(p.get("floor", float(p["half_width"]) * 0.86))
+	return Vector3(px, ground_height_at(px, pz), pz)
+
+
+static func _build_places() -> Array:
+	var out: Array = []
+	var grove: Vector3 = pocket_center("wutong-grove")
+	out.append({
+		"id": "wutong-grove", "title": "Wutong Grove", "chinese": "梧桐林",
+		"inscription": "The old grove the valley folk leave uncut. The firebird roosts here, and no axe has touched these trees in living memory.",
+		"x": grove.x, "z": grove.z, "radius": GROVE_DISCOVERY_RADIUS,
+	})
+	var terrace: Vector3 = pocket_center("starfall-terrace")
+	out.append({
+		"id": "starfall-terrace", "title": "Starfall Terrace", "chinese": "坠星台",
+		"inscription": "Seven stones ring a bronze gnomon older than any sect. The faces of the guardians were chiselled away, and the sealed door was built to open only from within.",
+		"x": terrace.x, "z": terrace.z, "radius": PLACE_DISCOVERY_RADIUS,
+	})
+	var field: Vector3 = pocket_center("lantern-field")
+	out.append({
+		"id": "lantern-field", "title": "Lantern Field", "chinese": "灯原",
+		"inscription": "Soul lanterns drift above a still pool that mirrors no sky. The ferrymen say each flame keeps one name from sinking into the Yellow Springs.",
+		"x": field.x, "z": field.z, "radius": PLACE_DISCOVERY_RADIUS,
+	})
+	return out
+
+
+static func get_place(id: String) -> Dictionary:
+	for p in PLACES:
+		if p["id"] == id:
+			return p
+	return {}
 
 # ---------------------------------------------------------------------------
 # Construction helpers
@@ -321,10 +392,36 @@ static func _apply_stage_pad(x: float, z: float, h: float) -> float:
 	var eased := best_t * best_t * (3.0 - 2.0 * best_t)
 	return h * (1.0 - eased) + best_y * eased
 
+## 0..1 blend into the gentle floor of a flat open pocket (Starfall Terrace, Lantern Field).
+static func pocket_weight(x: float, z: float) -> float:
+	var cx := path_center_x(z)
+	var dx := absf(x - cx)
+	if dx <= 8.4:
+		return 0.0
+	var side := -1.0 if x < cx else 1.0
+	var w := 0.0
+	for p in OPEN_POCKETS:
+		if not bool(p.get("flat", false)) or side != float(p["side"]):
+			continue
+		var dz: float = absf(z - float(p["z"]))
+		if dz > float(p["z_half"]) + 12.0:
+			continue
+		var wz: float = 1.0 - _smooth01((dz - float(p["z_half"])) / 12.0)
+		var half: float = float(p["half_width"])
+		var wx: float = 1.0 - _smooth01((dx - (half - 14.0)) / 14.0)
+		w = maxf(w, wz * wx * _smooth01((dx - 8.4) / 8.0))
+	return w
+
+
+static func _pocket_floor_at(x: float, z: float, base_y: float, dx: float) -> float:
+	return base_y + (dx - 10.0) * 0.045 + sin(x * 0.12 + z * 0.07) * 0.35
+
+
 static func ground_height_at(x: float, z: float) -> float:
 	var cx := path_center_x(z)
 	var dx := absf(x - cx)
 	var base_y := base_elevation_at_z(z)
+	var pocket_w: float = pocket_weight(x, z)
 
 	# Immortal realm: floating island shelf, abyss outside it.
 	if z < -286.0 and z > -556.0:
@@ -335,11 +432,14 @@ static func ground_height_at(x: float, z: float) -> float:
 			return _apply_stage_pad(x, z, base_y - edge_drop + micro)
 		return _apply_stage_pad(x, z, base_y - 16.0 - (dx - island_width) * 0.85)
 
-	# Xuan Abyss: flanking chasms below the road shelf.
+	# Xuan Abyss: flanking chasms below the road shelf (a flat pocket bridges one side).
 	if z < -4.0 and z > -276.0 and dx > 14.5:
 		var abyss_drop := minf(28.0, (dx - 14.5) * 1.55)
 		var jag := sin(x * 0.24 + z * 0.14) * 1.6
-		return _apply_stage_pad(x, z, base_y - abyss_drop + jag)
+		var abyss_h := base_y - abyss_drop + jag
+		if pocket_w > 0.001:
+			abyss_h = lerpf(abyss_h, _pocket_floor_at(x, z, base_y, dx), pocket_w)
+		return _apply_stage_pad(x, z, abyss_h)
 
 	var off_path: float = maxf(0.0, dx - 8.4)
 	var ridge_blend := minf(1.0, off_path / 20.0)
@@ -370,6 +470,10 @@ static func ground_height_at(x: float, z: float) -> float:
 			continue
 		var target := base_elevation_at_z(sz) + u * u * 1.2
 		h = h * (1.0 - w) + target * w
+
+	# Flat open pockets: a gentle floor for a destination off the road.
+	if pocket_w > 0.001:
+		h = lerpf(h, _pocket_floor_at(x, z, base_y, dx), pocket_w)
 
 	return _apply_stage_pad(x, z, h)
 
@@ -497,6 +601,49 @@ static func long_sighting_at(def: Dictionary, elapsed: float) -> Dictionary:
 	var u: float = t / float(def["crossing_seconds"])
 	var fade := _smooth01(u / 0.1) * _smooth01((1.0 - u) / 0.1)
 	return {"visible": true, "u": u, "fade": fade, "crossing_time": t}
+
+## One point on the dragon's body: index 0 is the head at route progress
+## head_u, later indices trail behind along the route. The body snakes with a
+## travelling wave that grows from head to tail (serpentine, not a rigid mesh).
+static func long_body_u_step(def: Dictionary) -> float:
+	var samples := 24
+	var acc := 0.0
+	for i in samples:
+		var a: Vector3 = long_route_point(def, float(i) / float(samples))
+		var b: Vector3 = long_route_point(def, float(i + 1) / float(samples))
+		acc += a.distance_to(b)
+	return 1.0 / maxf(acc, 1.0) * float(def["segment_spacing"])
+
+
+static func long_body_point(def: Dictionary, head_u: float, index: int, elapsed: float) -> Vector3:
+	var step: float = long_body_u_step(def)
+	var u: float = head_u - float(index) * step
+	var uc: float = clampf(u, 0.0, 1.0)
+	var p: Vector3 = long_route_point(def, uc)
+	if u < 0.0:
+		var p0: Vector3 = long_route_point(def, 0.0)
+		var p1: Vector3 = long_route_point(def, 0.03)
+		var seg: Vector3 = p1 - p0
+		p = p0 + seg * (u / 0.03)
+	elif u > 1.0:
+		var q0: Vector3 = long_route_point(def, 1.0)
+		var q1: Vector3 = long_route_point(def, 0.97)
+		var seg2: Vector3 = q1 - q0
+		p = q0 + seg2 * ((u - 1.0) / 0.03)
+	var tangent: Vector3 = long_route_point(def, minf(1.0, uc + 0.01)) - long_route_point(def, maxf(0.0, uc - 0.01))
+	tangent.y = 0.0
+	if tangent.length() < 0.001:
+		tangent = Vector3(0, 0, -1)
+	tangent = tangent.normalized()
+	var side := Vector3(tangent.z, 0.0, -tangent.x)
+	var count: int = int(def["segments"])
+	var frac: float = clampf(float(index) / float(maxi(1, count - 1)), 0.0, 1.0)
+	var amp: float = 0.35 + 4.4 * pow(sin(PI * pow(frac, 0.85)), 0.9)
+	var phase: float = elapsed * 2.1 + float(index) * 0.46
+	var sway: float = sin(phase) * amp
+	var heave: float = sin(phase * 0.8 + 1.3) * (0.35 + 1.1 * frac)
+	return p + side * sway + Vector3(0.0, heave, 0.0)
+
 
 static func fenghuang_grove(def: Dictionary) -> Vector3:
 	var x: float = path_center_x(float(def["grove_z"])) + float(def["grove_side"]) * float(def["grove_offset"])
