@@ -20,7 +20,30 @@ func check_near(a: float, b: float, tol: float, label: String) -> void:
 	check(absf(a - b) <= tol, "%s (got %.3f, want %.3f ± %.3f)" % [label, a, b, tol])
 
 
+var _ran := false
+var _post_frames := 0
+var _exit_code := 0
+
+
 func _initialize() -> void:
+	pass
+
+
+## Run after the root window is inside the tree, so audio players really play.
+## One extra frame lets the audio server mix out the stopped voices before exit.
+func _process(_delta: float) -> bool:
+	if _ran:
+		_post_frames += 1
+		if _post_frames < 20:
+			return false
+		quit(_exit_code)
+		return true
+	_ran = true
+	_run_all()
+	return false
+
+
+func _run_all() -> void:
 	test_realms()
 	test_path_and_terrain()
 	test_stages()
@@ -33,6 +56,7 @@ func _initialize() -> void:
 	test_pilgrim_feel()
 	test_open_pocket()
 	test_new_places()
+	test_interiors()
 	test_warp_keeps_progress()
 	test_dialogue()
 	test_realm_life()
@@ -40,7 +64,7 @@ func _initialize() -> void:
 	test_persistence()
 	test_models()
 	print("TESTS_PASSED=%d TESTS_FAILED=%d" % [_passed, _failed])
-	quit(1 if _failed > 0 else 0)
+	_exit_code = 1 if _failed > 0 else 0
 
 
 func test_realms() -> void:
@@ -793,6 +817,7 @@ func test_audio() -> void:
 	check(wav_loop.loop_mode == AudioStreamWAV.LOOP_FORWARD, "ambience stream loops forward")
 	check(wav_loop.loop_end == wav_loop.data.size() / 2, "loop covers the whole buffer")
 	# Director: setup, mute toggle on the Master bus, blend update.
+	AudioDirector.force_playback = true
 	var ad := AudioDirector.new()
 	get_root().add_child(ad)
 	ad.setup()
@@ -819,12 +844,37 @@ func test_audio() -> void:
 	# Positional one-shots and the wonder layer.
 	ad.play_at("dragon_call", Vector3(3.0, 40.0, 100.0), 0.0)
 	check(String(ad.debug().get("last_positional", "")) == "dragon_call", "positional one-shot plays at a world position")
+	var pdbg: Array = ad.debug().get("positional", [])
+	var pos_playing := false
+	var pos_vol := -80.0
+	for pe in pdbg:
+		if bool(pe.get("playing", false)):
+			pos_playing = true
+			pos_vol = float(pe.get("volume_db", -80.0))
+	check(pos_playing, "positional voice reports playing")
+	check(pos_vol > -20.0, "positional voice is audible (%.1f dB)" % pos_vol)
+	var pdbg2: Dictionary = ad.debug()
+	check(String(pdbg2.get("last_positional", "")) == "dragon_call" and bool(pdbg2.get("last_positional_playing", false)), "positional call is recorded as playing at trigger")
+	check(float(pdbg2.get("last_positional_db", -80.0)) > -20.0, "recorded positional volume is audible (%.1f dB)" % float(pdbg2.get("last_positional_db", -80.0)))
+	check(int(pdbg2.get("positional_plays", 0)) == 1, "positional call counter increments")
 	ad.trigger_wonder(2.0)
 	for i in 30:
 		ad.update(0.05, WorldData.get_realm_blend_at_z(400.0), false, false)
 	var wdbg: Dictionary = ad.debug()
 	check(float(wdbg.get("wonder_db", -80.0)) > -40.0, "wonder layer swells in after a discovery (%.1f dB)" % float(wdbg.get("wonder_db", -80.0)))
 	check(float(wdbg.get("wonder_timer", 0.0)) > 0.0, "wonder layer timer is running")
+	check(bool(wdbg.get("music_playing", false)), "realm music voice reports playing")
+	var music_vols: Array = wdbg.get("music_volume_db", [])
+	var max_music_vol := -80.0
+	for mv in music_vols:
+		max_music_vol = maxf(max_music_vol, float(mv))
+	check(max_music_vol > -40.0, "realm music voice is audible (%.1f dB)" % max_music_vol)
+	check(bool(wdbg.get("wonder_playing", false)), "wonder voice reports playing")
+	check(float(wdbg.get("wonder_volume_db", -80.0)) > -40.0, "wonder voice is audible (%.1f dB)" % float(wdbg.get("wonder_volume_db", -80.0)))
+	ad.shutdown()
+	var sdbg: Dictionary = ad.debug()
+	check(not bool(sdbg.get("wonder_playing", true)) and not bool(sdbg.get("music_playing", true)), "shutdown stops the wonder and music voices")
+	check((sdbg.get("positional", []) as Array).is_empty(), "shutdown clears the positional voices")
 	get_root().remove_child(ad)
 	ad.free()
 
@@ -935,6 +985,20 @@ func test_pilgrim_feel() -> void:
 	for i in 40:
 		pil.update_pilgrim(s3, 0.05, 8.0, cam)
 	check(float(pil.pose()["squash"]) < 0.02, "landing squash relaxes again")
+	# Dash: arms sweep back and the pose lingers briefly after the dash ends.
+	var s4 := SimState.new("playing", 0, 545.0)
+	s4.step({"dash_pressed": true, "forward": true, "camera_yaw": 0.0}, 1.0 / 60.0)
+	for i in 8:
+		pil.update_pilgrim(s4, 0.05, 4.0 + float(i) * 0.05, cam)
+	var dp: Dictionary = pil.pose()
+	check(float(dp["arm_l_x"]) > 0.55, "arms sweep back in Wind Step (%.2f rad)" % float(dp["arm_l_x"]))
+	check(float(dp["dash_pose"]) > 0.0, "dash pose recovery is active")
+	# Paused frames (dt = 0) hold the current pose instead of relaxing it.
+	var paused_pose: Dictionary = pil.pose()
+	for i in 10:
+		pil.update_pilgrim(s4, 0.0, 5.0, cam)
+	check_near(float(pil.pose()["dash_pose"]), float(paused_pose["dash_pose"]), 0.001, "dash pose holds while paused")
+	check_near(float(pil.pose()["arm_l_x"]), float(paused_pose["arm_l_x"]), 0.001, "arm sweep holds while paused")
 	get_root().remove_child(pil)
 	pil.free()
 
@@ -1007,6 +1071,64 @@ func test_new_places() -> void:
 	check((wb.get("pocket_lanterns", []) as Array).size() >= 20, "lantern field builds drifting soul lanterns (%d)" % (wb.get("pocket_lanterns", []) as Array).size())
 	check(wb.has("qilin_rest"), "Qilin's Rest stones are placed on the hillside")
 	check(wroot.get_node_or_null("StarfallTerrace") != null and wroot.get_node_or_null("LanternField") != null, "both pocket destinations are built in the world")
+
+
+func test_interiors() -> void:
+	check(WorldData.INTERIOR_SITES.size() == 3, "three covered interiors defined")
+	var ids: Array = WorldData.interior_ids()
+	check(ids.has("starfall-tower") and ids.has("lantern-shrine") and ids.has("wutong-grotto"), "interiors cover tower, shrine and grotto")
+	for site in WorldData.INTERIOR_SITES:
+		var sid: String = String(site["id"])
+		var sx: float = float(site["x"])
+		var sz: float = float(site["z"])
+		var sy: float = float(site["y"])
+		var cx: float = WorldData.path_center_x(sz)
+		var side: float = -1.0 if sx < cx else 1.0
+		check(absf(sx - cx) <= WorldData.corridor_limit(sz, side), "interior %s centre is reachable on foot" % sid)
+		check(absf(WorldData.ground_height_at(sx, sz) - sy) < 0.01, "interior %s floor pad is level at its centre" % sid)
+		for off in [Vector2(2.0, 0.0), Vector2(-2.0, 0.0), Vector2(0.0, 2.0), Vector2(0.0, -2.0)]:
+			check(absf(WorldData.ground_height_at(sx + off.x, sz + off.y) - sy) < 0.05, "interior %s floor is flat 2 m out" % sid)
+		var yaw: float = float(site["yaw"])
+		var door := Vector2(sx + sin(yaw) * float(site["door_offset"]), sz + cos(yaw) * float(site["door_offset"]))
+		var dside: float = -1.0 if door.x < WorldData.path_center_x(door.y) else 1.0
+		check(absf(door.x - WorldData.path_center_x(door.y)) <= WorldData.corridor_limit(door.y, dside), "interior %s doorway is inside the corridor" % sid)
+		# Walk in from outside the door: the sim ends up inside on the level floor.
+		var realm_idx: int = WorldData.get_realm_index_at_z(door.y)
+		var sim := SimState.new("playing", realm_idx, door.y)
+		sim.x = door.x
+		sim.z = door.y
+		sim.y = WorldData.ground_height_at(sim.x, sim.z)
+		for i in 16:
+			sim.step({"forward": true, "camera_yaw": yaw}, 1.0 / 60.0)
+		check(Vector2(sim.x - sx, sim.z - sz).length() < 2.2, "pilgrim walks through the %s door into the room" % sid)
+		check(sim.grounded and absf(sim.y - sy) < 0.35, "pilgrim stands on the %s interior floor" % sid)
+	# Built rooms: mesh, glow, interior light and a door offset from the centre.
+	var wroot := Node3D.new()
+	get_root().add_child(wroot)
+	var wb := WorldBuild.build(wroot)
+	var built: Array = wb.get("interiors", [])
+	check(built.size() == 3, "world builds three interior rooms")
+	for b in built:
+		var node: Node3D = b["node"]
+		var kind: String = String(b["kind"])
+		var prefix: String = String({"tower": "Tower", "shrine": "Shrine", "grotto": "Grotto"}.get(kind, ""))
+		var stone_mi: MeshInstance3D = node.get_node_or_null(prefix + "Stone") as MeshInstance3D
+		var glow_mi: MeshInstance3D = node.get_node_or_null(prefix + "Glow") as MeshInstance3D
+		check(stone_mi != null and stone_mi.mesh != null, "interior %s has a room mesh" % b["id"])
+		check(glow_mi != null and glow_mi.mesh != null, "interior %s has interior glow" % b["id"])
+		var lights := 0
+		var lit := false
+		for ch in node.get_children():
+			if ch is OmniLight3D:
+				lights += 1
+				var l := ch as OmniLight3D
+				if l.light_energy >= 1.0 and l.omni_range >= 6.0 and l.light_color != Color(0, 0, 0):
+					lit = true
+		check(lights >= 1, "interior %s has an interior light" % b["id"])
+		check(lit, "interior %s light is bright enough to read inside" % b["id"])
+		check(float(b["door"].distance_to(b["center"])) > 2.0, "interior %s has a door offset from its centre" % b["id"])
+	get_root().remove_child(wroot)
+	wroot.free()
 
 
 func test_models() -> void:

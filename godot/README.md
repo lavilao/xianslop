@@ -7,7 +7,10 @@ creature and prop models for the look of the world, and synthesises all of its a
 Beyond the port it adds three open-pocket places (Wutong Grove, Starfall Terrace, Lantern
 Field), a 46-segment serpentine Yunhe Long, a nesting Fenghuang, a reactive Qilin beside its
 jade-stone rest, seven speaking roadside figures, animated pilgrim limbs, a wonder music layer,
-positional dragon and Qilin calls, and pause-menu volume sliders.
+positional dragon and Qilin calls, and pause-menu volume sliders. Three covered rooms can be
+entered on foot: the Leaning Tower ground room (Starfall Terrace), the Registry Shrine
+(Lantern Field) and the Grove Grotto (Wutong Grove). A small click gate in the web shell lets
+the browser start audio without autoplay warnings.
 
 ## Run
 
@@ -56,7 +59,9 @@ IndexedDB, so the save survives a page reload.
 Controls in play: WASD walk, mouse look, Space leap / hold to Qi Glide, Shift or Q Wind Step,
 E or F Spirit Pulse, J Chronicle, Esc pause, M mute, `[` `]` music volume, `-` `=` effects
 volume, 1-5 teleport to a realm (keeps relics, places and stage). The pause overlay also has
-Music and Effects volume sliders that save with the pilgrimage. In dialogue: E, F, Enter,
+Music and Effects volume sliders that save with the pilgrimage, and pausing freezes the
+pilgrim's current pose. In the web build an "Enter the pilgrimage" gate appears before the
+title screen; the engine and its audio start on that click. In dialogue: E, F, Enter,
 Space or click advances, Esc or J closes. The hint bar lists them.
 
 The main scene reads `?autostart=1&realm=N&z=Z&x=X&yaw=R&pitch=R&dist=M&t=S&mute=1` from the
@@ -72,22 +77,23 @@ Credited for review and testing.
 | --- | --- |
 | `scripts/world_data.gd` | Deterministic world model: realms, path centreline, terrain height, stage pads, relics, updrafts, soul-stream waypoints, Cloud-Top Palace / sky-island specs, sky-life math |
 | `scripts/sim_state.gd` | Pure pilgrimage simulation: movement, jump/coyote/buffer, glide, dash, pulse, updrafts, relics, realm transitions, cultivation stages, Apex victory |
-| `scripts/world_build.gd` | Terrain mesh, karst spires and far peaks (MultiMesh), procedural trees, CC0 landmark architecture, Cloud-Top Palace, shrines, updrafts, valley mist, the Starfall Terrace and Lantern Field pocket destinations, Qilin's Rest and drifting lanterns |
+| `scripts/world_build.gd` | Terrain mesh, karst spires and far peaks (MultiMesh), procedural trees, CC0 landmark architecture, Cloud-Top Palace, shrines, updrafts, valley mist, the Starfall Terrace and Lantern Field pocket destinations, Qilin's Rest, drifting lanterns and the three covered interiors (Leaning Tower room, Registry Shrine, Grove Grotto) with interior lights |
 | `scripts/mesh_lib.gd` | Procedural low-poly meshes and GLB loading / scaling / tint helpers |
 | `scripts/sky_life.gd` | Serpentine Yunhe Long (46 body segments, fins, head, 4 limbs, pearl), Wutong Fenghuang (vermilion firebird with nesting, preening and flight, plus nest), reactive Qingyan Qilin, spirit cranes, spirit koi, astral koi, wish lanterns |
 | `scripts/realm_life.gd` | Living world: all 15 stage-pad vignettes (figures, props, banners, motes, soul-flame beacons) plus roadside villagers, sect drill formations, ten duels, four soul-ferry boats, the reactive Xuan skirmish and the dialogue spots |
-| `scripts/dialogue.gd` | Dialogue spots and lines for the three speaking figures (Shendao preacher, Jade Sect sentinel, astral scholar) |
+| `scripts/dialogue.gd` | Dialogue spots and lines for the seven speaking figures across all five realms |
 | `scripts/mesh_kit.gd` | Vertex-coloured mesh builder (boxes, cylinders, cones, spheres, octahedra, tori, lathes, ribbons) used by figures, props and the phoenix |
 | `scripts/audio_synth.gd` | Procedural audio synthesis: five looping realm ambience beds, five 10 s realm music loops, an 8 s wonder layer, the glide wind loop and 16 event one-shots as 16-bit mono PCM |
-| `scripts/audio_director.gd` | Audio playback: cross-fades the realm beds with the atmosphere blend, runs the music and wonder layers, the glide wind loop, a one-shot pool, a 4-voice positional pool, volume setters and the Master-bus mute |
+| `scripts/audio_director.gd` | Audio playback: cross-fades the realm beds with the atmosphere blend, runs the music and wonder layers, the glide wind loop, a one-shot pool, a 4-voice positional pool, volume setters, the Master-bus mute, player-state debug info and a shutdown that releases every voice; silent on the headless Dummy driver |
 | `scripts/soul_stream.gd` | Soul-stream spline ribbon, 620 stream motes, ambient motes, pulse bursts and shockwave ring |
-| `scripts/pilgrim.gd` | Robed pilgrim, walk bob, glide lean, camera-facing luminous scarf ribbon |
+| `scripts/pilgrim.gd` | Robed pilgrim with sleeved arms on shoulder pivots, walk swing, glide spread, dash sweep, landing squash and take-off stretch, camera-facing luminous scarf ribbon |
 | `scripts/hud.gd` | Title screen, HUD, realm banner, relic toast, breakthrough line, journal, pause and ascension overlays |
 | `scripts/main.gd` | Environment / sky / sun / fog / atmosphere blend, camera rig, input, wiring |
 | `shaders/` | Sky, terrain, mist, spire, mote, ribbon, ring, beam, water, updraft, scarf, banner shaders |
 | `assets/models/` | 20 CC0 GLB models (see `CREDITS.md`) |
 | `assets/fonts/` | Ma Shan Zheng + Cinzel (SIL OFL) |
-| `tests/test_world.gd` | Headless invariant tests (781 checks) |
+| `web/shell.html` | Custom web export shell: entry gate before the engine starts (audio after a user click), same loading overlay and config placeholders as the default shell |
+| `tests/test_world.gd` | Headless invariant tests (841 checks) |
 | `tests/model_probe.gd` | Dev probe: prints each GLB's bounding box and triangle count |
 | `tools/shrink_glb.py` | Downscales embedded GLB textures |
 
@@ -114,8 +120,10 @@ Credited for review and testing.
   7.5 m.
 - **Interactive**: 15 relic shrines (proximity or Spirit Pulse discovery, journal entries),
   12 spirit updrafts, three discoverable places (Wutong Grove, Starfall Terrace, Lantern Field),
-  the Apex Altar (ends the pilgrimage), realm teleport shortcut keys, M mute toggle,
-  Music/Effects sliders in the pause menu, dialogue advance/close keys.
+  three covered rooms the pilgrim can walk into (Leaning Tower ground room, Registry Shrine,
+  Grove Grotto; walkable visual spaces, no collision), the Apex Altar (ends the pilgrimage),
+  realm teleport shortcut keys, M mute toggle, Music/Effects sliders in the pause menu,
+  dialogue advance/close keys.
 - **Audio (all procedural, no audio files)**: one looping ambience bed and one 10 s music loop per
   realm cross-faded by the realm blend (warm wind, bamboo wind, hollow abyss moan, shimmering
   immortal pad, divine choir pad), an 8 s wonder layer that swells in after discoveries, relic,
@@ -126,5 +134,6 @@ Credited for review and testing.
   ambience at -16 dB, music at -21 dB, one-shots between -11 and 0 dB.
 - **Not implemented in this rewrite**: touch controls; dialogue for the remaining vignette
   figures (the other figures are ambient and never react to the pilgrim); quests or combat;
-  interiors for the two new pocket places (the Starfall door stays sealed); dialogue for the
-  remaining vignette figures; adaptive music per place; GPU performance measurements.
+  collision or deeper furnishing inside the three authored rooms; enterable versions of the
+  imported temple and pavilion buildings (the Starfall sealed door stays closed scenery);
+  adaptive music per place; GPU performance measurements.

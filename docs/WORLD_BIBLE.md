@@ -216,19 +216,25 @@ These placements are implementation choices, not final canon. Their wider ecolog
   stones ring a bronze gnomon on a stepped plinth; three guardian figures have their faces
   chiselled away. A round bronze door with a seam and no handle is set in a low mound, a walled
   hollow to the north holds a glowing star shard, and a leaning tower marks the place from the
-  road. The builders, their era and the purpose of the door are deliberately unresolved.
+  road. The tower's ground room is a hollow, enterable chamber with a stair, a pedestal with a
+  star shard and armillary rings, and a leaning upper shaft (implementation choice, not canon).
+  The builders, their era and the purpose of the door are deliberately unresolved.
 - **Lantern Field (灯原)** — an open pocket west of the Xuan road at Z -208, on a floor bridged
   over the chasm. A still dark pool is ringed by standing lantern poles and 30 drifting soul
   lanterns, with a broken registry gate, five steles and a dark mirror slab. The ferrymen's
-  claim that each flame keeps one name is local belief, not established cosmology.
+  claim that each flame keeps one name is local belief, not established cosmology. Beside the
+  pool stands the **Registry Shrine**, a roofed open-front hall with an altar and a glowing
+  registry stele (implementation choice, not canon). A rock-hewn **Grove Grotto** sits at the
+  back of the Wutong Grove, with a lamp table and teal crystals; its origin is left open.
 - **Xuan roadside skirmish** — a two-adept clash beside the road at Z -62 (13 m west). It
   repeats a 72 s cycle: rest, gather, clash, aftermath (a fallen adept, a planted torn banner and
   a scorch mark remain until the next cycle). If the pilgrim comes within 18 m during gather or
   clash, both adepts pause and turn to the pilgrim, then escalate; the modao adept flees instead
   of falling and the xiandao adept stands watch. Without an approach the modao adept falls.
-- **Dialogue figures** — the Shendao preacher (Mortal sermon pad), the Jade Sect sentinel
-  (Spiritual gate ruin) and the astral scholar (Immortal scholar pad) speak a few lines when the
-  pilgrim approaches. Their words are implementation choices, not final canon.
+- **Dialogue figures** — seven figures across all five realms (Shendao preacher, bell keeper,
+  Jade Sect sentinel, drill instructor, Yellow Springs boatman, astral scholar and empty-throne
+  herald) speak a few lines when the pilgrim approaches. Their words are implementation choices,
+  not final canon.
 
 ## Four Symbols and directional mythology
 

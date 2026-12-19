@@ -140,6 +140,14 @@ func _ready() -> void:
 		WorldData.CLOUD_PALACE["x"], WorldData.CLOUD_PALACE["summit_y"], WorldData.CLOUD_PALACE["z"]])
 
 
+func _notification(what: int) -> void:
+	# Stop every voice while the scene is still whole, so no audio playback
+	# outlives the tree when the game quits.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		if audio != null and is_instance_valid(audio):
+			audio.shutdown()
+
+
 func _read_params() -> Dictionary:
 	var params: Dictionary = {}
 	if OS.has_feature("web"):
@@ -286,7 +294,8 @@ func _process(delta: float) -> void:
 	_apply_atmosphere(sim.z)
 	sky_life.update(elapsed, sim.z, Vector3(sim.x, sim.y, sim.z))
 	soul_stream.update(dt, elapsed, Vector3(sim.x, sim.y, sim.z), _cam_pos, 0.85)
-	pilgrim.update_pilgrim(sim, dt, elapsed, _cam_pos)
+	# Pose freezes while paused (dt = 0) so the last stance stays on screen.
+	pilgrim.update_pilgrim(sim, 0.0 if sim.phase == "paused" else dt, elapsed, _cam_pos)
 	realm_life.update(elapsed, sim.z, Vector3(sim.x, sim.y, sim.z))
 	audio.update(dt, WorldData.get_realm_blend_at_z(sim.z), sim.gliding and sim.phase == "playing" and not _journal_open, sim.phase == "title")
 	_update_world_cues()
@@ -294,7 +303,7 @@ func _process(delta: float) -> void:
 	hud.update_hud(sim, dt, sim.phase == "title", sim.phase == "paused", audio.music_gain, audio.sfx_gain)
 
 	_debug_poll += dt
-	if _debug_poll > 1.0:
+	if _debug_poll > 0.25:
 		_debug_poll = 0.0
 		_publish_debug()
 
@@ -751,6 +760,10 @@ func _publish_debug() -> void:
 		"fenghuang": sky_life.fenghuang_state(),
 		"dragon_segments": sky_life.dragon_body_mm.instance_count if sky_life.dragon_body_mm != null else 0,
 		"places_known": WorldData.PLACES.size(), "pockets": WorldData.OPEN_POCKETS.size(),
+		"gliding": sim.gliding, "grounded": sim.grounded, "dash_timer": snappedf(sim.dash_timer, 0.01),
+		"vy": snappedf(sim.vy, 0.01), "fov": snappedf(camera.fov, 0.1),
+		"pose": {"spread": snappedf(float(pilgrim.pose()["spread"]), 0.01), "squash": snappedf(float(pilgrim.pose()["squash"]), 0.01), "stretch": snappedf(float(pilgrim.pose()["stretch"]), 0.01), "lean": snappedf(float(pilgrim.pose()["lean"]), 0.01), "arm_l_x": snappedf(float(pilgrim.pose()["arm_l_x"]), 0.01), "arm_l_z": snappedf(float(pilgrim.pose()["arm_l_z"]), 0.01), "arm_r_z": snappedf(float(pilgrim.pose()["arm_r_z"]), 0.01), "body_scale_y": snappedf(float(pilgrim.pose()["body_scale_y"]), 0.01)},
+		"interiors": WorldData.interior_ids(),
 		"dialogue": {"open": _dialogue_active, "spot": _dialogue_spot_id, "line": _dialogue_line, "seen": _dialogue_seen.duplicate()},
 	}
 	if OS.has_feature("web"):

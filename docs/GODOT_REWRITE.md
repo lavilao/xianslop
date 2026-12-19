@@ -126,6 +126,25 @@ reference; the Godot project is the rewrite requested by the user.
   larger bolt) and the outcome becomes `flee`: the modao adept flees instead of falling and the
   xiandao adept stands watch. Without an approach the outcome is `fall`. State resets on rest;
   exposed as `skirmish_state()` and `skirmish_outcome()`.
+- **Covered interiors** (`WorldData.INTERIOR_SITES`, `WorldBuild._build_interiors`): three
+  rooms the pilgrim can walk into through a ground-level doorway. The **Leaning Tower** at
+  Starfall Terrace has a hollow ground room (ring wall with a 2 m doorway, jamb stones and
+  lintel, floor slab, closed ceiling, spiral stair, pedestal with a glowing star shard and two
+  armillary rings, four wall light slits, a warm interior light) and a leaning upper shaft of
+  three overlapping drums above the roof. The **Registry Shrine** at Lantern Field is an
+  open-front roofed hall (four pillars, lintel and plaque, layered hipped roof with upturned
+  corner tips and ridge finials, plaster walls with glowing lattice windows, timber ceiling
+  beams, altar with a glowing registry stele, banners, sconces, cushions, censer and offering
+  table, one warm interior light). The **Grove Grotto** at Wutong Grove is a rock-hewn chamber
+  (closed floor slab, back and side walls, front flanks with a 2.2 m doorway, lintel, ceiling
+  slab, rough jamb stones, outer boulder mound kept outside the room, hanging rock teeth, stone
+  lamp table, teal pool, glowing crystal clusters, teal and warm interior lights). Each site
+  levels its own floor pad in `WorldData.ground_height_at` (a blend into the surrounding
+  terrain) and is kept clear of scatter, spires and the grove trees. The pocket glow material
+  now keeps its per-vertex tints, so lanterns, crystals and interior glows are coloured instead
+  of clipping white. The rooms are visual spaces without collision (the pilgrim can also pass
+  through walls, as with other props); the sealed bronze door at the terrace stays closed
+  scenery, and the imported temple and pavilion models remain exterior architecture.
 - **Dialogue figures** (`godot/scripts/dialogue.gd`, `Dialogue.SPOTS`): seven figures across all
   five realms speak when the pilgrim comes within 4.8 m: the Shendao preacher (Mortal sermon
   pad, Z 507.7), the keeper of the cracked bell (Mortal bell ruin, Z 507.5), the Jade Sect
@@ -157,17 +176,31 @@ reference; the Godot project is the rewrite requested by the user.
   scarf ribbon whose length grows with relics and cultivation stage. The two arms now hang on
   shoulder pivots and swing with the stride, spread wide and sweep back in Qi Glide, and trail
   back in a Wind Step dash; the body squashes on landing and stretches on take-off, and the
-  camera widens its field of view slightly while gliding or dashing.
+  camera widens its field of view slightly while gliding or dashing. The Wind Step stance
+  recovers over about 0.2 s and landing squash fades over about 0.3 s; pausing freezes the
+  pose, so a dash, glide or landing stance stays on screen while the pause menu is open.
 - **HUD** (`godot/scripts/hud.gd`): title screen, realm name, cultivation stage, qi bar, relic
   counter, pilgrimage progress, realm banner, relic toast, breakthrough line, mute indicator,
   dialogue panel, Chronicle journal, pause overlay, ascension overlay. Fonts: Cinzel + Ma Shan Zheng (SIL OFL).
 - **Web build**: single-threaded Godot web export (about 30 MB pck) served from `build/web`;
   `scripts/build_web.sh` runs the tests, exports, and copies the export icon to `favicon.ico` so
-  the browser console stays clean.
+  the browser console stays clean. It uses the custom shell `godot/web/shell.html`, which shows
+  an entry gate ("Enter the pilgrimage") and starts the engine only on that click, so the
+  browser AudioContext is created after a user gesture and no autoplay warning appears in the
+  console. Headless runs with the Dummy audio driver do not start voices (there is no audio
+  device); the audio director also stops every voice and drops its stream when the tree exits.
 
 ## Verification
 
-- `godot --headless --path godot --script res://tests/test_world.gd` — 781 checks, all pass.
+- `godot --headless --path godot --script res://tests/test_world.gd` — 841 checks, all pass.
+  The gap-closing pass adds checks for: the three covered interiors (sites defined, reachable
+  centres, level floor pads and flat floor 2 m around each, reachable doorways, a simulated walk
+  from the doorway into each room ending grounded on its floor, room mesh and glow, an interior
+  light bright enough to read inside, door offset), the audio voices (music, wonder and
+  positional voices report playing with audible volume, positional trigger recording and call
+  counter, shutdown stopping and clearing every voice), the Wind Step pose recovery and the
+  paused-pose hold, and a short multi-frame wait after shutdown so the test run exits without
+  leaked audio objects.
   New checks cover: the serpentine dragon body (46 segments on the route, spacing, travelling
   wave, 55-110 m span, tail behind head, MultiMesh/head/limbs/fins, culling), Fenghuang nesting
   and preening phases and nest, the pilgrim's arm swing, glide spread, landing squash and
@@ -273,6 +306,43 @@ reference; the Godot project is the rewrite requested by the user.
   - Pause menu: `shots/godot-w-pause-sliders.png` shows the Music volume and Effects volume
     sliders in the pause overlay.
 
+- Browser check of the gap-closing pass (exported web build with the `godot/web/shell.html`
+  gate, Chromium, same preview origin):
+  - Entry gate and console: the page shows the gate ("SOULSTREAM / 五界 / Five Realms · A
+    Xianxia Pilgrimage / Enter the pilgrimage"); the engine loads and enters play only after
+    clicking the button. A clean run (autostart at Starfall Terrace, waited through a place
+    discovery, wonder layer and music ramp, no screenshots) returned an empty console list (no
+    audio warnings, no errors). `shots/godot-w2-gate.png` shows the gate.
+  - Poses, from real key input in play (W run, Shift dash, Space hold glide, release to land):
+    dash reported `arm_l_x: 1.19, arm_l_z: -0.55, spread: 0.2, lean: -0.34, dash_timer: 0,
+    grounded: true` (`shots/godot-w2-dash.png`, pilgrim leaning forward with both arms swept
+    back and dash motes behind); glide reported `gliding: true, spread: 1.07, arm_l_z: -1.42,
+    arm_r_z: 1.42, arm_l_x: -0.5, lean: -0.44, fov: 61.2` (`shots/godot-w2-glide.png`, arms
+    spread wide mid-air); landing reported `grounded: true, squash: 0.11, body_scale_y: 0.89,
+    fov: 58.3` (`shots/godot-w2-land.png`, body compressed on the ground).
+  - Interiors: at `?autostart=1&realm=0&z=352.1&x=52.5&yaw=-1.17&pitch=0.16&dist=7.2` holding
+    W walked the pilgrim from the doorway (52.5, 352.1) to (54.1, 351.4), grounded at
+    y 30.4, 1.26 m from the tower centre; `shots/godot-w2-tower-walkin.png` shows the pilgrim
+    inside the tower room with the stair, pedestal glow and ceiling. `shots/godot-w2-tower-outside.png`
+    shows the hollow tower from the terrace with the leaning upper shaft.
+    `shots/godot-w2-shrine-inside.png` and `shots/godot-w2-shrine-outside.png` show the
+    Registry Shrine interior (walls, windows, beams, ceiling, altar, stele, banners, cushions,
+    censer) and its open front from the pool side. `shots/godot-w2-grotto-inside.png` and
+    `shots/godot-w2-grotto-outside.png` show the Grove Grotto chamber (walls, stalactites,
+    lamp table, pool, crystals) and its rock doorway; the grove ring tree that blocked the
+    entrance in the first capture was removed. An earlier tower interior close-up
+    (`shots/godot-w2-tower-inside.png`) was taken before the light was toned down.
+  - Audio state: after arriving at Starfall Terrace, `music_playing: true` with
+    `music_realms: [0]` and `music_volume_db: -21.1` at steady level (it ramps from -80 at
+    about 0.9/s; -38.8 dB during the first seconds), `ambient_realms: [0]`,
+    `wonder_playing: true` with `wonder_volume_db: -26.4` (rising toward -17) and
+    `wonder_timer: 6.7` after the place discovery. At realm 1, z 200, t 33:
+    `last_positional: "dragon_call"`, `last_positional_playing: true` (captured at the trigger),
+    `last_positional_db: 1.0`, `positional_plays: 1`, `music_playing: true` for realm 1 at
+    -34.2 dB while ramping, `ambient_realms: [1]`. Walking toward the grazing Qilin until it
+    lifted its head gave `qilin: "notice"`, `last_positional: "qilin_chime"`,
+    `last_positional_playing: true`, `last_positional_db: 0.0`, `positional_plays: 2`.
+
 ## Known limitations and differences from the TypeScript prototype
 
 - **Vignette figures are mostly ambient**: seven figures (preacher, bell keeper, Jade Sect
@@ -281,9 +351,11 @@ reference; the Godot project is the rewrite requested by the user.
   pilgrim, and there are no quests or combat. The prototype's
   Shendaoist roadside preacher shrines with rotating halo wheels and orbiting scrolls were not
   ported as separate roadside shrines (the pad sermon keeps the preacher and halo ring).
-- **Audio is procedural and simple**: mono 16 kHz synthesis, no music, no positional audio, no
-  per-channel volume sliders (only the Master-bus mute). The mix was checked by state and
-  synthesis tests, not by ear in this environment.
+- **Covered interiors**: three authored rooms (the Leaning Tower ground room, the Registry
+  Shrine and the Grove Grotto) render and can be entered on foot, but they have no collision
+  (the pilgrim can also pass through their walls, as with other props), contain no NPCs,
+  pickups or events, and are modest in size; the sealed bronze door at Starfall Terrace does
+  not open. The imported temple, pagoda and pavilion models remain exterior scenery.
 - **Fenghuang**: a procedural vermilion firebird rather than the tinted peacock (the peacock GLB
   is still in `assets/models/` but is no longer loaded). Its perch sits among the blossom
   canopies rather than on a dedicated wutong trunk; the nest is a procedural bowl with three eggs
@@ -292,19 +364,20 @@ reference; the Godot project is the rewrite requested by the user.
 - **Dragon**: the body is now segment-animated and serpentine, but its route and timing are the
   same fixed 150 s / 66 s crossing loop; it does not rest in clouds, follow rivers or react to
   the pilgrim. The CC0 `chinese-dragon.glb` model is no longer loaded by the game.
-- **Pockets**: the two new places are scenery and discovery only: the sealed door does not open,
-  the star shard and mirror slab are static props, and there is no interior. The Wutong Grove
-  floor is unchanged; only the two new pockets use the flat-floor blend.
+- **Pockets**: the two new places are scenery, discovery and the three rooms above only: the
+  sealed door does not open, the star shard and mirror slab are static props, and the other
+  structures have no interior. The Wutong Grove terrain is unchanged except for the grotto's
+  floor pad; only the two new pockets use the flat-floor blend.
 - **Not ported to Godot**: touch controls; the original HUD's display-range selector.
 - **Simulation depth**: the Qilin cycle and the Xuan skirmish are deterministic elapsed-time
   loops with distance culling plus one reaction tier each (notice, then flee or escalate); they
-  do not persist outcomes between sessions or vary between cycles beyond that. The Wutong Grove
-  pocket is the only open pocket so far, and its grove is the existing cherry-blossom grove (no
-  dedicated wutong trees were added).
+  do   not persist outcomes between sessions or vary between cycles beyond that. The Wutong Grove
+  grove is the existing cherry-blossom grove (no dedicated wutong trees were added).
 - **Audio limits**: still mono 16 kHz synthesis; music is one 10 s loop per realm plus the
   shared wonder layer (no adaptive layers per place); only the dragon call and Qilin chime are
-  positional; the mix was checked by state and synthesis tests and browser debug values, not by
-  ear.
+  positional (no HRTF or reverb); the mix was checked by synthesis tests and browser player
+  state, not by ear. Headless runs with the Dummy audio driver do not start voices, and the web
+  build needs the entry-gate click before audio can start (browser autoplay rule).
 - **Persistence limits**: one save slot; saves position, progress and audio settings, not
   world-event state (the skirmish and creatures always run on session elapsed time). Reload and
   continue were verified in the exported web build in Chromium; other browsers were not tested.

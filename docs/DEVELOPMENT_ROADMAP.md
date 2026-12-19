@@ -183,15 +183,14 @@ A task is complete only when:
 **Status:** The game has been rewritten in Godot 4.8 under `godot/`. The pilgrimage corridor,
 the five realms, the soul stream, the two sky-life cycles, relic shrines, updrafts, the Cloud-Top
 Palace landmark and the full movement/progression simulation are ported and covered by headless
-tests (781 checks). CC0 architecture, creature and prop models are integrated for the world's
+tests (841 checks). CC0 architecture, creature and prop models are integrated for the world's
 look. See `docs/GODOT_REWRITE.md` and `godot/README.md` for the exact status, and
 `godot/CREDITS.md` for model and font licences.
 
 The living world and audio pass is also implemented: all 15 stage pads carry their staged
 vignettes with figures and motion, roadside villagers, sect drill formations, ten duels and four
 soul-ferry boats are in place, the Fenghuang is a procedural vermilion firebird, and all audio
-is synthesised in code with an M mute toggle. The test suite now has 781 checks. See
-`docs/GODOT_REWRITE.md`.
+is synthesised in code with an M mute toggle. See `docs/GODOT_REWRITE.md`.
 
 The follow-up pass chosen by the user is implemented: save/continue persistence; five
 procedural music loops cross-faded per realm plus music and effects volume keys; a hybrid world
@@ -224,6 +223,22 @@ voice pool for those two calls, and Music/Effects volume sliders in the pause me
 sun, ambient light and fog now breathe slowly. Four more figures speak (seven in total across
 all five realms) and continuing a save no longer shows stale toasts.
 
+The gap-closing pass is implemented on top: three covered interiors can be entered on foot —
+the hollow ground room of the Leaning Tower at Starfall Terrace (doorway, ceiling, spiral
+stair, pedestal and armillary glow, leaning upper shaft), the open-front Registry Shrine at
+Lantern Field (pillars, roof, beams, altar with glowing registry stele, banners and sconces)
+and the rock-hewn Grove Grotto at Wutong Grove (closed chamber, stone lamp table, pool and
+crystals); each has a levelled floor pad in the terrain and an interior light, and the grove
+ring was cleared at the grotto entrance. The pilgrim's dash and landing poses now linger and
+freeze when paused, the glow material keeps its vertex tints (lanterns, crystals and interior
+lights are coloured instead of clipping white), headless runs with the Dummy audio driver skip
+starting voices so the main scene quits with no leaked objects, and the exported web build uses
+`godot/web/shell.html` with an "Enter the pilgrimage" click gate so audio starts after a user
+gesture and the browser console is clean. Headless tests now number 841; all three covered
+rooms, the playing audio voices and the pose details are verified in the exported web build
+(see `docs/GODOT_REWRITE.md` for the recorded states and screenshots).
+
 Still open after the rewrite: touch controls, dialogue for the remaining vignette figures,
-quests, interiors for the new pockets, GPU performance measurements, richer skirmish or
-creature behaviours, adaptive music per place, and the wider expansion phases above.
+quests, collision and deeper furnishing inside the authored rooms, enterable versions of the
+imported temple/pavilion buildings, GPU performance measurements, richer skirmish or creature
+behaviours, adaptive music per place, and the wider expansion phases above.

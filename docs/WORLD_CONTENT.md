@@ -38,8 +38,16 @@ It is not an exhaustive asset-by-asset technical audit. Re-check the source befo
 >   Fenghuang now nests for 12 s after landing, then preens before flying, in a built nest;
 > - Qilin's Rest: a ring of six jade stones beside the Qingyan Qilin's grazing ground, and a
 >   positional jade chime when the Qilin notices the pilgrim.
-> - five procedural realm ambience beds, five realm music loops, fourteen one-shots, M mute and
->   music/effects volume keys;
+> - three covered interiors the pilgrim can enter on foot (visual rooms, no collision): the
+>   Leaning Tower ground room at Starfall Terrace (hollow ring wall with doorway, spiral stair,
+>   pedestal with star shard and armillary rings, wall light slits), the Registry Shrine at
+>   Lantern Field (open-front roofed hall with altar, glowing registry stele, banners and
+>   sconces) and the Grove Grotto at Wutong Grove (rock-hewn chamber with lamp table, pool and
+>   glowing crystals). Each levels its own floor pad; the sealed Starfall door stays closed and
+>   the imported temple/pavilion models remain exterior scenery;
+> - five procedural realm ambience beds, five realm music loops, an 8 s wonder layer, sixteen
+>   one-shots (including positional dragon call and Qilin chime), M mute, music/effects volume
+>   keys and pause-menu sliders;
 > - JSON save/continue persistence (autosave on relic, place, breakthrough, realm, pause,
 >   title, victory, volume/mute keys and realm shortcuts), including music/effects trims and
 >   mute; verified across a page reload in the exported web build.

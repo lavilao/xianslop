@@ -170,7 +170,7 @@ static func fenghuang_phase_at(def: Dictionary, elapsed: float) -> String:
 # the pocket, so a destination can stand there; "floor" is its lateral offset.
 const OPEN_POCKETS: Array = [
 	{"id": "wutong-grove", "z": 430.0, "side": -1.0, "half_width": 64.0, "z_half": 24.0, "flat": false, "floor": 55.0},
-	{"id": "starfall-terrace", "z": 360.0, "side": 1.0, "half_width": 80.0, "z_half": 24.0, "flat": true, "floor": 56.0},
+	{"id": "starfall-terrace", "z": 360.0, "side": 1.0, "half_width": 84.0, "z_half": 24.0, "flat": true, "floor": 56.0},
 	{"id": "lantern-field", "z": -208.0, "side": -1.0, "half_width": 72.0, "z_half": 22.0, "flat": true, "floor": 46.0},
 ]
 const GROVE_DISCOVERY_RADIUS := 13.0
@@ -188,6 +188,9 @@ static var RELIC_SECRETS: Array = _build_relics()
 static var SPIRIT_UPDRAFTS: Array = _build_updrafts()
 static var CLOUD_PALACE: Dictionary = _build_cloud_palace()
 static var PLACES: Array = _build_places()
+## Covered spaces the pilgrim can walk into (leaning tower, registry shrine,
+## grove grotto). Each site flattens its own floor pad so the inside is level.
+static var INTERIOR_SITES: Array = _build_interior_sites()
 
 
 static func open_pocket(id: String) -> Dictionary:
@@ -234,6 +237,59 @@ static func get_place(id: String) -> Dictionary:
 		if p["id"] == id:
 			return p
 	return {}
+
+
+## Covered interiors: positions are derived from the pocket centres and the
+## raw terrain (before floor pads), so the pad sits flush with the ground.
+static func _build_interior_sites() -> Array:
+	var out: Array = []
+	# Leaning tower at Starfall Terrace: east Mortal pocket (floor 56), local (21.5, -9.0).
+	var st_pcx: float = path_center_x(360.0) + 56.0
+	var tx: float = st_pcx + 21.5
+	var tz: float = 360.0 - 9.0
+	var ty: float = _ground_height_raw(tx, tz)
+	var tyaw: float = atan2(st_pcx - tx, 360.0 - tz)
+	out.append({
+		"id": "starfall-tower", "title": "The Leaning Tower", "chinese": "斜星塔", "kind": "tower",
+		"x": tx, "z": tz, "y": ty, "yaw": tyaw, "door_offset": 2.95,
+		"floor_radius": 3.2, "reach": 6.2,
+		"note": "A hollow ground room under the leaning observatory shaft, entered from the terrace side.",
+	})
+	# Registry shrine at Lantern Field: west Xuan pocket (floor 46), local (9.0, -17.0).
+	var lf_pcx: float = path_center_x(-208.0) - 46.0
+	var sx: float = lf_pcx + 9.0
+	var sz: float = -208.0 - 17.0
+	out.append({
+		"id": "lantern-shrine", "title": "Registry Shrine", "chinese": "灯籍祠", "kind": "shrine",
+		"x": sx, "z": sz, "y": _ground_height_raw(sx, sz), "yaw": 0.0, "door_offset": 2.7,
+		"floor_radius": 6.4, "reach": 9.2,
+		"note": "A roofed wayside hall beside the soul-lantern pool, open at the front.",
+	})
+	# Grove grotto at Wutong Grove: west Mortal pocket (floor 55), local (-4.0, -11.0).
+	var wg_pcx: float = path_center_x(430.0) - 55.0
+	var gx: float = wg_pcx - 4.0
+	var gz: float = 430.0 - 11.0
+	out.append({
+		"id": "wutong-grotto", "title": "Grove Grotto", "chinese": "梧桐洞", "kind": "grotto",
+		"x": gx, "z": gz, "y": _ground_height_raw(gx, gz), "yaw": 0.0, "door_offset": 3.3,
+		"floor_radius": 5.4, "reach": 8.2,
+		"note": "A rock-hewn cave chamber at the back of the wutong grove.",
+	})
+	return out
+
+
+static func get_interior(id: String) -> Dictionary:
+	for s in INTERIOR_SITES:
+		if s["id"] == id:
+			return s
+	return {}
+
+
+static func interior_ids() -> Array:
+	var out: Array = []
+	for s in INTERIOR_SITES:
+		out.append(String(s["id"]))
+	return out
 
 # ---------------------------------------------------------------------------
 # Construction helpers
@@ -418,6 +474,29 @@ static func _pocket_floor_at(x: float, z: float, base_y: float, dx: float) -> fl
 
 
 static func ground_height_at(x: float, z: float) -> float:
+	var h: float = _ground_height_raw(x, z)
+	# Level floor pads for the covered interiors (tower, shrine, grotto).
+	var best_t := 0.0
+	var pad_y := h
+	for site in INTERIOR_SITES:
+		var sdx: float = x - float(site["x"])
+		var sdz: float = z - float(site["z"])
+		var sd := sqrt(sdx * sdx + sdz * sdz)
+		var reach: float = float(site["reach"])
+		if sd >= reach:
+			continue
+		var inner: float = float(site["floor_radius"])
+		var t: float = 1.0 if sd <= inner else 1.0 - (sd - inner) / maxf(0.01, reach - inner)
+		t = _smooth01(t)
+		if t > best_t:
+			best_t = t
+			pad_y = float(site["y"])
+	if best_t > 0.0:
+		h = lerpf(h, pad_y, best_t)
+	return h
+
+
+static func _ground_height_raw(x: float, z: float) -> float:
 	var cx := path_center_x(z)
 	var dx := absf(x - cx)
 	var base_y := base_elevation_at_z(z)

@@ -20,6 +20,7 @@ var _lean := 0.0
 var _arm_spread := 0.0
 var _squash := 0.0
 var _stretch := 0.0
+var _dash_pose := 0.0
 var _was_grounded := true
 var _prev_vy := 0.0
 
@@ -182,7 +183,7 @@ func pose() -> Dictionary:
 		"arm_l_x": arm_l.rotation.x, "arm_r_x": arm_r.rotation.x,
 		"arm_l_z": arm_l.rotation.z, "arm_r_z": arm_r.rotation.z,
 		"spread": _arm_spread, "squash": _squash, "stretch": _stretch,
-		"lean": _lean, "body_scale_y": body.scale.y,
+		"lean": _lean, "body_scale_y": body.scale.y, "dash_pose": _dash_pose,
 	}
 
 
@@ -201,14 +202,20 @@ func update_pilgrim(sim: SimState, dt: float, elapsed: float, cam_pos: Vector3) 
 		_stretch = 0.16
 	_was_grounded = grounded
 	_prev_vy = sim.vy
-	_squash = lerpf(_squash, 0.0, clampf(dt * 9.0, 0.0, 1.0))
-	_stretch = lerpf(_stretch, 0.0, clampf(dt * 10.0, 0.0, 1.0))
+	# The pose holds while paused (dt is 0): squash and arm sweep stay frozen.
+	_squash = lerpf(_squash, 0.0, clampf(dt * 5.5, 0.0, 1.0))
+	_stretch = lerpf(_stretch, 0.0, clampf(dt * 8.0, 0.0, 1.0))
+	if sim.dash_timer > 0.0:
+		_dash_pose = 0.22
+	elif dt > 0.0:
+		_dash_pose = maxf(0.0, _dash_pose - dt)
+	var dashing: bool = sim.dash_timer > 0.0 or _dash_pose > 0.0
 
 	# Body lean and bob.
 	var target_lean := 0.0
 	if sim.gliding:
 		target_lean = -0.5
-	elif sim.dash_timer > 0.0:
+	elif dashing:
 		target_lean = -0.34
 	elif speed > 0.8 and grounded:
 		target_lean = -0.07 * (speed / 11.5)
@@ -230,7 +237,7 @@ func update_pilgrim(sim: SimState, dt: float, elapsed: float, cam_pos: Vector3) 
 	if sim.gliding:
 		target_spread = 1.1
 		target_arm_x = -0.5
-	elif sim.dash_timer > 0.0:
+	elif dashing:
 		target_spread = 0.2
 		target_arm_x = 0.95
 	elif not grounded:
@@ -241,7 +248,7 @@ func update_pilgrim(sim: SimState, dt: float, elapsed: float, cam_pos: Vector3) 
 	if grounded and speed > 0.6:
 		swing_amp = clampf(speed / 11.5, 0.0, 1.2) * 0.62
 	var swing := sin(_walk_phase) * swing_amp
-	var follow: float = clampf(dt * 14.0, 0.0, 1.0)
+	var follow: float = clampf(dt * 16.0, 0.0, 1.0)
 	arm_l.rotation.x = lerpf(arm_l.rotation.x, target_arm_x + swing, follow)
 	arm_r.rotation.x = lerpf(arm_r.rotation.x, target_arm_x - swing, follow)
 	arm_l.rotation.z = lerpf(arm_l.rotation.z, -(0.35 + _arm_spread), follow)
