@@ -41,7 +41,8 @@ export interface WorldVisualRig {
     brightnessScale: number,
     pulseWaveTimer?: number,
     playerX?: number,
-    playerZ?: number
+    playerZ?: number,
+    playerDashing?: boolean
   ) => void;
   dispose: () => void;
 }
@@ -1271,42 +1272,6 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     group.add(sanctPav);
   }
 
-  // BRANCHING SITE 5: Immortal Intact Sanctuary Isle, Sacred Peach Tree & Jade Pavilion (z = -410, +34)
-  {
-    const sZ = sanctuaryZ;
-    const sX = sanctuaryX;
-    const sY = groundHeightAt(sX, sZ);
-
-    const sanctRoot = new THREE.Mesh(islandRootGeo, organicVertexMat);
-    sanctRoot.scale.set(1.45, 1.35, 1.55);
-    sanctRoot.position.set(sX, sY - 2.2, sZ);
-    group.add(sanctRoot);
-
-    // Intact Luminous Sacred Peach Tree & Serene Jade Sanctuary Pavilion
-    const sacredTree = createGnarledTree(sX + 6.5, sZ - 4.0, 0x8a3b64, 0xffb3c8, 41, 2.15);
-    group.add(sacredTree);
-
-    const sanctPav = new THREE.Group();
-    sanctPav.position.set(sX - 4.5, sY - 0.1, sZ + 2.0);
-    const sBase = new THREE.Mesh(cylGeo, marbleMat);
-    sBase.scale.set(9.2, 1.2, 9.2);
-    sBase.position.y = 0.5;
-    sanctPav.add(sBase);
-    for (const px of [-2.8, 2.8]) {
-      for (const pz of [-2.8, 2.8]) {
-        const col = new THREE.Mesh(cylGeo, jadeMat);
-        col.scale.set(0.48, 4.8, 0.48);
-        col.position.set(px, 3.0, pz);
-        sanctPav.add(col);
-      }
-    }
-    const sRoof = new THREE.Mesh(sectRoofGeo, organicVertexMat);
-    sRoof.scale.set(1.5, 1.25, 1.5);
-    sRoof.position.y = 5.4;
-    sanctPav.add(sRoof);
-    group.add(sanctPav);
-  }
-
   // Two Cleaved & Tilted Ruined Immortal Palace Courtyards in Outer Space (z = -345 & z = -485)
   for (const palaceSpec of [
     { z: -345, ox: 12.5, rotY: -0.35, rotZ: -0.14 },
@@ -2120,11 +2085,12 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     brightnessScale: number,
     pulseWaveTimer = 0,
     playerX = 0,
-    playerZ = 545
+    playerZ = 545,
+    playerDashing = false
   ) {
     mortalAntiquity.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ);
     livingWorld.update(elapsed, brightnessScale);
-    mythicSky.update(elapsed, brightnessScale);
+    mythicSky.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, playerDashing);
 
     for (let i = 0; i < godRayMats.length; i++) {
       godRayMats[i].uniforms.uTime.value = elapsed;

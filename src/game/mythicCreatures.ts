@@ -1,10 +1,24 @@
 import * as THREE from 'three';
+import {
+  evaluateDragonLifecycle,
+  evaluateFenghuangLifecycle,
+  evaluateQilinReaction,
+  qilinAnchorPosition,
+  resolveDetailTier,
+} from './mythicEcology';
 import { OrganicMeshBuilder, applyRimLitOrganicShader } from './organicGeo';
 import { groundHeightAt, pathCenterXAtZ } from './worldData';
 
 export interface MythicSkySystem {
   group: THREE.Group;
-  update: (elapsed: number, brightnessScale: number) => void;
+  update: (
+    elapsed: number,
+    brightnessScale: number,
+    pulseWaveTimer?: number,
+    playerX?: number,
+    playerZ?: number,
+    playerDashing?: boolean
+  ) => void;
   dispose: () => void;
 }
 
@@ -16,6 +30,8 @@ interface DragonActor {
   ringSpacing: number;
   swayAmp: number;
   swayFreq: number;
+  anchorX: number;
+  anchorZ: number;
   bodyGeo: THREE.BufferGeometry;
   ringCenters: THREE.Vector3[];
   ringTangents: THREE.Vector3[];
@@ -23,31 +39,56 @@ interface DragonActor {
   foreLimbGroup: THREE.Group;
   hindLimbGroup: THREE.Group;
   tailFinMesh: THREE.Mesh;
+  accumProgress: number;
 }
 
-interface FenghuangActor {
-  root: THREE.Group;
-  leftWing: THREE.Group;
-  rightWing: THREE.Group;
-  tailPlumes: THREE.Mesh[];
+interface FenghuangPairActor {
+  fengRoot: THREE.Group;
+  fengWingL: THREE.Group;
+  fengWingR: THREE.Group;
+  fengPlumes: THREE.Mesh[];
+  huangRoot: THREE.Group;
+  huangWingL: THREE.Group;
+  huangWingR: THREE.Group;
+  huangPlumes: THREE.Mesh[];
   curve: THREE.CatmullRomCurve3;
   speed: number;
   phase: number;
+  anchorX: number;
+  anchorZ: number;
+  accumProgress: number;
 }
 
-interface FenghuangActor {
+interface QilinActor {
   root: THREE.Group;
-  leftWing: THREE.Group;
-  rightWing: THREE.Group;
-  tailPlumes: THREE.Mesh[];
-  curve: THREE.CatmullRomCurve3;
-  speed: number;
+  headGroup: THREE.Group;
+  bodyGroup: THREE.Group;
+  legs: THREE.Group[];
+  lotusRings: THREE.Mesh[];
+  auraRing: THREE.Mesh;
+  auraMat: THREE.MeshBasicMaterial;
+  homeX: number;
+  homeY: number;
+  homeZ: number;
   phase: number;
+}
+
+interface JinliActor {
+  root: THREE.Group;
+  bodyMesh: THREE.Mesh;
+  rippleRing: THREE.Mesh;
+  rippleMat: THREE.MeshBasicMaterial;
+  cx: number;
+  cy: number;
+  cz: number;
+  phase: number;
+  arcSpan: number;
+  arcHeight: number;
 }
 
 const DRAGON_RINGS = 34;
 const DRAGON_RADIAL = 12;
-const FEATHER_MOTES = 64;
+const FEATHER_MOTES = 72;
 
 export function createMythicSkyAndEvents(): MythicSkySystem {
   const group = new THREE.Group();
@@ -77,6 +118,50 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     envMapIntensity: 0.3,
   });
   applyRimLitOrganicShader(fenghuangMat, 0xffb36b, 0.45);
+
+  const huangMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.66,
+    metalness: 0.14,
+    envMapIntensity: 0.3,
+  });
+  applyRimLitOrganicShader(huangMat, 0x7ef9e0, 0.46);
+
+  const qilinMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.68,
+    metalness: 0.16,
+    envMapIntensity: 0.34,
+    transparent: true,
+    opacity: 1.0,
+  });
+  applyRimLitOrganicShader(qilinMat, 0x9efbe6, 0.42);
+
+  const jinliMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.5,
+    metalness: 0.26,
+    envMapIntensity: 0.34,
+  });
+  applyRimLitOrganicShader(jinliMat, 0xffcf70, 0.46);
+
+  const xuanwuMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.9,
+    metalness: 0.06,
+    envMapIntensity: 0.18,
+  });
+  applyRimLitOrganicShader(xuanwuMat, 0x3eb59e, 0.24);
+
+  const kunMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.62,
+    metalness: 0.18,
+    envMapIntensity: 0.3,
+    transparent: true,
+    opacity: 0.88,
+  });
+  applyRimLitOrganicShader(kunMat, 0x70e4ff, 0.56);
 
   const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe89e });
   const tribulationCloudMat = new THREE.MeshBasicMaterial({
@@ -113,6 +198,11 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     azureDragonMat,
     goldDragonMat,
     fenghuangMat,
+    huangMat,
+    qilinMat,
+    jinliMat,
+    xuanwuMat,
+    kunMat,
     eyeGlowMat,
     tribulationCloudMat,
     tribulationVortexMat,
@@ -121,11 +211,10 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
   );
 
   // =========================================================================
-  // 1. CONTINUOUS SERPENTINE CHINESE CELESTIAL DRAGONS (LONG) — ZERO GAPS
+  // 1. CONTINUOUS SERPENTINE CHINESE CELESTIAL DRAGONS (LONG) — LIFECYCLE + LOD
   // =========================================================================
   function buildDragonHeadGeometry(primaryHex: number, maneHex: number, hornHex: number): THREE.BufferGeometry {
     const b = new OrganicMeshBuilder();
-    // Noble elongated cranium, brow ridge, and sculpted dragon snout
     b.addTube(
       [
         new THREE.Vector3(0, 0, -0.7),
@@ -144,7 +233,6 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       },
       12
     );
-    // Swept stag-like dragon antlers
     for (const sx of [-1, 1]) {
       b.addTube(
         [
@@ -165,7 +253,6 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
         (_t, _a, out) => out.setHex(hornHex),
         5
       );
-      // Long flowing silk-like dragon whiskers
       b.addTube(
         [
           new THREE.Vector3(sx * 0.38, 0.02, 1.95),
@@ -177,7 +264,6 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
         5
       );
     }
-    // Flowing neck mane crest blending seamlessly into ring 0
     b.addCurvedRibOrBlade(
       [
         new THREE.Vector3(0, 0.68, 0.15),
@@ -205,7 +291,6 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
         (t, _a, out) => out.setHex(primaryHex).lerp(new THREE.Color(clawHex), t * 0.72),
         6
       );
-      // Three curved talons per claw
       for (const tz of [-0.14, 0.0, 0.14]) {
         b.addTube(
           [
@@ -255,7 +340,6 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
         const ang = (s / DRAGON_RADIAL) * Math.PI * 2;
         const idx = (r * stride + s) * 3;
         const sinA = Math.sin(ang);
-        // Smooth scaled shading: dorsal crest gold/jade, flanks primary, underside pale belly
         if (sinA > 0.86) {
           cTmp.copy(cCrest);
         } else if (sinA < -0.3) {
@@ -276,7 +360,7 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
         const b = (r + 1) * stride + s;
         const c = (r + 1) * stride + (s + 1);
         const d = r * stride + (s + 1);
-        indices.push(a, b, d, b, c, d);
+        indices.push(a, d, b, d, c, b);
       }
     }
 
@@ -313,7 +397,9 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     scale: number,
     speed: number,
     phase: number,
-    isGold: boolean
+    isGold: boolean,
+    anchorX: number,
+    anchorZ: number
   ) {
     const curve = new THREE.CatmullRomCurve3(wayPts, true, 'catmullrom', 0.5);
     const mat = isGold ? goldDragonMat : azureDragonMat;
@@ -367,9 +453,11 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       speed,
       phase,
       scale,
-      ringSpacing: 0.0068 * (scale / 1.55),
-      swayAmp: 1.65 * scale,
-      swayFreq: 3.0,
+      ringSpacing: 0.0044 * (scale / 1.55),
+      swayAmp: 1.2 * scale,
+      swayFreq: 2.6,
+      anchorX,
+      anchorZ,
       bodyGeo,
       ringCenters,
       ringTangents,
@@ -377,24 +465,29 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       foreLimbGroup,
       hindLimbGroup,
       tailFinMesh,
+      accumProgress: phase,
     });
   }
 
-  // 1A. Azure Cloud-Sea Dragon (Qinglong) gliding across Spiritual Mountain waterfalls & passes
+  // 1A. Azure Cloud-Sea Dragon (Qinglong) sweeping in a wide smooth 8-point loop across Spiritual Mountain
   const spirMidY = groundHeightAt(pathCenterXAtZ(160), 160);
   spawnCelestialDragon(
     [
-      new THREE.Vector3(pathCenterXAtZ(225) - 24, groundHeightAt(0, 225) + 18, 225),
-      new THREE.Vector3(pathCenterXAtZ(170) + 22, spirMidY + 24, 170),
-      new THREE.Vector3(pathCenterXAtZ(110) + 26, groundHeightAt(0, 110) + 20, 110),
-      new THREE.Vector3(pathCenterXAtZ(56) - 18, groundHeightAt(0, 56) + 25, 56),
-      new THREE.Vector3(pathCenterXAtZ(115) - 32, spirMidY + 19, 115),
-      new THREE.Vector3(pathCenterXAtZ(185) - 26, groundHeightAt(0, 185) + 17, 185),
+      new THREE.Vector3(pathCenterXAtZ(245) - 18, groundHeightAt(0, 245) + 19, 245),
+      new THREE.Vector3(pathCenterXAtZ(210) + 34, spirMidY + 23, 210),
+      new THREE.Vector3(pathCenterXAtZ(150) + 46, spirMidY + 26, 150),
+      new THREE.Vector3(pathCenterXAtZ(85) + 32, groundHeightAt(0, 85) + 23, 85),
+      new THREE.Vector3(pathCenterXAtZ(45) - 12, groundHeightAt(0, 45) + 25, 45),
+      new THREE.Vector3(pathCenterXAtZ(95) - 42, groundHeightAt(0, 95) + 21, 95),
+      new THREE.Vector3(pathCenterXAtZ(160) - 46, spirMidY + 19, 160),
+      new THREE.Vector3(pathCenterXAtZ(215) - 34, groundHeightAt(0, 215) + 18, 215),
     ],
-    1.65,
-    0.025,
+    1.68,
+    0.02,
     0.1,
-    false
+    false,
+    pathCenterXAtZ(150),
+    150
   );
 
   // 1B. Imperial Golden Celestial Dragon coiling above Divine Court & Lingxiao Jade Palace
@@ -407,40 +500,43 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       new THREE.Vector3(-30, divApexY + 24, -848),
       new THREE.Vector3(-36, divApexY + 18, -802),
     ],
-    1.75,
-    0.024,
+    1.78,
+    0.023,
     0.45,
-    true
+    true,
+    0,
+    -815
   );
 
   // =========================================================================
-  // 2. AUSPICIOUS FENGHUANG PAIR (凤凰) + LUMINOUS FEATHER TRAIL
+  // 2. PAIRED AUSPICIOUS FENGHUANG (凤 & 凰) + LUMINOUS FEATHER TRAIL
   // =========================================================================
-  const fenghuangBodyB = new OrganicMeshBuilder();
-  fenghuangBodyB.addTube(
-    [
-      new THREE.Vector3(0, -0.1, -0.9),
-      new THREE.Vector3(0, 0.05, 0.0),
-      new THREE.Vector3(0, 0.38, 0.85),
-      new THREE.Vector3(0, 0.72, 1.45),
-      new THREE.Vector3(0, 0.68, 1.95),
-    ],
-    (t) => (t < 0.55 ? 0.36 * Math.sin(t * Math.PI + 0.25) : 0.16 * (1 - (t - 0.55) * 0.9)),
-    (t, _a, out) => out.setHex(0xc93b32).lerp(new THREE.Color(0xffe082), t),
-    8
-  );
-  // Three-plume Fenghuang crown crest
-  for (const cx of [-0.08, 0, 0.08]) {
-    fenghuangBodyB.addTube(
-      [new THREE.Vector3(cx, 0.78, 1.42), new THREE.Vector3(cx * 2.2, 1.25, 0.95)],
-      (t) => 0.06 * (1 - t * 0.7),
-      (t, _a, out) => out.setHex(0xffd266).lerp(new THREE.Color(0x7ef9e0), t),
-      5
+  function buildBirdBodyGeo(primaryHex: number, crestHex: number): THREE.BufferGeometry {
+    const b = new OrganicMeshBuilder();
+    b.addTube(
+      [
+        new THREE.Vector3(0, -0.1, -0.9),
+        new THREE.Vector3(0, 0.05, 0.0),
+        new THREE.Vector3(0, 0.38, 0.85),
+        new THREE.Vector3(0, 0.72, 1.45),
+        new THREE.Vector3(0, 0.68, 1.95),
+      ],
+      (t) => (t < 0.55 ? 0.36 * Math.sin(t * Math.PI + 0.25) : 0.16 * (1 - (t - 0.55) * 0.9)),
+      (t, _a, out) => out.setHex(primaryHex).lerp(new THREE.Color(crestHex), t),
+      8
     );
+    for (const cx of [-0.08, 0, 0.08]) {
+      b.addTube(
+        [new THREE.Vector3(cx, 0.78, 1.42), new THREE.Vector3(cx * 2.2, 1.28, 0.92)],
+        (t) => 0.06 * (1 - t * 0.7),
+        (t, _a, out) => out.setHex(crestHex).lerp(new THREE.Color(0x7ef9e0), t),
+        5
+      );
+    }
+    return b.build();
   }
-  const fenghuangBodyGeo = fenghuangBodyB.build();
 
-  function buildFenghuangWingGeo(side: number): THREE.BufferGeometry {
+  function buildFenghuangWingGeo(side: number, baseHex: number, tipHex: number): THREE.BufferGeometry {
     const wb = new OrganicMeshBuilder();
     for (let f = 0; f < 3; f++) {
       const zOff = -f * 0.28;
@@ -454,94 +550,150 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
         (t) => 0.38 * (1 - t * 0.52),
         () => 0.04,
         new THREE.Vector3(0, 1, 0),
-        (t, out) => out.setHex(0xd9483b).lerp(new THREE.Color(0xffe38f), t)
+        (t, out) => out.setHex(baseHex).lerp(new THREE.Color(tipHex), t)
       );
     }
     return wb.build();
   }
-  const wingLGeo = buildFenghuangWingGeo(-1);
-  const wingRGeo = buildFenghuangWingGeo(1);
 
-  const plumeB = new OrganicMeshBuilder();
-  plumeB.addCurvedRibOrBlade(
-    [
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0.18, -1.6),
-      new THREE.Vector3(0, -0.1, -3.4),
-      new THREE.Vector3(0, 0.14, -4.8),
-    ],
-    (t) => 0.18 * (0.4 + Math.sin(t * Math.PI) * 0.8),
-    () => 0.03,
-    new THREE.Vector3(0, 1, 0),
-    (t, out) => out.setHex(0xf2a74b).lerp(new THREE.Color(0x69f7d6), t)
+  function buildPlumeGeo(baseHex: number, tipHex: number): THREE.BufferGeometry {
+    const plumeB = new OrganicMeshBuilder();
+    plumeB.addCurvedRibOrBlade(
+      [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0.18, -1.6),
+        new THREE.Vector3(0, -0.1, -3.4),
+        new THREE.Vector3(0, 0.14, -4.8),
+      ],
+      (t) => 0.18 * (0.4 + Math.sin(t * Math.PI) * 0.8),
+      () => 0.03,
+      new THREE.Vector3(0, 1, 0),
+      (t, out) => out.setHex(baseHex).lerp(new THREE.Color(tipHex), t)
+    );
+    return plumeB.build();
+  }
+
+  const fengBodyGeo = buildBirdBodyGeo(0xc93b32, 0xffe082);
+  const fengWingLGeo = buildFenghuangWingGeo(-1, 0xd9483b, 0xffe38f);
+  const fengWingRGeo = buildFenghuangWingGeo(1, 0xd9483b, 0xffe38f);
+  const fengPlumeGeo = buildPlumeGeo(0xf2a74b, 0x7ef9e0);
+
+  const huangBodyGeo = buildBirdBodyGeo(0xd98a2b, 0x9efbe6);
+  const huangWingLGeo = buildFenghuangWingGeo(-1, 0xf2b857, 0x7ef9e0);
+  const huangWingRGeo = buildFenghuangWingGeo(1, 0xf2b857, 0x7ef9e0);
+  const huangPlumeGeo = buildPlumeGeo(0xffe082, 0x69f7d6);
+
+  disposables.push(
+    fengBodyGeo,
+    fengWingLGeo,
+    fengWingRGeo,
+    fengPlumeGeo,
+    huangBodyGeo,
+    huangWingLGeo,
+    huangWingRGeo,
+    huangPlumeGeo
   );
-  const plumeGeo = plumeB.build();
-  disposables.push(fenghuangBodyGeo, wingLGeo, wingRGeo, plumeGeo);
 
-  const fenghuangs: FenghuangActor[] = [];
+  const fenghuangPairs: FenghuangPairActor[] = [];
 
-  function spawnFenghuang(wayPts: THREE.Vector3[], scale: number, speed: number, phase: number) {
-    const root = new THREE.Group();
-    root.scale.setScalar(scale);
-    root.add(new THREE.Mesh(fenghuangBodyGeo, fenghuangMat));
+  function spawnFenghuangPair(
+    wayPts: THREE.Vector3[],
+    scale: number,
+    speed: number,
+    phase: number,
+    anchorX: number,
+    anchorZ: number
+  ) {
+    const buildSingle = (
+      bGeo: THREE.BufferGeometry,
+      wL: THREE.BufferGeometry,
+      wR: THREE.BufferGeometry,
+      pGeo: THREE.BufferGeometry,
+      mat: THREE.Material,
+      s: number
+    ) => {
+      const root = new THREE.Group();
+      root.scale.setScalar(s);
+      root.add(new THREE.Mesh(bGeo, mat));
+      const leftWing = new THREE.Group();
+      leftWing.add(new THREE.Mesh(wL, mat));
+      root.add(leftWing);
+      const rightWing = new THREE.Group();
+      rightWing.add(new THREE.Mesh(wR, mat));
+      root.add(rightWing);
+      const plumes: THREE.Mesh[] = [];
+      for (let p = -2; p <= 2; p++) {
+        const plume = new THREE.Mesh(pGeo, mat);
+        plume.position.set(p * 0.12, -0.05, -0.8);
+        plume.rotation.y = p * 0.11;
+        root.add(plume);
+        plumes.push(plume);
+      }
+      group.add(root);
+      return { root, leftWing, rightWing, plumes };
+    };
 
-    const leftWing = new THREE.Group();
-    leftWing.add(new THREE.Mesh(wingLGeo, fenghuangMat));
-    root.add(leftWing);
+    const feng = buildSingle(fengBodyGeo, fengWingLGeo, fengWingRGeo, fengPlumeGeo, fenghuangMat, scale);
+    const huang = buildSingle(
+      huangBodyGeo,
+      huangWingLGeo,
+      huangWingRGeo,
+      huangPlumeGeo,
+      huangMat,
+      scale * 0.9
+    );
 
-    const rightWing = new THREE.Group();
-    rightWing.add(new THREE.Mesh(wingRGeo, fenghuangMat));
-    root.add(rightWing);
-
-    const tailPlumes: THREE.Mesh[] = [];
-    for (let p = -2; p <= 2; p++) {
-      const plume = new THREE.Mesh(plumeGeo, fenghuangMat);
-      plume.position.set(p * 0.12, -0.05, -0.8);
-      plume.rotation.y = p * 0.11;
-      root.add(plume);
-      tailPlumes.push(plume);
-    }
-
-    group.add(root);
-    fenghuangs.push({
-      root,
-      leftWing,
-      rightWing,
-      tailPlumes,
+    fenghuangPairs.push({
+      fengRoot: feng.root,
+      fengWingL: feng.leftWing,
+      fengWingR: feng.rightWing,
+      fengPlumes: feng.plumes,
+      huangRoot: huang.root,
+      huangWingL: huang.leftWing,
+      huangWingR: huang.rightWing,
+      huangPlumes: huang.plumes,
       curve: new THREE.CatmullRomCurve3(wayPts, true, 'catmullrom', 0.5),
       speed,
       phase,
+      anchorX,
+      anchorZ,
+      accumProgress: phase,
     });
   }
 
-  // Pair 1 soaring over Mortal-Spiritual sunrise boundary & Jade Sect peaks
-  const borderY = groundHeightAt(pathCenterXAtZ(280), 280);
-  spawnFenghuang(
+  // Pair 1 soaring over Mortal-Spiritual sunrise boundary & Jade Sect pines
+  const borderY = groundHeightAt(pathCenterXAtZ(265), 265);
+  spawnFenghuangPair(
     [
-      new THREE.Vector3(pathCenterXAtZ(330) - 24, borderY + 24, 330),
-      new THREE.Vector3(pathCenterXAtZ(265) + 22, borderY + 30, 265),
-      new THREE.Vector3(pathCenterXAtZ(195) - 18, borderY + 34, 195),
-      new THREE.Vector3(pathCenterXAtZ(255) - 32, borderY + 27, 255),
+      new THREE.Vector3(pathCenterXAtZ(330) - 24, borderY + 22, 330),
+      new THREE.Vector3(pathCenterXAtZ(265) + 20, borderY + 28, 265),
+      new THREE.Vector3(pathCenterXAtZ(195) - 16, borderY + 32, 195),
+      new THREE.Vector3(pathCenterXAtZ(255) - 30, borderY + 25, 255),
     ],
-    1.8,
+    1.75,
     0.036,
-    0.0
+    0.0,
+    pathCenterXAtZ(265),
+    265
   );
+
   // Pair 2 soaring above Yaochi Jade Pools & Divine Court
   const yaochiY = groundHeightAt(pathCenterXAtZ(-702), -702);
-  spawnFenghuang(
+  spawnFenghuangPair(
     [
       new THREE.Vector3(pathCenterXAtZ(-660) + 26, yaochiY + 22, -660),
       new THREE.Vector3(pathCenterXAtZ(-730) - 24, yaochiY + 26, -730),
       new THREE.Vector3(pathCenterXAtZ(-780) + 20, yaochiY + 28, -780),
       new THREE.Vector3(pathCenterXAtZ(-695) + 32, yaochiY + 21, -695),
     ],
-    1.65,
+    1.6,
     0.04,
-    0.5
+    0.45,
+    pathCenterXAtZ(-710),
+    -710
   );
 
-  // Subtle falling feather-spark motes behind the Fenghuang
+  // Subtle falling feather-spark motes behind Fenghuang
   const featherGeo = new THREE.BufferGeometry();
   const featherPos = new Float32Array(FEATHER_MOTES * 3);
   for (let i = 0; i < FEATHER_MOTES; i++) featherPos[i * 3 + 1] = -9999;
@@ -562,7 +714,506 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
   let lastFeatherSpawn = 0;
 
   // =========================================================================
-  // 3. DISTANT AUTONOMOUS HEAVENLY TRIBULATION EVENT (TIANJIE)
+  // 3. ELUSIVE JADE QILIN (麒麟) — COMPOSITE ANATOMY + CALM/PULSE REACTION
+  // =========================================================================
+  const qilinBodyBuilder = new OrganicMeshBuilder();
+  // Slender deer-like torso with slight dorsal dragon-scale crest
+  qilinBodyBuilder.addTube(
+    [
+      new THREE.Vector3(0, 1.05, -0.92),
+      new THREE.Vector3(0, 1.14, -0.25),
+      new THREE.Vector3(0, 1.12, 0.42),
+      new THREE.Vector3(0, 1.24, 0.92),
+    ],
+    (t, ang) => {
+      const base = t < 0.7 ? 0.38 + Math.sin(t * Math.PI) * 0.08 : 0.34;
+      const dorsal = Math.sin(ang) > 0.85 ? 1.18 : 1.0;
+      return base * dorsal;
+    },
+    (t, ang, out) => {
+      const belly = Math.sin(ang) < -0.35;
+      if (Math.sin(ang) > 0.84) {
+        out.setHex(0xffdf8a);
+      } else if (belly) {
+        out.setHex(0x9efbe6);
+      } else {
+        out.setHex(0x2d8a78).lerp(new THREE.Color(0x5ec9b1), t * 0.45);
+      }
+    },
+    10
+  );
+  // Flowing cloud-mane wisps sweeping off shoulders
+  for (const sx of [-1, 1]) {
+    qilinBodyBuilder.addCurvedRibOrBlade(
+      [
+        new THREE.Vector3(sx * 0.24, 1.38, 0.72),
+        new THREE.Vector3(sx * 0.44, 1.48, 0.22),
+        new THREE.Vector3(sx * 0.36, 1.28, -0.35),
+      ],
+      (t) => 0.16 * (1 - t * 0.4),
+      () => 0.04,
+      new THREE.Vector3(0, 1, 0),
+      (t, out) => out.setHex(0x7ef9e0).lerp(new THREE.Color(0xffe69c), t)
+    );
+  }
+  // Curved ox-tail with flame-wisp tuft
+  qilinBodyBuilder.addTube(
+    [
+      new THREE.Vector3(0, 1.12, -0.94),
+      new THREE.Vector3(0, 1.34, -1.36),
+      new THREE.Vector3(0, 1.66, -1.56),
+    ],
+    (t) => (t > 0.65 ? 0.14 : 0.065),
+    (t, _a, out) => out.setHex(0x2a7d6d).lerp(new THREE.Color(0xffe08a), t),
+    6
+  );
+  const qilinBodyGeo = qilinBodyBuilder.build();
+
+  const qilinHeadBuilder = new OrganicMeshBuilder();
+  // Graceful arched neck -> dragon-cervid head -> single swept jade-amber horn
+  qilinHeadBuilder.addTube(
+    [
+      new THREE.Vector3(0, -0.15, -0.15),
+      new THREE.Vector3(0, 0.28, 0.08),
+      new THREE.Vector3(0, 0.56, 0.26),
+      new THREE.Vector3(0, 0.52, 0.72),
+    ],
+    (t) => (t < 0.55 ? 0.22 * (1 - t * 0.22) : 0.18 * (1 - (t - 0.55) * 0.9)),
+    (t, _a, out) => out.setHex(0x308f7c).lerp(new THREE.Color(0x9efbe6), t * 0.45),
+    8
+  );
+  // Central backward-curved Qilin horn
+  qilinHeadBuilder.addTube(
+    [
+      new THREE.Vector3(0, 0.68, 0.24),
+      new THREE.Vector3(0, 1.08, 0.04),
+      new THREE.Vector3(0, 1.38, -0.22),
+    ],
+    (t) => 0.075 * (1 - t * 0.76),
+    (t, _a, out) => out.setHex(0xe8b84e).lerp(new THREE.Color(0xfff0b8), t),
+    6
+  );
+  // Twin delicate antlers/ears
+  for (const sx of [-1, 1]) {
+    qilinHeadBuilder.addTube(
+      [new THREE.Vector3(sx * 0.14, 0.62, 0.15), new THREE.Vector3(sx * 0.34, 0.86, -0.05)],
+      (t) => 0.045 * (1 - t * 0.65),
+      (_t, _a, out) => out.setHex(0xffe08a),
+      5
+    );
+  }
+  const qilinHeadGeo = qilinHeadBuilder.build();
+
+  const qilinLegBuilder = new OrganicMeshBuilder();
+  qilinLegBuilder.addTube(
+    [
+      new THREE.Vector3(0, 0.0, 0),
+      new THREE.Vector3(0, -0.48, 0.04),
+      new THREE.Vector3(0, -0.96, 0),
+    ],
+    (t) => 0.095 * (1 - t * 0.38),
+    (t, _a, out) => out.setHex(0x287868).lerp(new THREE.Color(0xffe08a), t > 0.75 ? 0.9 : 0.15),
+    7
+  );
+  const qilinLegGeo = qilinLegBuilder.build();
+  const qilinLotusGeo = new THREE.RingGeometry(0.14, 0.32, 16);
+  qilinLotusGeo.rotateX(-Math.PI / 2);
+  const qilinAuraGeo = new THREE.RingGeometry(1.4, 2.35, 28);
+  qilinAuraGeo.rotateX(-Math.PI / 2);
+
+  disposables.push(qilinBodyGeo, qilinHeadGeo, qilinLegGeo, qilinLotusGeo, qilinAuraGeo);
+
+  const qilins: QilinActor[] = [];
+
+  function spawnQilin(site: 'hermitage' | 'sanctuary', phase: number) {
+    const anchor = qilinAnchorPosition(site);
+    const root = new THREE.Group();
+    root.position.set(anchor.x, anchor.y, anchor.z);
+
+    const bodyGroup = new THREE.Group();
+    bodyGroup.add(new THREE.Mesh(qilinBodyGeo, qilinMat));
+    root.add(bodyGroup);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.32, 0.88);
+    headGroup.add(new THREE.Mesh(qilinHeadGeo, qilinMat));
+    for (const sx of [-0.11, 0.11]) {
+      const eye = new THREE.Mesh(eyeSphereGeo, eyeGlowMat);
+      eye.scale.setScalar(0.32);
+      eye.position.set(sx, 0.56, 0.44);
+      headGroup.add(eye);
+    }
+    bodyGroup.add(headGroup);
+
+    const legCoords = [
+      { x: -0.22, y: 0.98, z: 0.65 },
+      { x: 0.22, y: 0.98, z: 0.65 },
+      { x: -0.22, y: 0.98, z: -0.68 },
+      { x: 0.22, y: 0.98, z: -0.68 },
+    ];
+    const legs: THREE.Group[] = [];
+    const lotusRings: THREE.Mesh[] = [];
+    const lotusMat = new THREE.MeshBasicMaterial({
+      color: 0x9efbe6,
+      transparent: true,
+      opacity: 0.65,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    disposables.push(lotusMat);
+
+    for (const lc of legCoords) {
+      const leg = new THREE.Group();
+      leg.position.set(lc.x, lc.y, lc.z);
+      leg.add(new THREE.Mesh(qilinLegGeo, qilinMat));
+      bodyGroup.add(leg);
+      legs.push(leg);
+
+      const lotus = new THREE.Mesh(qilinLotusGeo, lotusMat);
+      lotus.position.set(lc.x, 0.06, lc.z);
+      root.add(lotus);
+      lotusRings.push(lotus);
+    }
+
+    const auraMat = new THREE.MeshBasicMaterial({
+      color: 0xffe49e,
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const auraRing = new THREE.Mesh(qilinAuraGeo, auraMat);
+    auraRing.position.y = 0.08;
+    root.add(auraRing);
+    disposables.push(auraMat);
+
+    group.add(root);
+    qilins.push({
+      root,
+      headGroup,
+      bodyGroup,
+      legs,
+      lotusRings,
+      auraRing,
+      auraMat,
+      homeX: anchor.x,
+      homeY: anchor.y,
+      homeZ: anchor.z,
+      phase,
+    });
+  }
+
+  spawnQilin('hermitage', 0.0);
+  spawnQilin('sanctuary', 1.9);
+
+  // =========================================================================
+  // 4. LEAPING SPIRIT CARP (JINLI / 锦鲤) AT MORTAL RIVERBEND (z = 468)
+  // =========================================================================
+  const carpBuilder = new OrganicMeshBuilder();
+  carpBuilder.addTube(
+    [
+      new THREE.Vector3(0, -0.04, -0.68),
+      new THREE.Vector3(0, 0.05, -0.15),
+      new THREE.Vector3(0, 0.06, 0.35),
+      new THREE.Vector3(0, 0.0, 0.72),
+    ],
+    (t) => Math.sin(t * Math.PI * 0.88 + 0.14) * 0.24,
+    (t, ang, out) => {
+      const dorsal = Math.sin(ang) > 0.3;
+      out
+        .setHex(dorsal ? 0xd9482b : 0xffe8b0)
+        .lerp(new THREE.Color(0xffcf5c), t * 0.55);
+    },
+    8
+  );
+  // Forked fan tail & dorsal fin
+  carpBuilder.addCurvedRibOrBlade(
+    [new THREE.Vector3(0, 0.0, -0.62), new THREE.Vector3(0, 0.15, -1.05), new THREE.Vector3(0, 0.32, -1.35)],
+    (t) => 0.28 * (0.35 + t * 0.75),
+    () => 0.025,
+    new THREE.Vector3(0, 1, 0),
+    (t, out) => out.setHex(0xffb84d).lerp(new THREE.Color(0xfff0c2), t)
+  );
+  carpBuilder.addCurvedRibOrBlade(
+    [new THREE.Vector3(0, 0.18, 0.2), new THREE.Vector3(0, 0.32, -0.2)],
+    () => 0.16,
+    () => 0.02,
+    new THREE.Vector3(1, 0, 0),
+    (_t, out) => out.setHex(0xffd26b)
+  );
+  const carpGeo = carpBuilder.build();
+  const carpRippleGeo = new THREE.RingGeometry(0.35, 0.85, 20);
+  carpRippleGeo.rotateX(-Math.PI / 2);
+  disposables.push(carpGeo, carpRippleGeo);
+
+  const jinlis: JinliActor[] = [];
+  const riverZ = 478;
+  const riverCx = pathCenterXAtZ(riverZ) + 22.5;
+  const riverY = groundHeightAt(riverCx, riverZ) + 0.05;
+
+  for (let c = 0; c < 3; c++) {
+    const root = new THREE.Group();
+    const bodyMesh = new THREE.Mesh(carpGeo, jinliMat);
+    bodyMesh.scale.setScalar(1.15 + c * 0.18);
+    root.add(bodyMesh);
+
+    const rippleMat = new THREE.MeshBasicMaterial({
+      color: 0xc2fcf0,
+      transparent: true,
+      opacity: 0.48,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const rippleRing = new THREE.Mesh(carpRippleGeo, rippleMat);
+    rippleRing.position.set(riverCx + (c - 1) * 2.4, riverY + 0.1, riverZ - 2.2 + c * 2.4);
+    group.add(rippleRing);
+    group.add(root);
+    disposables.push(rippleMat);
+
+    jinlis.push({
+      root,
+      bodyMesh,
+      rippleRing,
+      rippleMat,
+      cx: riverCx + (c - 1) * 2.4,
+      cy: riverY,
+      cz: riverZ - 2.2 + c * 2.4,
+      phase: c * 0.34,
+      arcSpan: 3.6 + c * 0.6,
+      arcHeight: 3.1 + c * 0.45,
+    });
+  }
+
+  // =========================================================================
+  // 5. ANCIENT XUANWU (玄武 — WORLD TORTOISE + SERPENT) IN EASTERN YELLOW SPRINGS (z = -152)
+  // =========================================================================
+  const xuanZ = -152;
+  const xuanX = pathCenterXAtZ(-140) + 23.0;
+  const xuanBaseY = groundHeightAt(pathCenterXAtZ(-140), -140) - 7.8;
+
+  const xuanwuGroup = new THREE.Group();
+  xuanwuGroup.position.set(xuanX, xuanBaseY, xuanZ);
+
+  const xuanBuilder = new OrganicMeshBuilder();
+  // Domed ancient basalt-jade tortoise carapace
+  xuanBuilder.addSculptedBoulder(
+    new THREE.Vector3(0, 0.8, 0),
+    6.4,
+    3.6,
+    7.8,
+    0.16,
+    0x112426,
+    0x2f5e56,
+    2,
+    170.2,
+    true
+  );
+  // Horned tortoise head emerging south-west toward the Naihe overlook
+  xuanBuilder.addTube(
+    [
+      new THREE.Vector3(0, 0.8, 5.4),
+      new THREE.Vector3(0, 2.4, 8.6),
+      new THREE.Vector3(0, 3.0, 10.9),
+    ],
+    (t) => 1.32 * (1 - t * 0.34),
+    (t, _a, out) => out.setHex(0x183434).lerp(new THREE.Color(0x4cb59f), t * 0.4),
+    8
+  );
+  // Entwined jade Abyssal Serpent coiling gracefully over the carapace & raising its head
+  xuanBuilder.addTube(
+    [
+      new THREE.Vector3(-3.8, 1.4, 2.2),
+      new THREE.Vector3(-3.0, 4.4, -1.2),
+      new THREE.Vector3(1.2, 5.4, -3.4),
+      new THREE.Vector3(4.0, 4.0, 0.4),
+      new THREE.Vector3(2.2, 5.8, 4.2),
+      new THREE.Vector3(0.4, 6.9, 6.8),
+      new THREE.Vector3(0.2, 6.7, 8.4),
+    ],
+    (t) => (t > 0.85 ? 0.92 * (1 - (t - 0.85) * 3.5) : 0.88 * (1 - t * 0.25)),
+    (t, _a, out) => out.setHex(0x284f4c).lerp(new THREE.Color(0x74e3cb), t * 0.68),
+    9
+  );
+  const xuanwuGeo = xuanBuilder.build();
+  const xuanwuMesh = new THREE.Mesh(xuanwuGeo, xuanwuMat);
+  xuanwuGroup.add(xuanwuMesh);
+  for (const sx of [-0.62, 0.62]) {
+    const eye = new THREE.Mesh(eyeSphereGeo, eyeGlowMat);
+    eye.scale.setScalar(1.3);
+    eye.position.set(sx, 3.25, 10.1);
+    xuanwuGroup.add(eye);
+  }
+  for (const sx of [-0.36, 0.36]) {
+    const sEye = new THREE.Mesh(eyeSphereGeo, eyeGlowMat);
+    sEye.scale.setScalar(0.9);
+    sEye.position.set(0.25 + sx, 6.85, 7.6);
+    xuanwuGroup.add(sEye);
+  }
+  group.add(xuanwuGroup);
+  disposables.push(xuanwuGeo);
+
+  // =========================================================================
+  // 6. ASTRAL VOID KUN (星渊玄鲲) IN SHATTERED IMMORTAL COSMOS (z = -410)
+  // =========================================================================
+  const kunBuilder = new OrganicMeshBuilder();
+  kunBuilder.addTube(
+    [
+      new THREE.Vector3(0, 0, -14),
+      new THREE.Vector3(0, 0.8, -6),
+      new THREE.Vector3(0, 1.4, 2),
+      new THREE.Vector3(0, 0.9, 9),
+      new THREE.Vector3(0, 0.1, 14.5),
+    ],
+    (t, ang) => {
+      const profile = Math.sin(t * Math.PI * 0.92 + 0.08) * 3.8;
+      const flat = Math.abs(Math.cos(ang)) * 0.15 + 0.85;
+      return profile * flat;
+    },
+    (t, ang, out) => {
+      const belly = Math.sin(ang) < -0.25;
+      out
+        .setHex(belly ? 0x62d9f7 : 0x16244f)
+        .lerp(new THREE.Color(0x9be6ff), t * 0.38);
+    },
+    12
+  );
+  // Sweeping celestial wing-pectorals + wide whale-fluke tail
+  for (const sx of [-1, 1]) {
+    kunBuilder.addCurvedRibOrBlade(
+      [
+        new THREE.Vector3(sx * 2.4, 0.3, 4.2),
+        new THREE.Vector3(sx * 9.5, 1.4, 0.2),
+        new THREE.Vector3(sx * 16.5, 0.2, -5.8),
+      ],
+      (t) => 2.4 * (1 - t * 0.6),
+      () => 0.22,
+      new THREE.Vector3(0, 1, 0),
+      (t, out) => out.setHex(0x28568f).lerp(new THREE.Color(0x88f5ff), t)
+    );
+    kunBuilder.addCurvedRibOrBlade(
+      [
+        new THREE.Vector3(sx * 0.5, 0.0, -13.2),
+        new THREE.Vector3(sx * 4.8, 0.2, -16.8),
+      ],
+      (t) => 1.6 * (1 - t * 0.45),
+      () => 0.14,
+      new THREE.Vector3(0, 1, 0),
+      (t, out) => out.setHex(0x32649e).lerp(new THREE.Color(0xa6f7ff), t)
+    );
+  }
+  const kunGeo = kunBuilder.build();
+  const kunRoot = new THREE.Group();
+  kunRoot.add(new THREE.Mesh(kunGeo, kunMat));
+  group.add(kunRoot);
+  disposables.push(kunGeo);
+
+  const immVoidBaseY = groundHeightAt(pathCenterXAtZ(-410), -410);
+  const kunCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(-42, immVoidBaseY + 20, -352),
+      new THREE.Vector3(14, immVoidBaseY + 26, -372),
+      new THREE.Vector3(62, immVoidBaseY + 22, -416),
+      new THREE.Vector3(24, immVoidBaseY + 25, -480),
+      new THREE.Vector3(-50, immVoidBaseY + 19, -445),
+    ],
+    true,
+    'catmullrom',
+    0.5
+  );
+
+  // =========================================================================
+  // 7. FOUR SYMBOLS CELESTIAL CONSTELLATIONS IN THE UPPER STAR VAULT
+  // =========================================================================
+  const constellationGroup = new THREE.Group();
+  const constellationLineMat = new THREE.LineBasicMaterial({
+    color: 0xffe49e,
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const constellationStarMat = new THREE.PointsMaterial({
+    color: 0xfff1c2,
+    size: 1.6,
+    transparent: true,
+    opacity: 0.65,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  disposables.push(constellationLineMat, constellationStarMat);
+
+  // Place 4 cardinal Four-Symbol constellations across the upper celestial dome (xuan -> divine vista)
+  const symbolConfigs: Array<{ pts: [number, number, number][] }> = [
+    // East: Qinglong Dragon Seven Mansions
+    {
+      pts: [
+        [185, 195, -260],
+        [192, 205, -295],
+        [186, 218, -335],
+        [176, 224, -372],
+        [188, 232, -410],
+        [196, 240, -440],
+      ],
+    },
+    // West: Baihu White Tiger Crest
+    {
+      pts: [
+        [-195, 205, -310],
+        [-178, 214, -335],
+        [-188, 224, -365],
+        [-168, 216, -390],
+        [-185, 202, -415],
+      ],
+    },
+    // North: Xuanwu Tortoise & Serpent Hex
+    {
+      pts: [
+        [-32, 235, -960],
+        [0, 248, -985],
+        [32, 235, -960],
+        [18, 220, -935],
+        [-18, 220, -935],
+        [-32, 235, -960],
+      ],
+    },
+    // South-High Zenith: Zhuque Vermilion Wings
+    {
+      pts: [
+        [-45, 225, -490],
+        [-18, 236, -515],
+        [0, 245, -530],
+        [18, 236, -515],
+        [45, 225, -490],
+      ],
+    },
+  ];
+
+  const allStarVerts: number[] = [];
+  for (const cfg of symbolConfigs) {
+    const lineVerts: number[] = [];
+    for (let i = 0; i < cfg.pts.length; i++) {
+      const [px, py, pz] = cfg.pts[i];
+      allStarVerts.push(px, py, pz);
+      if (i > 0) {
+        const prev = cfg.pts[i - 1];
+        lineVerts.push(prev[0], prev[1], prev[2], px, py, pz);
+      }
+    }
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lineVerts, 3));
+    constellationGroup.add(new THREE.LineSegments(lineGeo, constellationLineMat));
+    disposables.push(lineGeo);
+  }
+  const starPtsGeo = new THREE.BufferGeometry();
+  starPtsGeo.setAttribute('position', new THREE.Float32BufferAttribute(allStarVerts, 3));
+  constellationGroup.add(new THREE.Points(starPtsGeo, constellationStarMat));
+  disposables.push(starPtsGeo);
+  group.add(constellationGroup);
+
+  // =========================================================================
+  // 8. DISTANT AUTONOMOUS HEAVENLY TRIBULATION EVENT (TIANJIE)
   // =========================================================================
   const tribX = pathCenterXAtZ(110) - 44;
   const tribZ = 110;
@@ -570,13 +1221,11 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
   const tribGroup = new THREE.Group();
   tribGroup.position.set(tribX, tribGroundY, tribZ);
 
-  // Tribulation peak stone altar
   const altarGeo = new THREE.CylinderGeometry(2.8, 4.2, 5.0, 10);
   const altarMesh = new THREE.Mesh(altarGeo, azureDragonMat);
   altarMesh.position.y = 1.5;
   tribGroup.add(altarMesh);
 
-  // Gathering storm vortex rings overhead
   const cloudRingGeo = new THREE.RingGeometry(4.5, 13.5, 24);
   cloudRingGeo.rotateX(-Math.PI / 2);
   const stormCloudRing = new THREE.Mesh(cloudRingGeo, tribulationCloudMat);
@@ -589,7 +1238,6 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
   stormVortex.position.y = 31.4;
   tribGroup.add(stormVortex);
 
-  // Jagged lightning pillar descending onto the remote meditation peak
   const boltBuilder = new OrganicMeshBuilder();
   boltBuilder.addTube(
     [
@@ -623,13 +1271,42 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
   const _norm = new THREE.Vector3();
   const _binorm = new THREE.Vector3();
   const _up = new THREE.Vector3(0, 1, 0);
+  let lastElapsed = 0;
 
-  function update(elapsed: number, brightnessScale: number) {
-    // 1. Update Continuous Undulating Celestial Dragons (zero gaps, zero GC)
+  function update(
+    elapsed: number,
+    brightnessScale: number,
+    pulseWaveTimer = 0,
+    playerX = 0,
+    playerZ = 545,
+    playerDashing = false
+  ) {
+    const dt = Math.min(Math.max(elapsed - lastElapsed, 0.001), 0.1);
+    lastElapsed = elapsed;
+    const pulseActive = pulseWaveTimer > 0.25;
+
+    // 1. Update Celestial Dragons (lifecycle phases + distance LOD)
     const stride = DRAGON_RADIAL + 1;
     for (let d = 0; d < dragons.length; d++) {
       const dr = dragons[d];
-      const headProg = (elapsed * dr.speed + dr.phase) % 1;
+      const dist = Math.hypot(playerX - dr.anchorX, playerZ - dr.anchorZ);
+      const life = evaluateDragonLifecycle(elapsed, dr.phase, dist);
+      dr.accumProgress = (dr.accumProgress + dt * dr.speed * life.speedMultiplier) % 1;
+
+      if (life.detailTier === 'dormant') {
+        dr.headObj.visible = false;
+        dr.foreLimbGroup.visible = false;
+        dr.hindLimbGroup.visible = false;
+        dr.tailFinMesh.visible = false;
+        continue;
+      }
+      dr.headObj.visible = true;
+      const fullDetail = life.detailTier === 'full';
+      dr.foreLimbGroup.visible = fullDetail;
+      dr.hindLimbGroup.visible = fullDetail;
+      dr.tailFinMesh.visible = fullDetail;
+
+      const headProg = dr.accumProgress;
       const posAttr = dr.bodyGeo.attributes.position as THREE.BufferAttribute;
 
       for (let i = 0; i < DRAGON_RINGS; i++) {
@@ -642,11 +1319,11 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
 
         const wavePhase = elapsed * dr.swayFreq - i * 0.34 + dr.phase * 6.0;
         const ampWeight = 0.22 + (i / DRAGON_RINGS) * 0.78;
-        const latWave = Math.sin(wavePhase) * dr.swayAmp * ampWeight;
+        const latWave = Math.sin(wavePhase) * dr.swayAmp * life.swayScale * ampWeight;
         const vertWave = Math.cos(wavePhase * 0.7) * dr.swayAmp * 0.34 * ampWeight;
 
         dr.ringCenters[i].copy(_pt).addScaledVector(_side, latWave);
-        dr.ringCenters[i].y += vertWave;
+        dr.ringCenters[i].y += vertWave + life.altitudeOffset;
       }
 
       for (let i = 0; i < DRAGON_RINGS; i++) {
@@ -667,7 +1344,10 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
         _binorm.copy(_side);
 
         const t = i / (DRAGON_RINGS - 1);
-        const taper = t < 0.12 ? 0.88 + t * 1.1 : Math.max(0.08, 1.0 - Math.pow((t - 0.12) / 0.88, 1.25) * 0.9);
+        const taper =
+          t < 0.12
+            ? 0.88 + t * 1.1
+            : Math.max(0.08, 1.0 - Math.pow((t - 0.12) / 0.88, 1.25) * 0.9);
         const baseR = dr.scale * 0.76 * taper;
         const c = dr.ringCenters[i];
 
@@ -675,8 +1355,7 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
           const ang = (s / DRAGON_RADIAL) * Math.PI * 2;
           const sinA = Math.sin(ang);
           const cosA = Math.cos(ang);
-          // Subtle dorsal ridge spikes alternating along spine
-          const dorsalPeak = sinA > 0.86 ? (1.35 + 0.25 * Math.sin(i * 1.8)) : 1.0;
+          const dorsalPeak = sinA > 0.86 ? 1.35 + 0.25 * Math.sin(i * 1.8) : 1.0;
           const rX = baseR * 0.94;
           const rY = baseR * dorsalPeak;
 
@@ -690,54 +1369,88 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       }
 
       posAttr.needsUpdate = true;
-      dr.bodyGeo.computeVertexNormals();
+      if (fullDetail) dr.bodyGeo.computeVertexNormals();
 
-      // Anchor sculpted head, forelimbs, hindlimbs, and tail fin onto exact spine rings
       dr.headObj.position.copy(dr.ringCenters[0]);
       _look.copy(dr.ringCenters[0]).add(dr.ringTangents[0]);
       dr.headObj.lookAt(_look);
 
-      dr.foreLimbGroup.position.copy(dr.ringCenters[8]);
-      _look.copy(dr.ringCenters[8]).add(dr.ringTangents[8]);
-      dr.foreLimbGroup.lookAt(_look);
+      if (fullDetail) {
+        dr.foreLimbGroup.position.copy(dr.ringCenters[8]);
+        _look.copy(dr.ringCenters[8]).add(dr.ringTangents[8]);
+        dr.foreLimbGroup.lookAt(_look);
 
-      dr.hindLimbGroup.position.copy(dr.ringCenters[20]);
-      _look.copy(dr.ringCenters[20]).add(dr.ringTangents[20]);
-      dr.hindLimbGroup.lookAt(_look);
+        dr.hindLimbGroup.position.copy(dr.ringCenters[20]);
+        _look.copy(dr.ringCenters[20]).add(dr.ringTangents[20]);
+        dr.hindLimbGroup.lookAt(_look);
 
-      dr.tailFinMesh.position.copy(dr.ringCenters[DRAGON_RINGS - 2]);
-      _look.copy(dr.ringCenters[DRAGON_RINGS - 2]).add(dr.ringTangents[DRAGON_RINGS - 2]);
-      dr.tailFinMesh.lookAt(_look);
+        dr.tailFinMesh.position.copy(dr.ringCenters[DRAGON_RINGS - 2]);
+        _look.copy(dr.ringCenters[DRAGON_RINGS - 2]).add(dr.ringTangents[DRAGON_RINGS - 2]);
+        dr.tailFinMesh.lookAt(_look);
+      }
     }
 
-    // 2. Update Auspicious Fenghuang Pair
-    for (let f = 0; f < fenghuangs.length; f++) {
-      const fh = fenghuangs[f];
-      const t = (elapsed * fh.speed + fh.phase) % 1;
-      const ahead = (t + 0.01) % 1;
-      fh.curve.getPointAt(t, _pt);
-      fh.curve.getPointAt(ahead, _look);
-      fh.root.position.copy(_pt);
-      fh.root.lookAt(_look);
+    // 2. Update Paired Auspicious Fenghuang (Feng & Huang tandem soaring & bough hover)
+    for (let f = 0; f < fenghuangPairs.length; f++) {
+      const pair = fenghuangPairs[f];
+      const dist = Math.hypot(playerX - pair.anchorX, playerZ - pair.anchorZ);
+      const life = evaluateFenghuangLifecycle(elapsed, pair.phase, dist);
+      pair.accumProgress = (pair.accumProgress + dt * pair.speed * life.speedMultiplier) % 1;
 
-      const flap = Math.sin(elapsed * 4.5 + fh.phase * 6.0) * 0.52;
-      fh.leftWing.rotation.z = flap;
-      fh.rightWing.rotation.z = -flap;
-      for (let p = 0; p < fh.tailPlumes.length; p++) {
-        fh.tailPlumes[p].rotation.x = Math.sin(elapsed * 3.8 - p * 0.4 + fh.phase) * 0.14;
+      if (life.detailTier === 'dormant') {
+        pair.fengRoot.visible = false;
+        pair.huangRoot.visible = false;
+        continue;
+      }
+      pair.fengRoot.visible = true;
+      pair.huangRoot.visible = true;
+
+      const t = pair.accumProgress;
+      const ahead = (t + 0.012) % 1;
+      pair.curve.getPointAt(t, _pt);
+      pair.curve.getPointAt(ahead, _look);
+      _tan.subVectors(_look, _pt).normalize();
+      _side.crossVectors(_tan, _up).normalize();
+
+      // Feng lead flight
+      pair.fengRoot.position.copy(_pt);
+      pair.fengRoot.position.y += life.hoverHeightOffset;
+      _look.y += life.hoverHeightOffset;
+      pair.fengRoot.lookAt(_look);
+
+      // Huang harmonic tandem offset (slightly behind & lateral, rising softly)
+      pair.huangRoot.position
+        .copy(_pt)
+        .addScaledVector(_side, pair.phase * 0 + Math.sin(elapsed * 0.8 + f) * life.pairSeparation)
+        .addScaledVector(_tan, -2.8);
+      pair.huangRoot.position.y += life.hoverHeightOffset + 1.15 + Math.cos(elapsed * 1.1) * 0.65;
+      pair.huangRoot.lookAt(_look);
+
+      const flapRate = life.phaseName === 'bough_hover' ? 6.2 : 4.4;
+      const flap = Math.sin(elapsed * flapRate + pair.phase * 6.0) * 0.52;
+      pair.fengWingL.rotation.z = flap;
+      pair.fengWingR.rotation.z = -flap;
+      const flap2 = Math.sin(elapsed * flapRate + pair.phase * 6.0 + 0.8) * 0.5;
+      pair.huangWingL.rotation.z = flap2;
+      pair.huangWingR.rotation.z = -flap2;
+
+      if (life.detailTier === 'full') {
+        for (let p = 0; p < pair.fengPlumes.length; p++) {
+          pair.fengPlumes[p].rotation.x = Math.sin(elapsed * 3.8 - p * 0.4 + pair.phase) * 0.14;
+          pair.huangPlumes[p].rotation.x = Math.sin(elapsed * 3.6 - p * 0.4 + 0.7) * 0.16;
+        }
       }
 
-      if (elapsed - lastFeatherSpawn > 0.28 && f === 0) {
-        featherPos[featherCursor * 3] = _pt.x + (Math.random() - 0.5) * 0.8;
-        featherPos[featherCursor * 3 + 1] = _pt.y;
-        featherPos[featherCursor * 3 + 2] = _pt.z + (Math.random() - 0.5) * 0.8;
+      if (elapsed - lastFeatherSpawn > life.featherDropInterval && f === 0) {
+        featherPos[featherCursor * 3] = pair.fengRoot.position.x + (Math.random() - 0.5) * 1.1;
+        featherPos[featherCursor * 3 + 1] = pair.fengRoot.position.y;
+        featherPos[featherCursor * 3 + 2] = pair.fengRoot.position.z + (Math.random() - 0.5) * 1.1;
         featherCursor = (featherCursor + 1) % FEATHER_MOTES;
         featherGeo.attributes.position.needsUpdate = true;
         lastFeatherSpawn = elapsed;
       }
     }
 
-    // Drift feather motes gently downward
     let featherDirty = false;
     for (let i = 0; i < FEATHER_MOTES; i++) {
       if (featherPos[i * 3 + 1] > -500) {
@@ -747,20 +1460,122 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     }
     if (featherDirty) featherGeo.attributes.position.needsUpdate = true;
 
-    // 3. Autonomous Heavenly Tribulation Event Lifecycle (14s cycle: gather -> strike -> breakthrough -> calm)
+    // 3. Update Elusive Jade Qilin (Calm Grazing, Regard, Pulse Blessing, Graceful Startled Mist)
+    for (let q = 0; q < qilins.length; q++) {
+      const qi = qilins[q];
+      const dist = Math.hypot(playerX - qi.homeX, playerZ - qi.homeZ);
+      const tier = resolveDetailTier(dist);
+      if (tier === 'dormant') {
+        qi.root.visible = false;
+        continue;
+      }
+      qi.root.visible = true;
+
+      const react = evaluateQilinReaction(dist, playerDashing, pulseActive);
+      const targetOp = react.mistOpacity;
+      qilinMat.opacity += (targetOp - qilinMat.opacity) * 0.08;
+      qilinMat.transparent = qilinMat.opacity < 0.98;
+
+      // Gentle circular meadow walk around anchor (paused when regarding or blessing)
+      const walkBlend = react.mode === 'grazing' ? 1.0 : react.mode === 'startled_fade' ? 1.6 : 0.12;
+      const walkAngle = elapsed * 0.35 * walkBlend + qi.phase;
+      const orbitR = react.mode === 'startled_fade' ? 5.2 : 2.6;
+      const qx = qi.homeX + Math.cos(walkAngle) * orbitR;
+      const qz = qi.homeZ + Math.sin(walkAngle) * orbitR;
+      const qy = groundHeightAt(qx, qz);
+      qi.root.position.set(qx, qy, qz);
+
+      if (react.mode === 'regard' || react.mode === 'blessing') {
+        const faceYaw = Math.atan2(playerX - qx, playerZ - qz);
+        qi.root.rotation.y += (faceYaw - qi.root.rotation.y) * 0.08;
+        qi.headGroup.rotation.x = react.mode === 'blessing' ? 0.32 : Math.sin(elapsed * 1.4) * 0.08;
+      } else {
+        const tangentYaw = Math.atan2(-Math.sin(walkAngle), Math.cos(walkAngle));
+        qi.root.rotation.y = tangentYaw;
+        qi.headGroup.rotation.x = Math.sin(elapsed * 1.8 + qi.phase) * 0.14;
+      }
+
+      const stridePhase = elapsed * 3.8 * react.stepBobScale;
+      for (let l = 0; l < qi.legs.length; l++) {
+        const sign = l === 0 || l === 3 ? 1 : -1;
+        qi.legs[l].rotation.x =
+          react.mode === 'regard' || react.mode === 'blessing'
+            ? 0
+            : Math.sin(stridePhase) * 0.24 * sign;
+        qi.lotusRings[l].scale.setScalar(0.85 + Math.sin(elapsed * 3.0 + l) * 0.2);
+      }
+
+      qi.auraMat.opacity = react.auraIntensity * 0.52 * brightnessScale;
+      qi.auraRing.rotation.y = elapsed * 0.65;
+      qi.auraRing.scale.setScalar(react.mode === 'blessing' ? 1.45 + Math.sin(elapsed * 5) * 0.15 : 1.0);
+    }
+
+    // 4. Update Leaping Spirit Carp (Jinli) in Mortal Riverbend
+    const carpDist = Math.hypot(playerX - riverCx, playerZ - riverZ);
+    const carpVisible = resolveDetailTier(carpDist) !== 'dormant';
+    for (let c = 0; c < jinlis.length; c++) {
+      const jc = jinlis[c];
+      jc.root.visible = carpVisible;
+      jc.rippleRing.visible = carpVisible;
+      if (!carpVisible) continue;
+
+      const cycle = (elapsed * 0.38 + jc.phase) % 1;
+      if (cycle < 0.62) {
+        const u = cycle / 0.62;
+        const arcX = jc.cx + (u - 0.5) * jc.arcSpan;
+        const arcY = jc.cy - 0.45 + Math.sin(u * Math.PI) * jc.arcHeight;
+        jc.root.position.set(arcX, arcY, jc.cz);
+        const pitch = Math.cos(u * Math.PI) * 0.85;
+        jc.root.rotation.set(-pitch, Math.PI * 0.5, Math.sin(elapsed * 12 + c) * 0.12);
+        jc.root.visible = arcY > jc.cy - 0.35;
+        jc.rippleRing.scale.setScalar(0.55 + u * 1.4);
+        jc.rippleMat.opacity = (1 - u) * 0.45 * brightnessScale;
+      } else {
+        jc.root.visible = false;
+        const sub = (cycle - 0.62) / 0.38;
+        jc.rippleRing.scale.setScalar(0.6 + sub * 1.1);
+        jc.rippleMat.opacity = (1 - sub) * 0.22 * brightnessScale;
+      }
+    }
+
+    // 5. Update Abyssal Xuanwu World-Tortoise slow breathing & mist surface
+    const xuanDist = Math.hypot(playerX - xuanX, playerZ - xuanZ);
+    xuanwuGroup.visible = resolveDetailTier(xuanDist) !== 'dormant';
+    if (xuanwuGroup.visible) {
+      xuanwuGroup.position.y = xuanBaseY + Math.sin(elapsed * 0.26) * 1.5;
+      xuanwuGroup.rotation.y = -1.15 + Math.sin(elapsed * 0.12) * 0.08;
+    }
+
+    // 6. Update Astral Void Kun gliding across the Shattered Immortal Archipelago void
+    const kunDist = Math.hypot(playerX - 0, playerZ - -410);
+    kunRoot.visible = resolveDetailTier(kunDist) !== 'dormant';
+    if (kunRoot.visible) {
+      const kt = (0.36 + elapsed * 0.016) % 1;
+      const kahead = (kt + 0.01) % 1;
+      kunCurve.getPointAt(kt, _pt);
+      kunCurve.getPointAt(kahead, _look);
+      kunRoot.position.copy(_pt);
+      kunRoot.position.y += Math.sin(elapsed * 0.7) * 1.6;
+      kunRoot.lookAt(_look);
+      kunRoot.rotation.z += Math.sin(elapsed * 0.45) * 0.08;
+    }
+
+    // 7. Four Symbols Celestial Constellations subtle visibility modulation
+    constellationLineMat.opacity = (0.18 + 0.14 * Math.sin(elapsed * 0.6)) * brightnessScale;
+    constellationStarMat.opacity = 0.58 * brightnessScale;
+
+    // 8. Autonomous Heavenly Tribulation Event Lifecycle (14s cycle)
     const cycle = elapsed % 14.0;
     stormCloudRing.rotation.y = elapsed * 0.4;
     stormVortex.rotation.z = -elapsed * 1.1;
 
     if (cycle < 7.0) {
-      // Gathering clouds
       const build = Math.sin((cycle / 7.0) * Math.PI * 0.5);
       tribulationCloudMat.opacity = 0.25 + build * 0.48;
       tribulationVortexMat.opacity = (0.18 + build * 0.45) * brightnessScale;
       lightningMat.opacity = 0;
       breakthroughFlashMat.opacity = 0;
     } else if (cycle < 9.2) {
-      // Tribulation Lightning Strike burst (two crackling strokes)
       const localT = cycle - 7.0;
       const pulse = Math.max(
         Math.exp(-Math.pow((localT - 0.35) * 9, 2)),
@@ -773,7 +1588,6 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       breakthroughFlashMat.opacity = pulse * 0.45 * brightnessScale;
       flashSphere.scale.setScalar(0.8 + pulse * 0.9);
     } else if (cycle < 11.4) {
-      // Golden Ascension Breakthrough Radiance after surviving tribulation
       const fade = 1 - (cycle - 9.2) / 2.2;
       tribulationCloudMat.opacity = 0.4 * fade;
       tribulationVortexMat.opacity = 0.3 * fade * brightnessScale;
@@ -781,7 +1595,6 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       breakthroughFlashMat.opacity = Math.sin(fade * Math.PI) * 0.58 * brightnessScale;
       flashSphere.scale.setScalar(1.2 + (1 - fade) * 2.2);
     } else {
-      // Quiet clearing interval
       tribulationCloudMat.opacity = 0.12;
       tribulationVortexMat.opacity = 0.1 * brightnessScale;
       lightningMat.opacity = 0;

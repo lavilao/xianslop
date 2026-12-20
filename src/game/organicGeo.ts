@@ -96,7 +96,7 @@ export class OrganicMeshBuilder {
         const b = baseIdx + (i + 1) * stride + s;
         const c = baseIdx + (i + 1) * stride + (s + 1);
         const d = baseIdx + i * stride + (s + 1);
-        this.indices.push(a, b, d, b, c, d);
+        this.indices.push(a, d, b, d, c, b);
       }
     }
 

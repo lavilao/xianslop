@@ -87,6 +87,8 @@ Exit criteria:
 - Their motion and behavior make them feel alive.
 - They appear in believable locations and do not simply loop beside the player.
 
+**Phase 3 status (implemented):** Built pure ecology & bestiary state module (`src/game/mythicEcology.ts`) with distance-tiered LOD (`full` / `silhouette` / `dormant`) and lifecycle evaluators. Upgraded Qinglong and the Imperial Golden Dragon with multi-phase mist-emerge/sweep/coil/ascent cycles; expanded Fenghuang into paired *Feng* and *Huang* tandem flight with bough-hover phases and luminous feather drops; sculpted reactive Jade Qilins (`herb-hermitage` and `sanctuary-isle`) that graze calmly, regard peaceful pilgrims, bow to radiate Qi-restoring blessings on Spirit Pulse `[F]`, or fade into mist if rushed; added leaping Spirit Carp (`Jinli`) in the Mortal Riverbend, surfacing Abyssal Xuanwu in Yellow Springs mist, an Astral Void `Kun` beneath Shattered Immortal Isles, Four Symbols star constellations, and 6 Chronicle-tracked `MYTHIC_SIGHTINGS`.
+
 ## Phase 4 — Civilizations, sects and regional life
 
 **Goal:** Make each region feel inhabited by cultures and institutions rather than isolated set pieces.

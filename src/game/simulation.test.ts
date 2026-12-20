@@ -5,6 +5,7 @@ import {
   stepSimulation,
   type PlayerInputState,
 } from './simulation';
+import { MYTHIC_SIGHTINGS } from './mythicEcology';
 import { ANCIENT_CLUES, APEX_ALTAR_Z, RELIC_SECRETS, groundHeightAt } from './worldData';
 
 function idleInput(): PlayerInputState {
@@ -158,5 +159,21 @@ test('Spirit Pulse near Mortal Antiquity clue records field observation without 
   assert.deepEqual(sim.discoveredClueIds, [tombClue.id]);
   assert.equal(sim.discoveredRelicIds.length, 0);
   assert.equal(sim.activeRelicToast?.id, tombClue.id);
+});
+
+test('Spirit Pulse near Qilin or distant mythic creature records Bestiary Sighting cleanly', () => {
+  const sim = createInitialSimulation('playing', 1);
+  const qilinSighting = MYTHIC_SIGHTINGS.find((s) => s.id === 'sighting-qilin-hermitage')!;
+  sim.x = qilinSighting.x - 14;
+  sim.z = qilinSighting.z;
+  sim.y = groundHeightAt(sim.x, sim.z);
+
+  const pulseInput = idleInput();
+  pulseInput.pulseJustPressed = true;
+  const events = stepSimulation(sim, pulseInput, 0.016);
+
+  assert.ok(events.some((e) => e.type === 'sighting' && e.sightingId === qilinSighting.id));
+  assert.ok(sim.discoveredSightingIds.includes(qilinSighting.id));
+  assert.equal(sim.discoveredRelicIds.length, 0);
 });
 

@@ -527,9 +527,10 @@ export function groundHeightAt(x: number, z: number): number {
 
   // Xuan Abyss & Underworld (z in [-276, -4]): wide Yellow Springs basin flanking the road
   const inXuanChasm = z < -4 && z > -276;
-  if (inXuanChasm && dx > 19.0) {
-    const abyssDrop = Math.min(24, (dx - 19.0) * 1.15);
-    const jag = Math.sin(x * 0.18 + z * 0.12) * 1.2;
+  const xuanThreshold = x > cx ? 13.5 : 19.0;
+  if (inXuanChasm && dx > xuanThreshold) {
+    const abyssDrop = Math.min(24, (dx - xuanThreshold) * (x > cx ? 1.85 : 1.15));
+    const jag = Math.sin(x * 0.18 + z * 0.12) * (x > cx ? 0.65 : 1.2);
     const chasmY = baseY - abyssDrop + jag;
     return siteBlendWeight > 0
       ? chasmY * (1 - siteBlendWeight) + siteTargetY * siteBlendWeight

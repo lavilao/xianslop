@@ -237,6 +237,27 @@ export class XianxiaAudioEngine {
     });
   }
 
+  public playMythicCall(): void {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    const scale = REALM_SCALES[this.currentRealm] || REALM_SCALES[0];
+    const now = this.ctx.currentTime;
+    [scale[1], scale[4], scale[5] * 2].forEach((freq, i) => {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = i === 2 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.11);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.015, now + 1.8);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.setValueAtTime(i === 2 ? 0.09 : 0.12, now + i * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 2.1 + i * 0.2);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now + i * 0.11);
+      osc.stop(now + 2.4 + i * 0.2);
+    });
+  }
+
   public playRealmAscension(realmIndex: number): void {
     this.setRealm(realmIndex);
     if (!this.ctx || !this.masterGain || this.muted) return;

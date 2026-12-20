@@ -1,6 +1,7 @@
 import React from 'react';
 import type { DisplayModePreference } from '../game/displayRange';
 import type { HudSnapshot } from '../game/ThreeEngine';
+import { MYTHIC_SIGHTINGS } from '../game/mythicEcology';
 import { ANCIENT_CLUES, REALMS, RELIC_SECRETS } from '../game/worldData';
 
 interface StatusModalProps {
@@ -108,6 +109,35 @@ export const StatusModal: React.FC<StatusModalProps> = ({
                 </div>
               );
             })}
+
+            <div className="border border-white/10 bg-[#131b29]/80 p-4">
+              <div className="flex items-baseline justify-between">
+                <span className="font-display text-sm font-semibold tracking-wider text-[#9efbe6]">
+                  Mythic Bestiary Sightings · 灵兽异闻
+                </span>
+                <span className="text-xs text-[#ffe39c]">
+                  {hud.discoveredSightingIds.length}/{MYTHIC_SIGHTINGS.length}
+                </span>
+              </div>
+              <div className="mt-2.5 space-y-2">
+                {MYTHIC_SIGHTINGS.filter((s) => hud.discoveredSightingIds.includes(s.id)).map((s) => (
+                  <div key={s.id} className="border-l-2 border-[#ffe39c]/45 pl-3">
+                    <div className="text-xs font-semibold tracking-wide text-[#fdf4e3]">
+                      {s.title} · {s.chineseTitle}
+                    </div>
+                    <div className="text-[11px] text-[#9efbe6]/80">{s.habitat}</div>
+                    <div className="font-serif-lore text-sm italic text-[#cfc4ae]">
+                      “{s.observation}”
+                    </div>
+                  </div>
+                ))}
+                {hud.discoveredSightingIds.length === 0 && (
+                  <div className="font-serif-lore text-xs italic text-[#cfc4ae]/70">
+                    Observe leaping river carp, paired Fenghuang, mountain dragons, and reclusive Qilin along sacred waters—or resonate gently with Spirit Pulse [F].
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>

@@ -164,17 +164,21 @@ The terrain (`groundHeightAt` across a 260m-wide valley floor with ±74m explora
 ## Mythical creature audit
 
 The inspected current source contains:
-- Yao warrior / spirit-beast figures used in staged encounters.
-- Spirit cranes in the terrestrial and underworld regions (looping flight paths).
-- Astral mantas in the immortal region (looping flight paths).
-- Two Chinese Celestial Dragons (*Long*) rendered as continuous 34-ring dynamically-deformed serpentine meshes (eliminating segmented body gaps) with dorsal ridges, horned heads, four limbs, and forked tail fins following closed 3D splines: an Azure Dragon patrolling above Spiritual Mountain and an Imperial Golden Dragon circling the Divine Court (`animated scene content`).
-- Two articulated Auspicious Fenghuang with wing flaps, tail plumes, and subtle falling feather sparks soaring over the Mortal-Spiritual border and Yaochi Jade Pools (`animated scene content`).
+- Yao warrior / spirit-beast figures used in staged encounters (`animated scene content`).
+- Spirit cranes in terrestrial/underworld regions and astral mantas in the immortal void (`animated scene content` on closed spline loops).
+- **Phase 3 Mythic Bestiary & Ecology (`src/game/mythicEcology.ts` + `src/game/mythicCreatures.ts`)**:
+  - Two continuous 34-ring Chinese Celestial Dragons (*Long*): Qinglong over Spiritual Mountain waterfalls and the Imperial Golden Dragon above the Divine Court, driven by multi-phase lifecycle rhythms (mist emerge, soaring sweep, sacred coil, cloud ascent) and distance-tiered LOD (`full` -> `silhouette` -> `dormant`).
+  - Two **paired Auspicious Fenghuang (*Feng* & *Huang*)** flying in tandem harmonic flight with sunrise soar, spiral, and sacred-bough hover phases plus drifting feather-spark motes (`animated/lifecycle scene content`).
+  - Two sculpted **Jade Qilin** at the Spiritual Herb Hermitage and Unbroken Jade Sanctuary Isle (`implemented behavior`): calm meadow grazing, attentive head-turning on quiet approach, Qi-restoring Spirit Pulse `[F]` blessing bow, and graceful mist-fade retreat when rushed or dashed near.
+  - School of leaping **Spirit Carp (*Jinli*)** arching over expanding water ripples at Reed-Crossing Ferry in Mortal Valley (`animated scene content`).
+  - Monumental **Ancient Xuanwu** (ribbed carapace tortoise entwined with an abyssal serpent) surfacing gently in Yellow Springs mist (`animated scene content`).
+  - Luminous **Astral Void *Kun*** gliding serenely beneath the Shattered Immortal archipelago alongside **Four Symbols celestial constellations** etched into the upper vault (`animated scene content`).
+  - Six Chronicle-tracked **Mythic Bestiary Sightings (`MYTHIC_SIGHTINGS`)** awakened via quiet proximity or Spirit Pulse `[F]` with custom harmonic overtone calls.
 - Remains of giant Demon Gods and fallen Ancient Immortals, which are environmental landmarks rather than living creatures.
 
 The inspected current source does **not** contain implemented living creatures for:
-- Qilin.
-- Baihu or Xuanwu as living beings.
-- Autonomous wildlife migration, nesting, or reactive beast-to-pilgrim ecology.
+- Living Baihu (represented via Four Symbols constellation; not yet a terrestrial beast).
+- Full cross-region ecosystem simulation (foraging, predator-prey territorial AI, dynamic flock splitting).
 
 ## High-value content expansion catalogue
 

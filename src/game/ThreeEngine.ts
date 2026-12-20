@@ -47,6 +47,7 @@ export interface HudSnapshot {
   totalRelics: number;
   discoveredRelicIds: string[];
   discoveredClueIds: string[];
+  discoveredSightingIds: string[];
   elapsedSeconds: number;
   activeRelicToast: { title: string; inscription: string } | null;
   activeRealmBanner: { name: string; chineseTitle: string; subtitle: string; rank: string } | null;
@@ -158,7 +159,8 @@ export class ThreeEngine {
     initialRealmIndex = 0,
     startZOverride?: number,
     startXOverride?: number,
-    initialYaw = 0
+    initialYaw = 0,
+    initialPitch?: number
   ) {
     this.container = container;
     this.callbacks = callbacks;
@@ -168,6 +170,11 @@ export class ThreeEngine {
       this.cameraYaw = initialYaw;
       this.targetCameraYaw = initialYaw;
       this.sim.facingYaw = initialYaw;
+    }
+    if (typeof initialPitch === 'number' && Number.isFinite(initialPitch)) {
+      const clampedPitch = Math.max(-0.28, Math.min(0.86, initialPitch));
+      this.cameraPitch = clampedPitch;
+      this.targetCameraPitch = clampedPitch;
     }
     this.canvasFocused = initialPhase === 'playing';
     document.body.dataset.state = initialPhase;
@@ -785,6 +792,9 @@ export class ThreeEngine {
       } else if (ev.type === 'clue') {
         this.audio.playSpiritPulse();
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.4, this.sim.z, 0x9efbe6, 14);
+      } else if (ev.type === 'sighting') {
+        this.audio.playMythicCall();
+        this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.6, this.sim.z, 0xffe49e, 18);
       } else if (ev.type === 'realm' && ev.realmIndex !== undefined) {
         this.audio.playRealmAscension(ev.realmIndex);
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.5, this.sim.z, 0xffd875, 28);
@@ -842,7 +852,8 @@ export class ThreeEngine {
       this.rangeProfile.shaderBrightness,
       this.sim.pulseWaveTimer,
       this.sim.x,
-      this.sim.z
+      this.sim.z,
+      this.sim.dashTimer > 0
     );
     this._playerPos.set(this.sim.x, this.sim.y, this.sim.z);
     this.soulStream.update(
@@ -1018,6 +1029,7 @@ export class ThreeEngine {
       totalRelics: 15,
       discoveredRelicIds: [...this.sim.discoveredRelicIds],
       discoveredClueIds: [...this.sim.discoveredClueIds],
+      discoveredSightingIds: [...this.sim.discoveredSightingIds],
       elapsedSeconds: Math.round(this.sim.elapsedSeconds),
       activeRelicToast: this.sim.activeRelicToast
         ? {

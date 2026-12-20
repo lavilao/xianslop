@@ -1,3 +1,4 @@
+import { MYTHIC_SIGHTINGS } from './mythicEcology';
 import {
   ANCIENT_CLUES,
   APEX_ALTAR_RADIUS,
@@ -39,6 +40,7 @@ export interface SimulationEvent {
     | 'dash'
     | 'relic'
     | 'clue'
+    | 'sighting'
     | 'realm'
     | 'breakthrough'
     | 'updraft'
@@ -51,6 +53,9 @@ export interface SimulationEvent {
   clueId?: string;
   clueTitle?: string;
   clueObservation?: string;
+  sightingId?: string;
+  sightingTitle?: string;
+  sightingObservation?: string;
 }
 
 export interface SimulationState {
@@ -81,6 +86,7 @@ export interface SimulationState {
   cultivationChinese: string;
   discoveredRelicIds: string[];
   discoveredClueIds: string[];
+  discoveredSightingIds: string[];
   activeRelicToast: {
     id: string;
     title: string;
@@ -163,6 +169,7 @@ export function createInitialSimulation(
     cultivationChinese: startStage.chinese,
     discoveredRelicIds: [],
     discoveredClueIds: [],
+    discoveredSightingIds: [],
     activeRelicToast: null,
     activeRealmBanner: null,
     elapsedSeconds: 0,
@@ -454,6 +461,33 @@ export function stepSimulation(
         clueId: clue.id,
         clueTitle: clue.title,
         clueObservation: clue.observation,
+      });
+      break;
+    }
+  }
+
+  // Check Mythic Bestiary Sightings (tranquil observation or Spirit Pulse resonance)
+  for (let i = 0; i < MYTHIC_SIGHTINGS.length; i++) {
+    const s = MYTHIC_SIGHTINGS[i];
+    if (state.discoveredSightingIds.includes(s.id)) continue;
+    const dist = Math.hypot(state.x - s.x, state.z - s.z);
+    const radius = pulseActive ? s.pulseRadius : s.observeRadius;
+    if (dist <= radius) {
+      state.discoveredSightingIds.push(s.id);
+      state.qi = Math.min(state.maxQi, state.qi + 8);
+      if (!state.activeRelicToast || pulseActive) {
+        state.activeRelicToast = {
+          id: s.id,
+          title: `${s.title} · ${s.chineseTitle}`,
+          inscription: s.observation,
+          timer: 6.5,
+        };
+      }
+      events.push({
+        type: 'sighting',
+        sightingId: s.id,
+        sightingTitle: s.title,
+        sightingObservation: s.observation,
       });
       break;
     }
