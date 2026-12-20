@@ -30,11 +30,23 @@ Downloaded from **mint.gg** (`https://mint.gg/free-3d-models/<slug>`, CC0 1.0):
 | `red-crowned-crane.glb` | `red-crowned-crane` | Spirit crane flock of Spiritual Mountain |
 | `koi-fish.glb` | `koi-fish` | Underworld spirit koi and astral koi |
 
-From **Grab3D** (`https://grab3d.com/models/props/wish-sky-lantern`, CC0 1.0):
+More from **mint.gg** (CC0 1.0):
 
-| File | Used for |
-| --- | --- |
-| `wish-sky-lantern.glb` | Drifting sky lanterns in Mortal, Spiritual and Divine realms |
+| File | Source slug | Used for |
+| --- | --- | --- |
+| `chinese-courtyard-house.glb` | `chinese-courtyard-house` | Mortal village courtyard compound (east bank) |
+| `stone-pagoda-lantern.glb` | `stone-pagoda-lantern` | Stone pagoda lanterns at Starfall approach, Spiritual halls, Xuan causeway and Divine processional way |
+
+From **Grab3D** (`https://grab3d.com/models/<path>`, CC0 1.0):
+
+| File | Source path | Used for |
+| --- | --- | --- |
+| `wish-sky-lantern.glb` | `props/wish-sky-lantern` | Drifting sky lanterns in Mortal, Spiritual and Divine realms |
+| `tea-house.glb` | `buildings/tea-house` | Mortal village tea house on the east bank |
+| `hanging-lantern-cluster.glb` | `props/hanging-lantern-cluster` | Hanging lantern clusters at the mortal paifang and tea house, Spiritual pavilion, Registry Shrine and Divine gate |
+| `stone-lantern.glb` | `props/stone-lantern` | Stone lanterns along the Mortal village road |
+| `bamboo-grove-cluster.glb` | `nature/bamboo-grove-cluster` | Eight bamboo stands on the Spiritual Mountain flanks |
+| `bridge.glb` | `buildings/bridge` | Kept in `assets/models/` for reference; not placed in the world yet (no river crossing) |
 
 Note: the models' embedded textures were downscaled (512 px base colour, 256 px normal, 128 px
 ORM) by `godot/tools/shrink_glb.py` so the exported web build stays small. Mesh data is unchanged.

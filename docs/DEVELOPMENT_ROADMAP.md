@@ -183,7 +183,7 @@ A task is complete only when:
 **Status:** The game has been rewritten in Godot 4.8 under `godot/`. The pilgrimage corridor,
 the five realms, the soul stream, the two sky-life cycles, relic shrines, updrafts, the Cloud-Top
 Palace landmark and the full movement/progression simulation are ported and covered by headless
-tests (841 checks). CC0 architecture, creature and prop models are integrated for the world's
+tests (1114 checks). CC0 architecture, creature and prop models are integrated for the world's
 look. See `docs/GODOT_REWRITE.md` and `godot/README.md` for the exact status, and
 `godot/CREDITS.md` for model and font licences.
 
@@ -238,7 +238,25 @@ gesture and the browser console is clean. Headless tests now number 841; all thr
 rooms, the playing audio voices and the pose details are verified in the exported web build
 (see `docs/GODOT_REWRITE.md` for the recorded states and screenshots).
 
+The solid-world polish pass is implemented on top: the world now builds a Godot physics
+collision layer (one StaticBody3D, about 153 box/cylinder shapes) covering the three covered
+interiors (matching walls, door jambs, pillars, altars, pedestals and furniture, with open
+doorways), the Lantern Field pool rim, the Starfall standing stones and every landmark placed
+through WorldBuild._prop (buildings, gateways with passable posts, open pavilions, trees,
+lanterns). SimState resolves the pilgrim's capsule against Godot's space state each step with
+X/Z wall sliding, and the follow camera casts a ray to the wall so it no longer clips through
+geometry; the ground clamp runs after the wall ray. Seven new CC0 models were added and 32
+data-driven prop sites placed across the realms: a courtyard compound and tea house in the
+Mortal village, stone lanterns and hanging lantern clusters on the roads and at gates, stone
+pagoda lanterns at Starfall, the Xuan causeway and the Divine processional way, and eight
+bamboo stands on Spiritual Mountain; lit lantern sites carry a small warm OmniLight3D. Headless
+tests now number 1114 (new model, prop-site and real-physics collision checks); the exported web
+build reports 153 colliders, stops the pilgrim at the courtyard wall, pulls the camera to 2.8 m
+inside the tower and renders the new props (see `docs/GODOT_REWRITE.md` for states and
+screenshots).
+
 Still open after the rewrite: touch controls, dialogue for the remaining vignette figures,
-quests, collision and deeper furnishing inside the authored rooms, enterable versions of the
-imported temple/pavilion buildings, GPU performance measurements, richer skirmish or creature
-behaviours, adaptive music per place, and the wider expansion phases above.
+quests, deeper furnishing or NPCs inside the authored rooms, enterable versions of the
+imported temple/pavilion buildings, terrain slope/step limits, GPU performance measurements,
+richer skirmish or creature behaviours, adaptive music per place, and the wider expansion
+phases above.

@@ -23,6 +23,8 @@ func check_near(a: float, b: float, tol: float, label: String) -> void:
 var _ran := false
 var _post_frames := 0
 var _exit_code := 0
+var _collision_world: CollisionWorld
+var _collision_built := false
 
 
 func _initialize() -> void:
@@ -38,9 +40,24 @@ func _process(_delta: float) -> bool:
 			return false
 		quit(_exit_code)
 		return true
+	if not _collision_built:
+		# Build the Godot physics colliders one frame before the tests so the
+		# physics server has stepped them before the capsule queries run.
+		_collision_built = true
+		_collision_world = CollisionWorld.new()
+		get_root().add_child(_collision_world)
+		_collision_world.setup(_test_collision_specs())
+		return false
 	_ran = true
 	_run_all()
 	return false
+
+
+func _test_collision_specs() -> Array:
+	var specs: Array = WorldData.interior_colliders() + WorldData.pocket_colliders()
+	for site in WorldData.PROP_SITES:
+		specs.append_array(WorldData.prop_colliders(String(site["model"]), float(site["height"]), WorldData.prop_site_pos(site), float(site.get("rot", 0.0))))
+	return specs
 
 
 func _run_all() -> void:
@@ -63,6 +80,12 @@ func _run_all() -> void:
 	test_audio()
 	test_persistence()
 	test_models()
+	test_prop_sites()
+	test_collisions()
+	if _collision_world != null:
+		get_root().remove_child(_collision_world)
+		_collision_world.free()
+		_collision_world = null
 	print("TESTS_PASSED=%d TESTS_FAILED=%d" % [_passed, _failed])
 	_exit_code = 1 if _failed > 0 else 0
 
@@ -1135,7 +1158,9 @@ func test_models() -> void:
 	var required := ["ancient-chinese-house", "big-wild-goose-pagoda", "cherry-blossom-tree", "chinese-buddhist-temple",
 		"chinese-dragon", "chinese-garden-pavilion", "chinese-pagoda", "chinese-paifang-archway", "chinese-palace-hall",
 		"chinese-temple-pavilion", "forbidden-city-gate", "great-wall-section", "iron-lantern", "koi-fish", "peacock",
-		"pine-tree", "red-crowned-crane", "temple-of-heaven", "terracotta-warrior-statue", "wish-sky-lantern"]
+		"pine-tree", "red-crowned-crane", "temple-of-heaven", "terracotta-warrior-statue", "wish-sky-lantern",
+		"bamboo-grove-cluster", "stone-lantern", "tea-house", "hanging-lantern-cluster", "bridge",
+		"stone-pagoda-lantern", "chinese-courtyard-house"]
 	for name in required:
 		var path := "res://assets/models/%s.glb" % name
 		check(ResourceLoader.exists(path), "model exists: " + name)
@@ -1145,3 +1170,157 @@ func test_models() -> void:
 			var aabb := MeshLib.model_aabb(inst)
 			check(aabb.size.x > 0.1 and aabb.size.y > 0.1 and aabb.size.z > 0.1, "model has geometry: " + name)
 			inst.free()
+
+
+func test_prop_sites() -> void:
+	check(WorldData.PROP_SITES.size() >= 30, "new prop sites defined (%d)" % WorldData.PROP_SITES.size())
+	var seen_id: Dictionary = {}
+	var positions: Array = []
+	for site in WorldData.PROP_SITES:
+		var sid: String = String(site["id"])
+		var model: String = String(site["model"])
+		check(not seen_id.has(sid), "prop site id unique: " + sid)
+		seen_id[sid] = true
+		check(MeshLib.get_scene(model) != null, "prop %s model loads (%s)" % [sid, model])
+		var pos: Vector3 = WorldData.prop_site_pos(site)
+		positions.append({"id": sid, "pos": pos, "site": site})
+		check(is_finite(pos.x) and is_finite(pos.y) and is_finite(pos.z), "prop %s position finite" % sid)
+		check(absf(float(site["dx"])) >= 7.0 or site.has("y_off"), "prop %s is off the road lane" % sid)
+		check(float(site["height"]) > 1.0 and float(site["height"]) < 12.0, "prop %s height sensible" % sid)
+		var overhead: bool = site.has("y_off")
+		if not overhead:
+			check(Vector2(pos.x - WorldData.path_center_x(pos.z), pos.z - WorldData.path_center_x(pos.z)).length() >= 7.0, "prop %s clear of path centre" % sid)
+			for relic in WorldData.RELIC_SECRETS:
+				var rd := Vector2(pos.x - float(relic["x"]), pos.z - float(relic["z"])).length()
+				if rd < 5.4:
+					check(false, "prop %s does not smother relic %s (%.1f m)" % [sid, relic["id"], rd])
+			for site2 in WorldData.INTERIOR_SITES:
+				var idist := Vector2(pos.x - float(site2["x"]), pos.z - float(site2["z"])).length()
+				if idist < 4.2:
+					check(false, "prop %s does not block interior %s (%.1f m)" % [sid, site2["id"], idist])
+		for pad in WorldData.STAGE_PADS:
+			var pd := Vector2(pos.x - float(pad["x"]), pos.z - float(pad["z"])).length()
+			if pd < 11.0:
+				check(false, "prop %s stays off stage pad (%.1f m)" % [sid, pd])
+		# Collision footprint.
+		var specs: Array = WorldData.prop_colliders(model, float(site["height"]), pos, float(site.get("rot", 0.0)))
+		if model == "hanging-lantern-cluster":
+			check(specs.is_empty(), "hanging prop %s has no ground collider" % sid)
+		else:
+			check(not specs.is_empty(), "prop %s has a collider" % sid)
+			for sp in specs:
+				var cp: Vector3 = sp["pos"]
+				check(is_finite(cp.x) and is_finite(cp.y) and is_finite(cp.z), "prop %s collider finite" % sid)
+	# No two ground props sit on top of each other.
+	for i in positions.size():
+		var si: Dictionary = positions[i]["site"]
+		if si.has("y_off"):
+			continue
+		for j in range(i + 1, positions.size()):
+			var sj: Dictionary = positions[j]["site"]
+			if sj.has("y_off"):
+				continue
+			var p1: Vector3 = positions[i]["pos"]
+			var p2: Vector3 = positions[j]["pos"]
+			var dd := Vector2(p1.x - p2.x, p1.z - p2.z).length()
+			if dd < 2.5:
+				check(false, "props %s and %s do not overlap (%.1f m)" % [positions[i]["id"], positions[j]["id"], dd])
+	check(WorldData.interior_colliders().size() >= 40, "interior colliders cover walls and furniture (%d)" % WorldData.interior_colliders().size())
+	check(WorldData.pocket_colliders().size() >= 8, "pocket colliders cover pool rim and standing stones")
+
+
+func test_collisions() -> void:
+	check(_collision_world != null, "collision world exists")
+	check(_collision_world.shape_count() >= 60, "collision world has static shapes (%d)" % _collision_world.shape_count())
+	var tower: Dictionary = WorldData.get_interior("starfall-tower")
+	var tx: float = float(tower["x"])
+	var tz: float = float(tower["z"])
+	var tyaw: float = float(tower["yaw"])
+	# Walk in through the tower doorway (stops at the central pedestal).
+	var s := SimState.new("playing", 0, tz)
+	s.collider = _collision_world
+	s.x = tx + sin(tyaw) * 6.0
+	s.z = tz + cos(tyaw) * 6.0
+	s.y = WorldData.ground_height_at(s.x, s.z)
+	for i in 150:
+		s.step({"forward": true, "camera_yaw": tyaw}, 1.0 / 60.0)
+	var din := Vector2(s.x - tx, s.z - tz).length()
+	check(din < 2.2 and din > 0.8, "pilgrim enters the tower door and is stopped by the pedestal (%.2f m)" % din)
+	# Walk at the tower side wall (40 degrees off the doorway, on the flat terrace): blocked.
+	var theta := 0.9
+	var start_x := tx + sin(theta + tyaw) * 5.2
+	var start_z := tz + cos(theta + tyaw) * 5.2
+	var sw := SimState.new("playing", 0, tz)
+	sw.collider = _collision_world
+	sw.x = start_x
+	sw.z = start_z
+	sw.y = WorldData.ground_height_at(sw.x, sw.z)
+	for i in 150:
+		sw.step({"forward": true, "camera_yaw": theta + tyaw}, 1.0 / 60.0)
+	var dwall := Vector2(sw.x - tx, sw.z - tz).length()
+	check(dwall > 2.5 and dwall < 4.2, "tower wall stops the pilgrim (%.2f m from centre)" % dwall)
+	# Control: without the collider the same walk goes through the wall.
+	var snc := SimState.new("playing", 0, tz)
+	snc.x = start_x
+	snc.z = start_z
+	snc.y = WorldData.ground_height_at(snc.x, snc.z)
+	for i in 35:
+		snc.step({"forward": true, "camera_yaw": theta + tyaw}, 1.0 / 60.0)
+	check(Vector2(snc.x - tx, snc.z - tz).length() < 2.0, "without colliders the pilgrim passes the wall (control)")
+	# Registry Shrine: open front is enterable, side wall blocks, wall slides.
+	var shrine: Dictionary = WorldData.get_interior("lantern-shrine")
+	var sx: float = float(shrine["x"])
+	var sz: float = float(shrine["z"])
+	var sr := SimState.new("playing", 2, sz)
+	sr.collider = _collision_world
+	sr.x = sx
+	sr.z = sz + 6.5
+	sr.y = WorldData.ground_height_at(sr.x, sr.z)
+	for i in 110:
+		sr.step({"forward": true, "camera_yaw": 0.0}, 1.0 / 60.0)
+	var lz := sr.z - sz
+	var lx := sr.x - sx
+	check(lz < 1.9 and lz > 0.0, "pilgrim walks in through the open shrine front (local z %.2f)" % lz)
+	for i in 100:
+		sr.step({"forward": true, "camera_yaw": -PI * 0.5}, 1.0 / 60.0)
+	lx = sr.x - sx
+	check(lx > 2.0 and lx < 2.95, "shrine side wall stops the pilgrim (local x %.2f)" % lx)
+	var z_before := sr.z
+	for i in 60:
+		sr.step({"forward": true, "camera_yaw": -PI * 0.25}, 1.0 / 60.0)
+	check(sr.x - sx <= 2.95 and absf(sr.z - z_before) > 0.5, "pilgrim slides along the wall instead of sticking")
+	# Grove Grotto: doorway enterable.
+	var grotto: Dictionary = WorldData.get_interior("wutong-grotto")
+	var sg := SimState.new("playing", 0, float(grotto["z"]))
+	sg.collider = _collision_world
+	sg.x = float(grotto["x"])
+	sg.z = float(grotto["z"]) + 6.5
+	sg.y = WorldData.ground_height_at(sg.x, sg.z)
+	for i in 110:
+		sg.step({"forward": true, "camera_yaw": 0.0}, 1.0 / 60.0)
+	var g_in := float(grotto["z"]) - sg.z
+	check(g_in > 1.0 and g_in < 4.0, "pilgrim walks into the grotto through its door (%.2f m inside)" % g_in)
+	# New prop is solid (stone lantern on the mortal road).
+	var lantern: Dictionary = {}
+	for site in WorldData.PROP_SITES:
+		if String(site["id"]) == "mortal-stone-1":
+			lantern = site
+	var lp: Vector3 = WorldData.prop_site_pos(lantern)
+	var sl := SimState.new("playing", 0, lp.z + 4.0)
+	sl.collider = _collision_world
+	sl.x = lp.x
+	sl.z = lp.z + 4.0
+	sl.y = WorldData.ground_height_at(sl.x, sl.z)
+	for i in 100:
+		sl.step({"forward": true, "camera_yaw": 0.0}, 1.0 / 60.0)
+	var ldist := Vector2(sl.x - lp.x, sl.z - lp.z).length()
+	check(ldist > 0.6 and ldist < 1.9, "new stone lantern is solid (stopped %.2f m away)" % ldist)
+	# Camera collision: a wall behind the pilgrim pulls the camera in.
+	var target := Vector3(sx, float(shrine["y"]) + 1.7, sz)
+	var desired := target + Vector3(9.0, 0.0, 0.0)
+	var fixed: Vector3 = _collision_world.camera_fix(target, desired, 0.38)
+	var fixed_dx := fixed.x - target.x
+	check(fixed_dx > 1.5 and fixed_dx < 3.1, "camera pulls in front of the shrine wall (%.2f m)" % fixed_dx)
+	var open_target := Vector3(WorldData.path_center_x(500.0), WorldData.ground_height_at(WorldData.path_center_x(500.0), 500.0) + 2.3, 500.0)
+	var open_desired := open_target + Vector3(0.0, 3.0, 9.0)
+	check(_collision_world.camera_fix(open_target, open_desired, 0.38).distance_to(open_desired) < 0.05, "camera stays free in the open")

@@ -291,6 +291,223 @@ static func interior_ids() -> Array:
 		out.append(String(s["id"]))
 	return out
 
+## Extra solid scenery that is built procedurally in WorldBuild (not through _prop).
+## Positions are offsets from the pocket centre at build time.
+const PROP_SITES: Array = [
+	# Mortal Valley: a courtyard compound and tea house on the east bank, stone
+	# lanterns along the village road, and lantern clusters under the paifang.
+	{"id": "mortal-courtyard", "model": "chinese-courtyard-house", "z": 480.0, "dx": 27.5, "height": 6.8, "rot": -90.0, "shadow": true},
+	{"id": "mortal-teahouse", "model": "tea-house", "z": 462.0, "dx": 18.5, "height": 6.2, "rot": -90.0, "shadow": true},
+	{"id": "mortal-lantern-gate", "model": "hanging-lantern-cluster", "z": 526.0, "dx": 0.0, "height": 2.4, "rot": 0.0, "y_off": 6.2},
+	{"id": "mortal-lantern-tea", "model": "hanging-lantern-cluster", "z": 462.0, "dx": 11.4, "height": 2.1, "rot": 40.0, "y_off": 4.1},
+	{"id": "mortal-stone-1", "model": "stone-lantern", "z": 538.0, "dx": 8.8, "height": 2.4, "rot": 20.0, "light": true},
+	{"id": "mortal-stone-2", "model": "stone-lantern", "z": 498.0, "dx": -8.8, "height": 2.4, "rot": -15.0, "light": true},
+	{"id": "mortal-stone-3", "model": "stone-lantern", "z": 470.0, "dx": 8.8, "height": 2.4, "rot": 30.0},
+	{"id": "mortal-stone-4", "model": "stone-lantern", "z": 446.0, "dx": -8.8, "height": 2.4, "rot": 10.0, "light": true},
+	{"id": "mortal-stone-5", "model": "stone-lantern", "z": 412.0, "dx": 8.8, "height": 2.4, "rot": -25.0},
+	# Stone pagoda lanterns guarding the Starfall approach avenue.
+	{"id": "mortal-starfall-lantern-a", "model": "stone-pagoda-lantern", "z": 357.8, "dx": 15.5, "height": 3.0, "rot": 12.0, "light": true},
+	{"id": "mortal-starfall-lantern-b", "model": "stone-pagoda-lantern", "z": 362.2, "dx": 15.5, "height": 3.0, "rot": -18.0, "light": true},
+	# Spiritual Mountain: bamboo stands on both flanks of the sect road, stone
+	# lanterns by the Jade Sect halls, a lantern cluster at the wayside pavilion.
+	{"id": "spirit-bamboo-1", "model": "bamboo-grove-cluster", "z": 250.0, "dx": -15.0, "height": 8.4, "rot": 10.0},
+	{"id": "spirit-bamboo-2", "model": "bamboo-grove-cluster", "z": 224.0, "dx": -16.5, "height": 9.2, "rot": 70.0},
+	{"id": "spirit-bamboo-3", "model": "bamboo-grove-cluster", "z": 196.0, "dx": 15.0, "height": 8.0, "rot": 140.0},
+	{"id": "spirit-bamboo-4", "model": "bamboo-grove-cluster", "z": 170.0, "dx": -17.0, "height": 9.0, "rot": 200.0},
+	{"id": "spirit-bamboo-5", "model": "bamboo-grove-cluster", "z": 118.0, "dx": 16.5, "height": 8.6, "rot": 260.0},
+	{"id": "spirit-bamboo-6", "model": "bamboo-grove-cluster", "z": 88.0, "dx": -15.5, "height": 8.2, "rot": 310.0},
+	{"id": "spirit-bamboo-7", "model": "bamboo-grove-cluster", "z": 46.0, "dx": 16.0, "height": 8.8, "rot": 40.0},
+	{"id": "spirit-bamboo-8", "model": "bamboo-grove-cluster", "z": 18.0, "dx": -15.0, "height": 8.0, "rot": 95.0},
+	{"id": "spirit-stone-1", "model": "stone-pagoda-lantern", "z": 163.0, "dx": -14.5, "height": 3.1, "rot": 25.0, "light": true},
+	{"id": "spirit-stone-2", "model": "stone-pagoda-lantern", "z": 89.0, "dx": 18.0, "height": 3.1, "rot": -20.0, "light": true},
+	{"id": "spirit-stone-3", "model": "stone-pagoda-lantern", "z": 32.0, "dx": -15.5, "height": 3.1, "rot": 15.0},
+	{"id": "spirit-lantern-pavilion", "model": "hanging-lantern-cluster", "z": 236.0, "dx": 19.0, "height": 2.0, "rot": 0.0, "y_off": 3.7},
+	# Xuan Abyss: pagoda lanterns flank the causeway to the Lantern Field, and a
+	# lantern cluster hangs before the Registry Shrine.
+	{"id": "xuan-stone-1", "model": "stone-pagoda-lantern", "z": -204.8, "dx": -26.0, "height": 3.2, "rot": 10.0, "light": true},
+	{"id": "xuan-stone-2", "model": "stone-pagoda-lantern", "z": -211.2, "dx": -26.0, "height": 3.2, "rot": -30.0, "light": true},
+	{"id": "xuan-shrine-lantern", "model": "hanging-lantern-cluster", "z": -222.8, "dx": -37.0, "height": 1.8, "rot": 0.0, "y_off": 1.8},
+	# Divine Apex: pagoda lanterns line the processional way and lantern clusters
+	# hang above the gate passage.
+	{"id": "divine-stone-1", "model": "stone-pagoda-lantern", "z": -615.0, "dx": 10.5, "height": 3.4, "rot": 12.0, "light": true},
+	{"id": "divine-stone-2", "model": "stone-pagoda-lantern", "z": -615.0, "dx": -10.5, "height": 3.4, "rot": -12.0, "light": true},
+	{"id": "divine-stone-3", "model": "stone-pagoda-lantern", "z": -585.0, "dx": 10.5, "height": 3.4, "rot": 20.0},
+	{"id": "divine-stone-4", "model": "stone-pagoda-lantern", "z": -585.0, "dx": -10.5, "height": 3.4, "rot": -20.0},
+	{"id": "divine-gate-lantern-a", "model": "hanging-lantern-cluster", "z": -634.0, "dx": 3.8, "height": 2.6, "rot": 0.0, "y_off": 9.5},
+	{"id": "divine-gate-lantern-b", "model": "hanging-lantern-cluster", "z": -634.0, "dx": -3.8, "height": 2.6, "rot": 20.0, "y_off": 9.5},
+]
+
+static func prop_site_pos(site: Dictionary) -> Vector3:
+	var z: float = float(site["z"])
+	var x: float = path_center_x(z) + float(site["dx"])
+	var y: float = ground_height_at(x, z) + float(site.get("y_off", 0.0))
+	return Vector3(x, y, z)
+
+## Radius kept clear of scatter trees and spires around a new prop site.
+static func prop_site_clearance(site: Dictionary) -> float:
+	var model := String(site["model"])
+	if model.contains("house") or model.contains("tea-house"):
+		return 11.0
+	if model == "bamboo-grove-cluster":
+		return 4.5
+	return 3.0
+
+## Solid shapes for a placed prop, in world space. Gateways and open pavilions
+## get separate posts so the pilgrim can walk through / under them.
+static func prop_colliders(model: String, height: float, pos: Vector3, rot_deg: float, opts: Dictionary = {}) -> Array:
+	var out: Array = []
+	if bool(opts.get("no_collider", false)):
+		return out
+	var yaw := deg_to_rad(rot_deg)
+	var basis := Basis(Vector3.UP, yaw)
+	match model:
+		"hanging-lantern-cluster", "wish-sky-lantern", "peacock", "koi-fish", "red-crowned-crane", "chinese-dragon":
+			return out
+		"chinese-paifang-archway":
+			var w := height * 1.38
+			var post_w := w * 0.14
+			for sx in [-1.0, 1.0]:
+				out.append({"shape": "box", "pos": pos + basis * Vector3(sx * (w * 0.2 + post_w * 0.5), height * 0.3, 0.0), "size": Vector3(post_w, height * 0.62, height * 0.16), "yaw": yaw})
+			return out
+		"forbidden-city-gate":
+			var w2 := height * 2.17
+			for sx in [-1.0, 1.0]:
+				out.append({"shape": "box", "pos": pos + basis * Vector3(sx * w2 * 0.24, height * 0.32, 0.0), "size": Vector3(w2 * 0.28, height * 0.64, height * 0.95), "yaw": yaw})
+			return out
+		"chinese-garden-pavilion":
+			var w3 := height * 1.04
+			var d3 := height * 0.94
+			for sx in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					out.append({"shape": "cyl", "pos": pos + basis * Vector3(sx * w3 * 0.3, height * 0.3, sz * d3 * 0.3), "radius": height * 0.045, "height": height * 0.6})
+			return out
+		"cherry-blossom-tree", "pine-tree":
+			out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.24, 0), "radius": height * 0.055, "height": height * 0.48})
+			return out
+		"iron-lantern":
+			out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.23, 0), "radius": height * 0.13, "height": height * 0.46})
+			return out
+		"stone-lantern":
+			out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.3, 0), "radius": height * 0.22, "height": height * 0.6})
+			return out
+		"stone-pagoda-lantern":
+			out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.33, 0), "radius": height * 0.25, "height": height * 0.66})
+			return out
+		"bamboo-grove-cluster":
+			out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.3, 0), "radius": height * 0.17, "height": height * 0.6})
+			return out
+		"terracotta-warrior-statue":
+			out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.42, 0), "radius": height * 0.17, "height": height * 0.84})
+			return out
+		"chinese-pagoda":
+			out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.35, 0), "radius": height * 0.17, "height": height * 0.7})
+			return out
+		"big-wild-goose-pagoda":
+			out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.36, 0), "radius": height * 0.27, "height": height * 0.72})
+			return out
+		"temple-of-heaven":
+			out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.37, 0), "radius": height * 0.44, "height": height * 0.74})
+			return out
+		"chinese-courtyard-house":
+			out.append({"shape": "box", "pos": pos + Vector3(0, height * 0.379, 0), "size": Vector3(height * 2.22, height * 0.758, height * 2.22), "yaw": yaw})
+			return out
+		"tea-house":
+			out.append({"shape": "box", "pos": pos + Vector3(0, height * 0.36, 0), "size": Vector3(height * 1.28, height * 0.72, height * 1.52), "yaw": yaw})
+			return out
+		"ancient-chinese-house":
+			out.append({"shape": "box", "pos": pos + Vector3(0, height * 0.36, 0), "size": Vector3(height * 1.12, height * 0.72, height * 0.85), "yaw": yaw})
+			return out
+		"chinese-temple-pavilion":
+			out.append({"shape": "box", "pos": pos + Vector3(0, height * 0.36, 0), "size": Vector3(height * 0.8, height * 0.72, height * 0.66), "yaw": yaw})
+			return out
+		"chinese-buddhist-temple":
+			out.append({"shape": "box", "pos": pos + Vector3(0, height * 0.36, 0), "size": Vector3(height * 0.9, height * 0.72, height * 0.65), "yaw": yaw})
+			return out
+		"chinese-palace-hall":
+			out.append({"shape": "box", "pos": pos + Vector3(0, height * 0.37, 0), "size": Vector3(height * 1.22, height * 0.74, height * 1.25), "yaw": yaw})
+			return out
+		"great-wall-section":
+			out.append({"shape": "box", "pos": pos + Vector3(0, height * 0.36, 0), "size": Vector3(height * 0.85, height * 0.72, height * 0.85), "yaw": yaw})
+			return out
+		"bridge":
+			out.append({"shape": "box", "pos": pos + Vector3(0, height * 0.2, 0), "size": Vector3(height * 2.8, height * 0.4, height * 0.85), "yaw": yaw})
+			return out
+	out.append({"shape": "cyl", "pos": pos + Vector3(0, height * 0.3, 0), "radius": height * 0.16, "height": height * 0.6})
+	return out
+
+static func _site_point(site: Dictionary, lx: float, ly: float, lz: float) -> Vector3:
+	var yaw: float = float(site.get("yaw", 0.0))
+	return Vector3(float(site["x"]), float(site["y"]), float(site["z"])) + Basis(Vector3.UP, yaw) * Vector3(lx, ly, lz)
+
+## Solid walls and furniture of the three covered interiors, matching the
+## geometry built in WorldBuild._interiors. Doorways stay open.
+static func interior_colliders() -> Array:
+	var out: Array = []
+	for site in INTERIOR_SITES:
+		var yaw: float = float(site.get("yaw", 0.0))
+		var sy: float = float(site["y"])
+		match String(site["kind"]):
+			"tower":
+				var n := 22
+				var r := 2.78
+				for k in n:
+					if k == 0 or k == 1 or k == n - 1:
+						continue
+					var a: float = TAU * float(k) / float(n)
+					var c := Vector3(float(site["x"]), sy + 2.9, float(site["z"])) + Basis(Vector3.UP, yaw) * Vector3(sin(a) * r, 0.0, cos(a) * r)
+					out.append({"shape": "box", "pos": c, "size": Vector3(0.94, 5.8, 0.72), "yaw": yaw + a})
+				for sx in [-1.0, 1.0]:
+					var jc := Vector3(float(site["x"]), sy + 1.6, float(site["z"])) + Basis(Vector3.UP, yaw) * Vector3(sx * 1.32, 0.0, 2.82)
+					out.append({"shape": "box", "pos": jc, "size": Vector3(0.55, 3.2, 0.95), "yaw": yaw})
+				# Lintel above the doorway: jumping at the door does not pass through it.
+				var lintel := Vector3(float(site["x"]), sy + 4.3, float(site["z"])) + Basis(Vector3.UP, yaw) * Vector3(0.0, 0.0, 2.82)
+				out.append({"shape": "box", "pos": lintel, "size": Vector3(3.6, 1.2, 1.05), "yaw": yaw})
+				var ped := _site_point(site, 0.0, 0.48, -0.25)
+				ped.y = sy + 0.48
+				out.append({"shape": "cyl", "pos": ped, "radius": 0.9, "height": 0.96})
+				# Spiral stair blocks the lower wall band.
+				for i in 9:
+					var a3: float = deg_to_rad(108.0 + float(i) * 13.5)
+					var st := _site_point(site, sin(a3) * 1.92, 0.13 + 0.26 * float(i), cos(a3) * 1.92)
+					st.y = sy + 0.13 + 0.26 * float(i)
+					out.append({"shape": "box", "pos": st, "size": Vector3(0.85, 0.26, 1.04), "yaw": yaw + a3})
+			"shrine":
+				out.append({"shape": "box", "pos": _site_point(site, 0.0, 1.75, -2.86), "size": Vector3(6.9, 3.4, 0.36), "yaw": yaw})
+				for sx in [-1.0, 1.0]:
+					out.append({"shape": "box", "pos": _site_point(site, sx * 3.17, 1.75, -0.06), "size": Vector3(0.36, 3.4, 5.7), "yaw": yaw})
+					for sz in [-1.0, 1.0]:
+						out.append({"shape": "cyl", "pos": _site_point(site, sx * 3.0, 1.8, -2.3 if sz < 0.0 else 2.3), "radius": 0.3, "height": 3.2})
+				out.append({"shape": "box", "pos": _site_point(site, 0.0, 0.48, -2.0), "size": Vector3(3.3, 0.86, 0.95), "yaw": yaw})
+				out.append({"shape": "box", "pos": _site_point(site, 0.0, 1.8, -2.05), "size": Vector3(1.05, 1.75, 0.28), "yaw": yaw})
+				out.append({"shape": "box", "pos": _site_point(site, 0.0, 0.32, -1.25), "size": Vector3(1.5, 0.55, 0.65), "yaw": yaw})
+				out.append({"shape": "cyl", "pos": _site_point(site, 0.0, 0.3, 0.45), "radius": 0.3, "height": 0.6})
+				out.append({"shape": "cyl", "pos": _site_point(site, 0.0, 0.14, -0.75), "radius": 0.55, "height": 0.22})
+			"grotto":
+				out.append({"shape": "box", "pos": _site_point(site, 0.0, 1.8, -3.65), "size": Vector3(6.0, 3.6, 0.7), "yaw": yaw})
+				for sx in [-1.0, 1.0]:
+					out.append({"shape": "box", "pos": _site_point(site, sx * 2.95, 1.8, -0.4), "size": Vector3(0.7, 3.6, 6.8), "yaw": yaw})
+					out.append({"shape": "box", "pos": _site_point(site, sx * 2.05, 1.8, 2.55), "size": Vector3(1.9, 3.6, 0.7), "yaw": yaw})
+					out.append({"shape": "box", "pos": _site_point(site, sx * 1.65, 1.45, 3.05), "size": Vector3(0.8, 2.9, 0.9), "yaw": yaw})
+				out.append({"shape": "box", "pos": _site_point(site, 0.0, 0.42, -2.75), "size": Vector3(1.7, 0.72, 0.95), "yaw": yaw})
+	return out
+
+## Solid pool rim at Lantern Field and standing stones at Starfall Terrace.
+static func pocket_colliders() -> Array:
+	var out: Array = []
+	var lf: Vector3 = pocket_center("lantern-field")
+	out.append({"shape": "cyl", "pos": lf + Vector3(0, 0.35, 0), "radius": 12.9, "height": 0.6})
+	var st: Vector3 = pocket_center("starfall-terrace")
+	for k in 7:
+		var ang: float = float(k) / 7.0 * TAU + 0.25
+		var px: float = cos(ang) * 15.5
+		var pz: float = sin(ang) * 15.5
+		if k == 2:
+			out.append({"shape": "box", "pos": st + Vector3(px * 0.9, 0.55, pz * 0.9), "size": Vector3(2.2, 1.3, 7.6), "yaw": -ang + 0.6})
+		else:
+			var hh: float = 4.6 + float((k * 5) % 4) * 0.55
+			out.append({"shape": "box", "pos": st + Vector3(px, hh * 0.5, pz), "size": Vector3(2.6, hh, 1.5), "yaw": -ang + PI * 0.5})
+	return out
+
 # ---------------------------------------------------------------------------
 # Construction helpers
 # ---------------------------------------------------------------------------

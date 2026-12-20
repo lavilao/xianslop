@@ -16,6 +16,7 @@ var camera: Camera3D
 var hud: GameHud
 var realm_life: RealmLife
 var audio: AudioDirector
+var collision: CollisionWorld
 var _next_step_stride := 2.4
 var _step_parity := 0
 
@@ -57,6 +58,10 @@ func _ready() -> void:
 	add_child(world_root)
 	world = WorldBuild.build(world_root)
 	mist_mat = world["mist_material"]
+
+	collision = CollisionWorld.new()
+	add_child(collision)
+	collision.setup(world.get("colliders", []))
 
 	sky_life = SkyLife.new()
 	add_child(sky_life)
@@ -104,6 +109,7 @@ func _ready() -> void:
 	if _params.has("z"):
 		z_param = float(String(_params.get("z")))
 	sim = SimState.new("playing" if autostart else "title", clampi(realm_param, 0, 4), z_param)
+	sim.collider = collision
 	_nosave = String(_params.get("nosave", "0")) == "1" or autostart
 	if not _nosave:
 		_saved = SaveGame.load_from(SaveGame.DEFAULT_PATH)
@@ -335,10 +341,16 @@ func _update_camera(dt: float) -> void:
 	else:
 		_cam_pos = _cam_pos.lerp(desired, clampf(dt * 7.0, 0.0, 1.0))
 	_cam_ready = true
-	var gy: float = WorldData.ground_height_at(_cam_pos.x, _cam_pos.z) + 0.9
-	if _cam_pos.y < gy:
-		_cam_pos.y = gy
-	camera.global_position = _cam_pos
+	# Keep walls, pillars and entering interiors from clipping the camera. Do the
+	# wall ray before the ground clamp: clamping the desired point to a hill
+	# behind a building would lift the ray over the wall.
+	var cam_actual := _cam_pos
+	if collision != null:
+		cam_actual = collision.camera_fix(target, _cam_pos, 0.38)
+	var cgy: float = WorldData.ground_height_at(cam_actual.x, cam_actual.z) + 0.65
+	if cam_actual.y < cgy:
+		cam_actual.y = cgy
+	camera.global_position = cam_actual
 	camera.look_at(target, Vector3.UP)
 	# Gentle field-of-view kick while gliding or dashing gives movement more speed.
 	var target_fov := 58.0
@@ -665,6 +677,7 @@ func _start_game() -> void:
 	if not _saved.is_empty():
 		# Continue the saved pilgrimage, restoring audio trims and mute state.
 		sim = SimState.from_save_dict(_saved, "playing")
+		sim.collider = collision
 		_prev_fh_phase = ""
 		_prev_skirmish_phase = ""
 		_dialogue_hold.clear()
@@ -707,6 +720,7 @@ func _return_to_title() -> void:
 	_journal_open = false
 	hud.set_journal_open(false)
 	sim = SimState.new("title", 0, null)
+	sim.collider = collision
 	_title_time = 0.0
 	_cam_ready = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -726,6 +740,7 @@ func _restart_game() -> void:
 	_prev_dragon_visible = false
 	_prev_qilin = "calm"
 	sim = SimState.new("playing", 0, null)
+	sim.collider = collision
 	cam_yaw = 0.0
 	cam_pitch = 0.24
 	cam_dist = 9.5
@@ -764,6 +779,9 @@ func _publish_debug() -> void:
 		"vy": snappedf(sim.vy, 0.01), "fov": snappedf(camera.fov, 0.1),
 		"pose": {"spread": snappedf(float(pilgrim.pose()["spread"]), 0.01), "squash": snappedf(float(pilgrim.pose()["squash"]), 0.01), "stretch": snappedf(float(pilgrim.pose()["stretch"]), 0.01), "lean": snappedf(float(pilgrim.pose()["lean"]), 0.01), "arm_l_x": snappedf(float(pilgrim.pose()["arm_l_x"]), 0.01), "arm_l_z": snappedf(float(pilgrim.pose()["arm_l_z"]), 0.01), "arm_r_z": snappedf(float(pilgrim.pose()["arm_r_z"]), 0.01), "body_scale_y": snappedf(float(pilgrim.pose()["body_scale_y"]), 0.01)},
 		"interiors": WorldData.interior_ids(),
+		"colliders": collision.shape_count() if collision != null else 0,
+		"camera_distance": snappedf(camera.global_position.distance_to(Vector3(sim.x, sim.y + 2.3, sim.z)), 0.1),
+		"camera_pos": {"x": snappedf(camera.global_position.x, 0.1), "y": snappedf(camera.global_position.y, 0.1), "z": snappedf(camera.global_position.z, 0.1)},
 		"dialogue": {"open": _dialogue_active, "spot": _dialogue_spot_id, "line": _dialogue_line, "seen": _dialogue_seen.duplicate()},
 	}
 	if OS.has_feature("web"):

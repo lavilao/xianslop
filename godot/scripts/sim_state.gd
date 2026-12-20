@@ -54,6 +54,9 @@ var ascended_divine: bool = false
 var pulse_origin: Vector3 = Vector3.ZERO
 var visited_places: Array = []
 var active_place_toast: Variant = null
+## Optional CollisionWorld (Godot physics). Null keeps the pure height-field
+## simulation used by most headless tests.
+var collider: Variant = null
 
 
 func _init(start_phase: String = "title", start_realm_index: int = 0, spawn_z_override: Variant = null) -> void:
@@ -213,8 +216,20 @@ func step(input: Dictionary, raw_dt: float) -> Array:
 	elif not grounded:
 		vy -= GRAVITY * dt
 
+	var prev_x := x
+	var prev_z := z
 	x += vx * dt
 	z += vz * dt
+
+	# Solid world: Godot physics capsule query with wall sliding.
+	if collider != null:
+		var resolved: Vector3 = collider.resolve_move(Vector3(prev_x, y, prev_z), Vector3(x, y, z), 0.42, 1.68)
+		if absf(resolved.x - x) > 0.001:
+			vx = 0.0
+		if absf(resolved.z - z) > 0.001:
+			vz = 0.0
+		x = resolved.x
+		z = resolved.z
 	y += vy * dt
 
 	# Soft corridor bounds; open pockets (the Wutong Grove) widen one side.

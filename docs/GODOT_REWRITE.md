@@ -142,9 +142,41 @@ reference; the Godot project is the rewrite requested by the user.
   levels its own floor pad in `WorldData.ground_height_at` (a blend into the surrounding
   terrain) and is kept clear of scatter, spires and the grove trees. The pocket glow material
   now keeps its per-vertex tints, so lanterns, crystals and interior glows are coloured instead
-  of clipping white. The rooms are visual spaces without collision (the pilgrim can also pass
-  through walls, as with other props); the sealed bronze door at the terrace stays closed
-  scenery, and the imported temple and pavilion models remain exterior architecture.
+  of clipping white. The rooms are solid: their walls, door jambs, pillars, altars, pedestals
+  and furniture have matching Godot physics colliders (the doorways stay open). The sealed
+  bronze door at the terrace stays closed scenery, and the imported temple and pavilion models
+  remain exterior architecture.
+- **Solid world and camera** (`godot/scripts/collision_world.gd`, `WorldData.prop_colliders`,
+  `WorldData.interior_colliders`, `WorldData.pocket_colliders`): the world builds one Godot
+  `StaticBody3D` on collision layer 1 with box and cylinder `CollisionShape3D` shapes, about
+  153 static shapes in the full world: interior walls and furniture, the Lantern Field pool
+  rim, the Starfall standing stones, every landmark building placed through `_prop` (pagodas,
+  temples, halls, houses, walls, statues, trees, gateways and lanterns), and the new prop sites.
+  Gateways (paifang, Forbidden City gate) and open pavilions get separate post shapes so the
+  pilgrim can walk through or under them; buildings get footprint boxes.
+  The pilgrim's capsule (0.42 m radius, 1.68 m tall) is resolved against this space each
+  simulation step through Godot's `PhysicsDirectSpaceState3D.intersect_shape`: a blocked move
+  tries the X-only then Z-only slide, so walls are solid and the pilgrim slides along them
+  instead of sticking. The physics bound stays optional in `SimState` (`collider = null` keeps
+  the pure height-field walk for tests). The follow camera casts a ray from the look target to
+  the desired position and pulls in front of any wall (0.38 m margin) before clamping to the
+  ground, so entering a building or backing into a wall no longer clips the camera through
+  geometry; the ground clamp runs after the wall ray so a hillside behind a building cannot
+  lift the camera over its wall.
+- **New CC0 props pass** (`WorldData.PROP_SITES`, `WorldBuild._build_new_props`): 32 placed
+  sites using seven new CC0 models plus the existing kit. Mortal Valley gains a courtyard
+  compound and a tea house on the east bank, stone lanterns along the road and two stone
+  pagoda lanterns guarding the Starfall approach avenue, with hanging lantern clusters under
+  the village paifang and by the tea house. Spiritual Mountain gains eight bamboo stands on
+  both flanks of the sect road, three stone pagoda lanterns by the Jade Sect halls and a
+  lantern cluster at the wayside pavilion. Xuan gains two pagoda lanterns flanking the Lantern
+  Field causeway and a lantern cluster before the Registry Shrine. The Divine Apex gains four
+  pagoda lanterns along the processional way and two lantern clusters at the gate. Lantern
+  sites marked `light` carry a small warm `OmniLight3D` (energy 0.85, range 8 m, no shadow).
+  Scatter trees and spires are kept clear around every new site. New models:
+  `chinese-courtyard-house`, `stone-pagoda-lantern` (mint.gg) and `tea-house`,
+  `hanging-lantern-cluster`, `stone-lantern`, `bamboo-grove-cluster`, `bridge` (Grab3D, CC0; the
+  bridge is kept in the asset library unused, since the road has no river crossing).
 - **Dialogue figures** (`godot/scripts/dialogue.gd`, `Dialogue.SPOTS`): seven figures across all
   five realms speak when the pilgrim comes within 4.8 m: the Shendao preacher (Mortal sermon
   pad, Z 507.7), the keeper of the cracked bell (Mortal bell ruin, Z 507.5), the Jade Sect
@@ -158,10 +190,11 @@ reference; the Godot project is the rewrite requested by the user.
 - **Distant landmarks**: Cloud-Top Palace massif (48 m) with pagoda and halls, two light pillars,
   two waterfalls, and three drifting floating islands, at world-fixed (90.2, 40.0), clear of the
   road and all stages.
-- **CC0 architecture and props** (20 models, see `godot/CREDITS.md`): paifang archways, village
-  houses, lanterns, temple pavilion, garden pavilions, pagodas, Buddhist temple, palace halls,
-  Forbidden City-style gate, Temple of Heaven, great-wall ruin, terracotta guardians, cherry
-  grove. Placed as landmarks in each realm; distant props use visibility ranges.
+- **CC0 architecture and props** (27 models, see `godot/CREDITS.md`): paifang archways, village
+  houses, a courtyard compound and tea house, lanterns, temple pavilion, garden pavilions,
+  pagodas, Buddhist temple, palace halls, Forbidden City-style gate, Temple of Heaven,
+  great-wall ruin, terracotta guardians, cherry grove, bamboo stands. Placed as landmarks in
+  each realm; distant props use visibility ranges.
 - **Persistence** (`godot/scripts/save_game.gd`, `SimState.to_save_dict/from_save_dict`): the
   pilgrimage saves as JSON to `user://soulstream_save.json` (on the web build Godot stores
   `user://` in IndexedDB). It records position, realm, highest realm, cultivation stage, relics,
@@ -182,7 +215,7 @@ reference; the Godot project is the rewrite requested by the user.
 - **HUD** (`godot/scripts/hud.gd`): title screen, realm name, cultivation stage, qi bar, relic
   counter, pilgrimage progress, realm banner, relic toast, breakthrough line, mute indicator,
   dialogue panel, Chronicle journal, pause overlay, ascension overlay. Fonts: Cinzel + Ma Shan Zheng (SIL OFL).
-- **Web build**: single-threaded Godot web export (about 30 MB pck) served from `build/web`;
+- **Web build**: single-threaded Godot web export (about 37 MB pck) served from `build/web`;
   `scripts/build_web.sh` runs the tests, exports, and copies the export icon to `favicon.ico` so
   the browser console stays clean. It uses the custom shell `godot/web/shell.html`, which shows
   an entry gate ("Enter the pilgrimage") and starts the engine only on that click, so the
@@ -192,7 +225,16 @@ reference; the Godot project is the rewrite requested by the user.
 
 ## Verification
 
-- `godot --headless --path godot --script res://tests/test_world.gd` — 841 checks, all pass.
+- `godot --headless --path godot --script res://tests/test_world.gd` — 1114 checks, all pass.
+  The solid-world pass adds checks for: the new asset library (all 27 GLB models load with
+  geometry), the 32 prop sites (unique ids, models load, off the road lane, clear of relics,
+  interiors and stage pads, no ground prop overlapping another, collider specs finite, hanging
+  clusters without ground colliders), the collider set (interior, pocket and prop shapes) and
+  real Godot physics behaviour in a `CollisionWorld` built before the tests: walking in through
+  the tower doorway and being stopped by its pedestal, the tower side wall blocking (with a
+  no-collider control passing through), the open shrine front being enterable, its side wall
+  stopping the pilgrim, wall sliding on a diagonal input, the grotto door, a solid new stone
+  lantern, the camera ray pulling in front of the shrine wall and staying free in the open.
   The gap-closing pass adds checks for: the three covered interiors (sites defined, reachable
   centres, level floor pads and flat floor 2 m around each, reachable doorways, a simulated walk
   from the doorway into each room ending grounded on its floor, room mesh and glow, an interior
@@ -343,6 +385,27 @@ reference; the Godot project is the rewrite requested by the user.
     lifted its head gave `qilin: "notice"`, `last_positional: "qilin_chime"`,
     `last_positional_playing: true`, `last_positional_db: 0.0`, `positional_plays: 2`.
 
+- Browser check of the solid-world and new-assets pass (exported web build, 37 MB pck, new
+  preview origin, Chromium):
+  - The engine loaded with 153 static collider shapes; the gate click still starts play and the
+    console shows only the browser's own WebGL ReadPixels performance notices from the
+    screenshots, no game errors or audio warnings.
+  - Courtyard wall collision, real key input: at Z 480 beside the new courtyard compound the
+    pilgrim walked east with W from x -8.0 to x -1.1 and stopped at the compound wall (wall face
+    plus capsule radius), grounded at y 10.5 (`shots/godot-w3-courtyard-walk.png`).
+  - Tower interior camera, standing inside the Leaning Tower room (54.7, 30.4, 350.4) with the
+    camera pointing at a wall behind: `camera_distance` dropped from 9.5 m to 2.8 m and the
+    camera stayed inside the room (`camera_pos` 57.3, 33.1, 351.5; screenshot
+    `shots/godot-w3-tower-cam-pull.png`). Earlier walking in from the doorway with W ended at
+    (53.7, 30.4, 351.5), 1.7 m from the tower centre, with the camera looking through the open
+    door (`shots/godot-w3-tower-camera.png`).
+  - New props seen in play: the mortal courtyard compound on the east bank with its red gate
+    (`shots/godot-w3-village.png`); the Spiritual bamboo stand on the hillside beside the sect
+    road (`shots/godot-w3-spirit-bamboo.png`); the Xuan causeway, gate and lantern-lit Registry
+    Shrine at Lantern Field (`shots/godot-w3-xuan-lanterns.png`); the Starfall approach avenue
+    with the two new glowing stone pagoda lanterns, standing stones, armillary and leaning
+    tower (`shots/godot-w3-starfall-approach.png`).
+
 ## Known limitations and differences from the TypeScript prototype
 
 - **Vignette figures are mostly ambient**: seven figures (preacher, bell keeper, Jade Sect
@@ -352,10 +415,18 @@ reference; the Godot project is the rewrite requested by the user.
   Shendaoist roadside preacher shrines with rotating halo wheels and orbiting scrolls were not
   ported as separate roadside shrines (the pad sermon keeps the preacher and halo ring).
 - **Covered interiors**: three authored rooms (the Leaning Tower ground room, the Registry
-  Shrine and the Grove Grotto) render and can be entered on foot, but they have no collision
-  (the pilgrim can also pass through their walls, as with other props), contain no NPCs,
-  pickups or events, and are modest in size; the sealed bronze door at Starfall Terrace does
-  not open. The imported temple, pagoda and pavilion models remain exterior scenery.
+  Shrine and the Grove Grotto) render, can be entered on foot and are solid (walls, jambs,
+  pillars, altars and pedestals collide; doorways stay open). They contain no NPCs, pickups or
+  events and are modest in size; the sealed bronze door at Starfall Terrace does not open. The
+  imported temple, pagoda and pavilion models remain exterior scenery (their footprint boxes
+  are solid but their doors do not open).
+- **Collision limits**: the terrain itself is still a height field, not a physics body; the
+  physics layer holds vertical obstacles (walls, buildings, trunks, posts, lanterns, pool rim,
+  standing stones) and is queried horizontally with one pilgrim capsule per simulation step.
+  Tall terrain steps are climbed by the height field, there is no slope or step-height limit,
+  and flying high over a wall clears it (the tower ring wall is 5.8 m tall to match its mesh).
+  Static shapes are not visibly marked or debug-drawn in game. Physics queries were verified in
+  headless tests and in the exported web build in Chromium.
 - **Fenghuang**: a procedural vermilion firebird rather than the tinted peacock (the peacock GLB
   is still in `assets/models/` but is no longer loaded). Its perch sits among the blossom
   canopies rather than on a dedicated wutong trunk; the nest is a procedural bowl with three eggs

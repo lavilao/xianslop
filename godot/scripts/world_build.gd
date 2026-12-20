@@ -10,21 +10,28 @@ const Z_STEP := 4.0
 const Z_TOP := 560.0
 const Z_BOTTOM := -860.0
 
+## Collider specs collected while props are placed, so collision follows the
+## exact model positions and sizes (see CollisionWorld).
+static var _build_colliders: Array = []
+
 
 static func build(root: Node3D) -> Dictionary:
 	var out: Dictionary = {}
+	_build_colliders = []
 	out["root"] = root
 	_build_terrain(root)
 	_build_spires(root)
 	_build_vegetation(root)
 	out["landmarks"] = _build_landmarks(root)
 	out["qilin_rest"] = (out["landmarks"] as Dictionary).get("qilin_rest", Vector3.ZERO)
+	_build_new_props(root)
 	_build_cloud_palace(root, out)
 	_build_shrines(root, out)
 	_build_updrafts(root, out)
 	_build_mist(root, out)
 	out["pocket_lanterns"] = _build_pockets(root)
 	out["interiors"] = _build_interiors(root, out)
+	out["colliders"] = WorldData.interior_colliders() + WorldData.pocket_colliders() + _build_colliders
 	return out
 
 
@@ -140,6 +147,10 @@ static func _skip_scatter(x: float, z: float, road_clear: float) -> bool:
 	# Keep the ground around covered interiors clear of trees and spires.
 	for site in WorldData.INTERIOR_SITES:
 		if Vector2(x - float(site["x"]), z - float(site["z"])).length() < float(site["reach"]) + 4.0:
+			return true
+	# Keep new model sites (tea house, courtyard, bamboo, lanterns) clear too.
+	for prop_site in WorldData.PROP_SITES:
+		if Vector2(x - WorldData.prop_site_pos(prop_site).x, z - float(prop_site["z"])).length() < WorldData.prop_site_clearance(prop_site):
 			return true
 	var cp := WorldData.CLOUD_PALACE
 	if Vector2(x - float(cp["x"]), z - float(cp["z"])).length() < 44.0:
@@ -348,6 +359,9 @@ static func _prop(parent: Node3D, model: String, height: float, pos: Vector3, ro
 	MeshLib.set_cast_shadow(holder, bool(opts.get("shadow", false)))
 	_set_visibility_range(holder, float(opts.get("vis", 320.0)))
 	parent.add_child(holder)
+	if not bool(opts.get("no_collider", false)):
+		for spec in WorldData.prop_colliders(model, height, holder.position, rot_deg, opts):
+			_build_colliders.append(spec)
 	return holder
 
 
@@ -569,6 +583,37 @@ static func _build_landmarks(root: Node3D) -> Dictionary:
 	out["qilin_rest"] = qbase
 
 	return out
+
+
+## New CC0 prop pass: courtyard house and tea house for the mortal village,
+## stone lanterns along the roads, bamboo stands on Spiritual Mountain and
+## hanging lantern clusters at gates and shrines. Data lives in
+## WorldData.PROP_SITES; colliders are collected by _prop.
+static func _build_new_props(root: Node3D) -> void:
+	var group := Node3D.new()
+	group.name = "NewProps"
+	root.add_child(group)
+	var warm := Color("#ffd08a")
+	for site in WorldData.PROP_SITES:
+		var model := String(site["model"])
+		var pos: Vector3 = WorldData.prop_site_pos(site)
+		var height: float = float(site["height"])
+		var opts := {
+			"shadow": bool(site.get("shadow", false)),
+			"vis": 300.0,
+			"sink": 0.0 if site.has("y_off") else -0.08,
+		}
+		var holder := _prop(group, model, height, pos, float(site.get("rot", 0.0)), opts)
+		if bool(site.get("light", false)):
+			var lamp := OmniLight3D.new()
+			lamp.name = "Lamp"
+			lamp.light_color = warm
+			lamp.light_energy = 0.85
+			lamp.omni_range = 8.0
+			lamp.omni_attenuation = 1.4
+			lamp.shadow_enabled = false
+			lamp.position = Vector3(0, height * 0.62, 0)
+			holder.add_child(lamp)
 
 
 # ---------------------------------------------------------------------------

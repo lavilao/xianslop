@@ -75,9 +75,10 @@ Credited for review and testing.
 
 | File | Role |
 | --- | --- |
-| `scripts/world_data.gd` | Deterministic world model: realms, path centreline, terrain height, stage pads, relics, updrafts, soul-stream waypoints, Cloud-Top Palace / sky-island specs, sky-life math |
+| `scripts/world_data.gd` | Deterministic world model: realms, path centreline, terrain height, stage pads, relics, updrafts, soul-stream waypoints, Cloud-Top Palace / sky-island specs, sky-life math, covered interior sites, new prop sites and collider shape specs |
 | `scripts/sim_state.gd` | Pure pilgrimage simulation: movement, jump/coyote/buffer, glide, dash, pulse, updrafts, relics, realm transitions, cultivation stages, Apex victory |
-| `scripts/world_build.gd` | Terrain mesh, karst spires and far peaks (MultiMesh), procedural trees, CC0 landmark architecture, Cloud-Top Palace, shrines, updrafts, valley mist, the Starfall Terrace and Lantern Field pocket destinations, Qilin's Rest, drifting lanterns and the three covered interiors (Leaning Tower room, Registry Shrine, Grove Grotto) with interior lights |
+| `scripts/world_build.gd` | Terrain mesh, karst spires and far peaks (MultiMesh), procedural trees, CC0 landmark architecture and new prop sites (courtyard compound, tea house, bamboo stands, stone/pagoda lanterns, hanging lantern clusters), Cloud-Top Palace, shrines, updrafts, valley mist, the Starfall Terrace and Lantern Field pocket destinations, Qilin's Rest, drifting lanterns and the three covered interiors (Leaning Tower room, Registry Shrine, Grove Grotto) with interior lights |
+| `scripts/collision_world.gd` | Godot physics layer: one StaticBody3D of box/cylinder colliders built from world data and placed props; pilgrim capsule movement resolution with wall sliding and camera wall ray |
 | `scripts/mesh_lib.gd` | Procedural low-poly meshes and GLB loading / scaling / tint helpers |
 | `scripts/sky_life.gd` | Serpentine Yunhe Long (46 body segments, fins, head, 4 limbs, pearl), Wutong Fenghuang (vermilion firebird with nesting, preening and flight, plus nest), reactive Qingyan Qilin, spirit cranes, spirit koi, astral koi, wish lanterns |
 | `scripts/realm_life.gd` | Living world: all 15 stage-pad vignettes (figures, props, banners, motes, soul-flame beacons) plus roadside villagers, sect drill formations, ten duels, four soul-ferry boats, the reactive Xuan skirmish and the dialogue spots |
@@ -90,10 +91,10 @@ Credited for review and testing.
 | `scripts/hud.gd` | Title screen, HUD, realm banner, relic toast, breakthrough line, journal, pause and ascension overlays |
 | `scripts/main.gd` | Environment / sky / sun / fog / atmosphere blend, camera rig, input, wiring |
 | `shaders/` | Sky, terrain, mist, spire, mote, ribbon, ring, beam, water, updraft, scarf, banner shaders |
-| `assets/models/` | 20 CC0 GLB models (see `CREDITS.md`) |
+| `assets/models/` | 27 CC0 GLB models (see `CREDITS.md`) |
 | `assets/fonts/` | Ma Shan Zheng + Cinzel (SIL OFL) |
 | `web/shell.html` | Custom web export shell: entry gate before the engine starts (audio after a user click), same loading overlay and config placeholders as the default shell |
-| `tests/test_world.gd` | Headless invariant tests (841 checks) |
+| `tests/test_world.gd` | Headless invariant tests (1114 checks), including real Godot physics collision checks |
 | `tests/model_probe.gd` | Dev probe: prints each GLB's bounding box and triangle count |
 | `tools/shrink_glb.py` | Downscales embedded GLB textures |
 
@@ -120,10 +121,11 @@ Credited for review and testing.
   7.5 m.
 - **Interactive**: 15 relic shrines (proximity or Spirit Pulse discovery, journal entries),
   12 spirit updrafts, three discoverable places (Wutong Grove, Starfall Terrace, Lantern Field),
-  three covered rooms the pilgrim can walk into (Leaning Tower ground room, Registry Shrine,
-  Grove Grotto; walkable visual spaces, no collision), the Apex Altar (ends the pilgrimage),
-  realm teleport shortcut keys, M mute toggle, Music/Effects sliders in the pause menu,
-  dialogue advance/close keys.
+  three covered rooms the pilgrim can walk into and is solid inside (Leaning Tower ground room,
+  Registry Shrine, Grove Grotto), solid landmark buildings, gateways, pavilions, trees and
+  lanterns via Godot physics colliders with wall sliding and camera collision, the Apex Altar
+  (ends the pilgrimage), realm teleport shortcut keys, M mute toggle, Music/Effects sliders in
+  the pause menu, dialogue advance/close keys.
 - **Audio (all procedural, no audio files)**: one looping ambience bed and one 10 s music loop per
   realm cross-faded by the realm blend (warm wind, bamboo wind, hollow abyss moan, shimmering
   immortal pad, divine choir pad), an 8 s wonder layer that swells in after discoveries, relic,
@@ -134,6 +136,7 @@ Credited for review and testing.
   ambience at -16 dB, music at -21 dB, one-shots between -11 and 0 dB.
 - **Not implemented in this rewrite**: touch controls; dialogue for the remaining vignette
   figures (the other figures are ambient and never react to the pilgrim); quests or combat;
-  collision or deeper furnishing inside the three authored rooms; enterable versions of the
-  imported temple and pavilion buildings (the Starfall sealed door stays closed scenery);
-  adaptive music per place; GPU performance measurements.
+  deeper furnishing or NPCs inside the three authored rooms; enterable versions of the imported
+  temple and pavilion buildings (the Starfall sealed door stays closed scenery); terrain slope
+  or step-height limits (terrain stays a height field); adaptive music per place; GPU
+  performance measurements.

@@ -38,13 +38,21 @@ It is not an exhaustive asset-by-asset technical audit. Re-check the source befo
 >   Fenghuang now nests for 12 s after landing, then preens before flying, in a built nest;
 > - Qilin's Rest: a ring of six jade stones beside the Qingyan Qilin's grazing ground, and a
 >   positional jade chime when the Qilin notices the pilgrim.
-> - three covered interiors the pilgrim can enter on foot (visual rooms, no collision): the
+> - three covered interiors the pilgrim can enter on foot and are solid inside: the
 >   Leaning Tower ground room at Starfall Terrace (hollow ring wall with doorway, spiral stair,
 >   pedestal with star shard and armillary rings, wall light slits), the Registry Shrine at
 >   Lantern Field (open-front roofed hall with altar, glowing registry stele, banners and
 >   sconces) and the Grove Grotto at Wutong Grove (rock-hewn chamber with lamp table, pool and
 >   glowing crystals). Each levels its own floor pad; the sealed Starfall door stays closed and
 >   the imported temple/pavilion models remain exterior scenery;
+> - solid world: Godot physics colliders for the covered interiors, landmark buildings, gateways
+>   (passable posts), open pavilions, trees, lanterns, the Lantern Field pool rim and the Starfall
+>   standing stones, with pilgrim wall sliding and camera collision;
+> - new CC0 prop sites (32): a courtyard compound and tea house on the east bank of the Mortal
+>   village, stone lanterns along the mortal and divine roads, stone pagoda lanterns at the
+>   Starfall approach, Xuan causeway and Divine processional way, hanging lantern clusters at the
+>   village paifang, tea house, wayside pavilion, Registry Shrine and Divine gate, and eight
+>   bamboo stands on the Spiritual flanks; several lanterns carry a small warm light;
 > - five procedural realm ambience beds, five realm music loops, an 8 s wonder layer, sixteen
 >   one-shots (including positional dragon call and Qilin chime), M mute, music/effects volume
 >   keys and pause-menu sliders;
