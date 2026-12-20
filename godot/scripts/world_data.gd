@@ -192,6 +192,21 @@ static var PLACES: Array = _build_places()
 ## grove grotto). Each site flattens its own floor pad so the inside is level.
 static var INTERIOR_SITES: Array = _build_interior_sites()
 
+## Starfall stream & bridge. A rill cut north-south across the lost observatory
+## approach (east Mortal pocket, local x -28, world z 360). The stone bridge
+## carries the avenue east-west; the stream bed is 3.3 m below the bank.
+const BRIDGE_LENGTH := 10.79
+const BRIDGE_WIDTH := 3.30
+const BRIDGE_HEIGHT := 3.2
+const BRIDGE_DECK_MODEL_Y := 2.19
+const STREAM_DEPTH := 3.3
+const STREAM_FLAT := 1.8
+const STREAM_EDGE := 5.3
+const STREAM_Z_REACH := 26.0
+const STREAM_Z_TAPER := 18.0
+const BRIDGE_WING_LEN := 2.8
+static var BRIDGE: Dictionary = _build_bridge()
+
 
 static func open_pocket(id: String) -> Dictionary:
 	for p in OPEN_POCKETS:
@@ -237,6 +252,40 @@ static func get_place(id: String) -> Dictionary:
 		if p["id"] == id:
 			return p
 	return {}
+
+
+## X of the Starfall rill centreline at world z (gentle S-curve along Z).
+static func stream_center_x(z: float) -> float:
+	return path_center_x(360.0) + 56.0 - 28.0 + sin((z - 360.0) * 0.11) * 1.3
+
+
+## Depth of the stream cut below the pocket floor at (x, z); 0 on the banks.
+static func stream_depth_at(x: float, z: float) -> float:
+	var dz: float = absf(z - 360.0)
+	if dz >= STREAM_Z_REACH:
+		return 0.0
+	var taper: float = 1.0 - _smooth01((dz - STREAM_Z_TAPER) / (STREAM_Z_REACH - STREAM_Z_TAPER))
+	var ds: float = absf(x - stream_center_x(z))
+	if ds >= STREAM_EDGE:
+		return 0.0
+	var t: float = clampf((STREAM_EDGE - ds) / (STREAM_EDGE - STREAM_FLAT), 0.0, 1.0)
+	return STREAM_DEPTH * _smooth01(t) * taper
+
+
+static func _build_bridge() -> Dictionary:
+	var bx: float = path_center_x(360.0) + 56.0 - 28.0
+	var bz: float = 360.0
+	var half: float = BRIDGE_LENGTH * 0.5
+	var wy: float = ground_height_at(bx - half, bz)
+	var ey: float = ground_height_at(bx + half, bz)
+	var deck_y: float = (wy + ey) * 0.5 + 0.05
+	var tilt: float = atan2(ey - wy, BRIDGE_LENGTH)
+	return {
+		"x": bx, "z": bz, "west_y": wy, "east_y": ey,
+		"deck_y": deck_y, "tilt": tilt, "yaw": 0.0,
+		"base_y": deck_y - BRIDGE_DECK_MODEL_Y,
+		"length": BRIDGE_LENGTH, "width": BRIDGE_WIDTH, "height": BRIDGE_HEIGHT,
+	}
 
 
 ## Covered interiors: positions are derived from the pocket centres and the
@@ -491,6 +540,60 @@ static func interior_colliders() -> Array:
 				out.append({"shape": "box", "pos": _site_point(site, 0.0, 0.42, -2.75), "size": Vector3(1.7, 0.72, 0.95), "yaw": yaw})
 	return out
 
+## Physics shapes for the Starfall stream bridge: the deck is a ground-layer
+## box (so the ground ray stands the pilgrim on it), the railings and the four
+## approach wing walls are wall-layer boxes. Doorway gaps at both ends stay open.
+static func bridge_colliders() -> Array:
+	var out: Array = []
+	var b: Dictionary = BRIDGE
+	var bx: float = float(b["x"])
+	var bz: float = float(b["z"])
+	var dy: float = float(b["deck_y"])
+	var tilt: float = float(b["tilt"])
+	var euler := Vector3(0.0, 0.0, tilt)
+	var basis := Basis.from_euler(euler)
+	# Deck: 11.2 m long so it overlaps both banks, 1.9 m wide, top at deck level.
+	out.append({"shape": "box", "pos": Vector3(bx, dy - 0.25, bz), "size": Vector3(11.2, 0.5, 1.9), "yaw": 0.0, "euler": euler, "layer": 2})
+	# Side railings: keep the pilgrim in the lane and off the stream.
+	for s in [-1.0, 1.0]:
+		var wp: Vector3 = Vector3(bx, dy, bz) + basis * Vector3(0.0, 0.6, s * 1.09)
+		out.append({"shape": "box", "pos": wp, "size": Vector3(11.2, 1.2, 0.22), "yaw": 0.0, "euler": euler, "layer": 1})
+	# Approach wing walls on both banks: funnel the avenue onto the deck.
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var end_y: float = dy + sx * 5.4 * tan(tilt)
+			var wx: float = bx + sx * (5.35 + BRIDGE_WING_LEN * 0.5)
+			var wz: float = bz + sz * 1.17
+			out.append({"shape": "box", "pos": Vector3(wx, end_y + 0.4, wz), "size": Vector3(BRIDGE_WING_LEN + 0.3, 1.0, 0.36), "yaw": 0.0, "euler": euler, "layer": 1})
+	return out
+
+
+## Invisible physics fence along the walkable corridor and the world ends.
+## The soft clamp in SimState stays as a fallback, but even without it the
+## pilgrim capsule cannot leave the map edge or step into the void.
+static func boundary_colliders() -> Array:
+	var out: Array = []
+	var z: float = WORLD_Z_MAX - 2.0
+	while z > WORLD_Z_MIN + 4.0:
+		var z0: float = z
+		var z1: float = maxf(WORLD_Z_MIN + 4.0, z - 8.0)
+		var zm: float = (z0 + z1) * 0.5
+		for side in [-1.0, 1.0]:
+			# Follow the edge curve: the inner face runs through both edge points,
+			# and the 36 m thick mass extends outward from there.
+			var x0: float = path_center_x(z0) + side * (corridor_limit(z0, side) + 0.05)
+			var x1: float = path_center_x(z1) + side * (corridor_limit(z1, side) + 0.05)
+			var yaw: float = atan2(x1 - x0, z1 - z0)
+			var mid := Vector3((x0 + x1) * 0.5, base_elevation_at_z(zm) - 5.0, zm)
+			var outward: Vector3 = -side * Basis(Vector3.UP, yaw).x
+			out.append({"shape": "box", "pos": mid + outward * 18.0, "size": Vector3(36.0, 90.0, 10.0), "yaw": yaw})
+		z -= 8.0
+	# z end walls: solid outward masses behind both ends of the road.
+	out.append({"shape": "box", "pos": Vector3(path_center_x(WORLD_Z_MAX), base_elevation_at_z(WORLD_Z_MAX) - 5.0, WORLD_Z_MAX + 8.05), "size": Vector3(360.0, 120.0, 20.0), "yaw": 0.0})
+	out.append({"shape": "box", "pos": Vector3(path_center_x(WORLD_Z_MIN), base_elevation_at_z(WORLD_Z_MIN) - 5.0, WORLD_Z_MIN - 6.05), "size": Vector3(360.0, 120.0, 20.0), "yaw": 0.0})
+	return out
+
+
 ## Solid pool rim at Lantern Field and standing stones at Starfall Terrace.
 static func pocket_colliders() -> Array:
 	var out: Array = []
@@ -692,6 +795,8 @@ static func _pocket_floor_at(x: float, z: float, base_y: float, dx: float) -> fl
 
 static func ground_height_at(x: float, z: float) -> float:
 	var h: float = _ground_height_raw(x, z)
+	# Stream cut across the Starfall approach; the bridge deck spans it.
+	h -= stream_depth_at(x, z)
 	# Level floor pads for the covered interiors (tower, shrine, grotto).
 	var best_t := 0.0
 	var pad_y := h

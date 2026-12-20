@@ -147,22 +147,45 @@ reference; the Godot project is the rewrite requested by the user.
   bronze door at the terrace stays closed scenery, and the imported temple and pavilion models
   remain exterior architecture.
 - **Solid world and camera** (`godot/scripts/collision_world.gd`, `WorldData.prop_colliders`,
-  `WorldData.interior_colliders`, `WorldData.pocket_colliders`): the world builds one Godot
-  `StaticBody3D` on collision layer 1 with box and cylinder `CollisionShape3D` shapes, about
-  153 static shapes in the full world: interior walls and furniture, the Lantern Field pool
-  rim, the Starfall standing stones, every landmark building placed through `_prop` (pagodas,
-  temples, halls, houses, walls, statues, trees, gateways and lanterns), and the new prop sites.
-  Gateways (paifang, Forbidden City gate) and open pavilions get separate post shapes so the
-  pilgrim can walk through or under them; buildings get footprint boxes.
-  The pilgrim's capsule (0.42 m radius, 1.68 m tall) is resolved against this space each
-  simulation step through Godot's `PhysicsDirectSpaceState3D.intersect_shape`: a blocked move
-  tries the X-only then Z-only slide, so walls are solid and the pilgrim slides along them
-  instead of sticking. The physics bound stays optional in `SimState` (`collider = null` keeps
-  the pure height-field walk for tests). The follow camera casts a ray from the look target to
-  the desired position and pulls in front of any wall (0.38 m margin) before clamping to the
-  ground, so entering a building or backing into a wall no longer clips the camera through
-  geometry; the ground clamp runs after the wall ray so a hillside behind a building cannot
-  lift the camera over its wall.
+  `WorldData.interior_colliders`, `WorldData.pocket_colliders`, `WorldData.bridge_colliders`,
+  `WorldData.boundary_colliders`): the world has two Godot physics bodies. Layer 1 (walls) is a
+  `StaticBody3D` of box and cylinder shapes: interior walls and furniture, the Lantern Field
+  pool rim, the Starfall standing stones, every landmark building placed through `_prop`, the
+  new prop sites, the bridge railings and wing walls, and an invisible boundary mass along the
+  corridor edges and both road ends. Gateways and open pavilions use separate posts so the
+  pilgrim can pass; buildings get footprint boxes.
+  Layer 2 (ground) is a second `StaticBody3D` holding a `ConcavePolygonShape3D` built from the
+  same rows and `DX_COLS` grid as the visible terrain (so collision matches the mesh, including
+  the Starfall rill), plus the bridge deck box.
+  The pilgrim's capsule (0.42 m radius, 1.68 m tall) is resolved each simulation step against
+  layer 1 with a continuous `cast_motion` sweep plus `intersect_shape` overlap tests, and the
+  floor comes from a downward physics ray on layer 2 (falling back to
+  `WorldData.ground_height_at` when no collider is present). A clear move returns the target;
+  if the full move is blocked, the resolution tries a full X step then a full Z step so walls
+  are slid along; if both axes are blocked it binary-searches with overlap tests to stop at the
+  contact point. This prevents tunnelling through thin railings on slow frames and stops the
+  pilgrim stalling before a wall. A step-rise limit blocks near-vertical faces (rise above
+  `max(0.35 m, 1.8 × horizontal step)`), while ordinary hills and the gentle stream banks stay
+  walkable. Starting below the surface snaps the pilgrim back up to the physics floor on the
+  next step. The follow camera casts a ray on layer 1 from the look target to the desired
+  position and pulls in front of any wall (0.38 m margin) before clamping to the ground, so
+  entering a building or backing into a wall no longer clips the camera through geometry; the
+  ground clamp runs after the wall ray so a hillside behind a building cannot lift the camera
+  over its wall.
+- **Starfall stream bridge** (`WorldData.BRIDGE`, `WorldData.stream_depth_at`,
+  `WorldData.bridge_colliders`, `WorldBuild._build_bridge`): a shallow rill is cut into the
+  Starfall Terrace pocket floor, running north-south across the lost observatory's approach
+  avenue at Z 360 (local x -28, half-width 5.3 m at the bank, flat bed 1.8 m, 3.3 m deep,
+  tapering out 18-26 m north and south). The bed is part of the height field, so the terrain
+  mesh and its collision show the ravine. The CC0 Grab3D stone bridge spans it east-west at
+  world (5.76, 360): the model base sits so the deck top (23.75 m) is flush with both banks,
+  tilted to the 0.073 rad bank slope. Colliders: the deck is a layer-2 box (11.2 × 1.9 m walk
+  lane) so the ground ray stands the pilgrim on it; two layer-1 railing boxes at ±1.09 m with a
+  1.96 m clear lane keep the pilgrim off the stream; four low wing kerbs on the banks (local
+  x ±5.35 to ±8.15) make the approach; the avenue's middle pillar spans (k = 3..5) were removed
+  for the crossing. A translucent water ribbon follows the rill and six bank boulders sit
+  outside the lane. The stream is reached on foot from the Mortal road by walking east at
+  Z 360 along the terrace avenue; the two stone pagoda lanterns stand before the bridge.
 - **New CC0 props pass** (`WorldData.PROP_SITES`, `WorldBuild._build_new_props`): 32 placed
   sites using seven new CC0 models plus the existing kit. Mortal Valley gains a courtyard
   compound and a tea house on the east bank, stone lanterns along the road and two stone
@@ -176,7 +199,7 @@ reference; the Godot project is the rewrite requested by the user.
   Scatter trees and spires are kept clear around every new site. New models:
   `chinese-courtyard-house`, `stone-pagoda-lantern` (mint.gg) and `tea-house`,
   `hanging-lantern-cluster`, `stone-lantern`, `bamboo-grove-cluster`, `bridge` (Grab3D, CC0; the
-  bridge is kept in the asset library unused, since the road has no river crossing).
+  bridge is placed at the Starfall stream crossing, see the bullet above).
 - **Dialogue figures** (`godot/scripts/dialogue.gd`, `Dialogue.SPOTS`): seven figures across all
   five realms speak when the pilgrim comes within 4.8 m: the Shendao preacher (Mortal sermon
   pad, Z 507.7), the keeper of the cracked bell (Mortal bell ruin, Z 507.5), the Jade Sect
@@ -225,7 +248,15 @@ reference; the Godot project is the rewrite requested by the user.
 
 ## Verification
 
-- `godot --headless --path godot --script res://tests/test_world.gd` — 1114 checks, all pass.
+- `godot --headless --path godot --script res://tests/test_world.gd` — 1132 checks, all pass.
+  The ground-collision and bridge pass adds checks for: the terrain physics ray matching the
+  height field at road, hillside, Spiritual, Xuan and Divine points; the bridge deck ray
+  returning deck level 23.75 m while the stream bed lies over 3 m below; a simulated walk from
+  the west approach across the deck to the east bank staying on the deck (never falling
+  through), grounded at both ends; the railing stopping a sideways walk with the pilgrim still
+  on the deck; the world-edge physics fence stopping the capsule beyond the corridor limit;
+  the terrain below a surface start snapping the pilgrim back up; and the world build
+  containing the `StarfallBridge` group with its water ribbon and over 150 collider specs.
   The solid-world pass adds checks for: the new asset library (all 27 GLB models load with
   geometry), the 32 prop sites (unique ids, models load, off the road lane, clear of relics,
   interiors and stage pads, no ground prop overlapping another, collider specs finite, hanging
@@ -405,6 +436,29 @@ reference; the Godot project is the rewrite requested by the user.
     Shrine at Lantern Field (`shots/godot-w3-xuan-lanterns.png`); the Starfall approach avenue
     with the two new glowing stone pagoda lanterns, standing stones, armillary and leaning
     tower (`shots/godot-w3-starfall-approach.png`).
+- Browser check of the ground-collision and bridge pass (exported web build, 37 MB pck,
+  Chromium, real W/A/D key input):
+  - The engine reports 517 collider shapes (terrain mesh, bridge deck/railings/wings,
+    interiors, props, boundary) and bridge data `{x: 5.8, z: 360, deck_y: 23.75}`.
+  - Walking to the bridge from the Mortal road: spawned on the west approach at
+    (x -8.2, y 22.7, z 360) and held W with yaw -PI/2. The pilgrim followed the avenue up to
+    the deck (x 5.6, y 23.7, grounded), then crossed the whole span to the east bank
+    (x 21.1, y 24.4, z 360, grounded, `places: ["starfall-terrace"]`). Samples between x 6.6
+    and x 10.2 kept y 23.8 (deck level) with zero lateral drift; the lowest y on the span was
+    23.8 and never near the 20.4 m stream bed. Screenshot with the pilgrim on the deck:
+    `shots/godot-w4-bridge-pilgrim.png`; side view of the three-arched bridge, water and
+    pilgrim from a pinned camera at (5.8, 27.6, 346): `shots/godot-w4-bridge-crossing.png`;
+    east bank exit: `shots/godot-w4-bridge-east-exit.png`.
+  - Railings, standing on the deck at (5.8, 23.8, 360): holding D moved the pilgrim along the
+    deck to z 360.6 and stopped there (y 23.8, grounded); holding A brought it to z 359.4 and
+    stopped (y 23.8, grounded), so the railings block both sides without leaving the deck.
+  - World edge at Z 520: spawned at (x 32.0, y 1.6) on the east side and held W uphill. The
+    pilgrim climbed to y 10.0 and stopped at x 45.0, grounded, at the physics boundary just
+    inside the 45.4 corridor limit (pcx 1.4 + 44 m); it did not fall, pass the edge or leave
+    the map. Earlier at Z 500 the steep ridge stop at dx ~40.6 showed the step-rise limit
+    holding the pilgrim on the hillside instead of letting it climb the near-vertical face.
+  - Console: only the browser's own WebGL `ReadPixels` performance warnings from screenshots;
+    no game errors, failed requests or audio warnings.
 
 ## Known limitations and differences from the TypeScript prototype
 
@@ -420,12 +474,16 @@ reference; the Godot project is the rewrite requested by the user.
   events and are modest in size; the sealed bronze door at Starfall Terrace does not open. The
   imported temple, pagoda and pavilion models remain exterior scenery (their footprint boxes
   are solid but their doors do not open).
-- **Collision limits**: the terrain itself is still a height field, not a physics body; the
-  physics layer holds vertical obstacles (walls, buildings, trunks, posts, lanterns, pool rim,
-  standing stones) and is queried horizontally with one pilgrim capsule per simulation step.
-  Tall terrain steps are climbed by the height field, there is no slope or step-height limit,
-  and flying high over a wall clears it (the tower ring wall is 5.8 m tall to match its mesh).
-  Static shapes are not visibly marked or debug-drawn in game. Physics queries were verified in
+- **Collision limits**: terrain collision is one concave mesh on ground layer 2 built from the
+  visible terrain's row/column grid (4 m in Z, 2-10 m in X), plus the bridge deck box; there are
+  no per-surface physics materials and no separately authored cliff colliders. The floor is a
+  single downward ray at the pilgrim's column, and the step-rise limit only blocks steep rises
+  (a jump or glide over a wall still clears it, since walls are on layer 1 and the step limit
+  applies only while grounded). Terrain without a boundary box would end at the terrain mesh
+  edge; the invisible boundary masses cover the full corridor edge and both road ends. The
+  bridge stream banks outside the wing kerbs are gentle enough to walk down into the rill. The
+  walk lane on the bridge is 1.96 m between railings, so a dash into a railing stops at the
+  contact. Static shapes are not visibly marked or debug-drawn in game; physics was verified in
   headless tests and in the exported web build in Chromium.
 - **Fenghuang**: a procedural vermilion firebird rather than the tinted peacock (the peacock GLB
   is still in `assets/models/` but is no longer loaded). Its perch sits among the blossom

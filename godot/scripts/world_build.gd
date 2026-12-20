@@ -5,7 +5,7 @@ extends RefCounted
 ## Cloud-Top Palace, relic shrines, spirit updrafts and the valley mist.
 
 const DX_COLS: Array = [-74.0, -62.0, -52.0, -44.0, -37.0, -31.0, -26.0, -22.0, -18.0, -14.0, -10.0, -6.0, 0.0,
-	6.0, 10.0, 14.0, 18.0, 22.0, 26.0, 31.0, 37.0, 44.0, 52.0, 62.0, 74.0]
+	6.0, 10.0, 14.0, 18.0, 22.0, 24.0, 26.0, 28.0, 31.0, 34.0, 37.0, 44.0, 52.0, 62.0, 74.0]
 const Z_STEP := 4.0
 const Z_TOP := 560.0
 const Z_BOTTOM := -860.0
@@ -25,13 +25,14 @@ static func build(root: Node3D) -> Dictionary:
 	out["landmarks"] = _build_landmarks(root)
 	out["qilin_rest"] = (out["landmarks"] as Dictionary).get("qilin_rest", Vector3.ZERO)
 	_build_new_props(root)
+	_build_bridge(root)
 	_build_cloud_palace(root, out)
 	_build_shrines(root, out)
 	_build_updrafts(root, out)
 	_build_mist(root, out)
 	out["pocket_lanterns"] = _build_pockets(root)
 	out["interiors"] = _build_interiors(root, out)
-	out["colliders"] = WorldData.interior_colliders() + WorldData.pocket_colliders() + _build_colliders
+	out["colliders"] = WorldData.interior_colliders() + WorldData.pocket_colliders() + WorldData.bridge_colliders() + WorldData.boundary_colliders() + _build_colliders
 	return out
 
 
@@ -94,6 +95,10 @@ static func _build_terrain(root: Node3D) -> void:
 				col = col.darkened(0.42)
 			if z < -286.0 and z > -556.0 and off > 15.0:
 				col = col.darkened(0.45)
+			# Wet pebble bed along the Starfall rill.
+			var sd: float = WorldData.stream_depth_at(x, z)
+			if sd > 0.05:
+				col = col.lerp(Color("#565e63"), clampf(sd / 2.6, 0.0, 0.6))
 			colors[idx] = col
 
 	var indices := PackedInt32Array()
@@ -617,6 +622,121 @@ static func _build_new_props(root: Node3D) -> void:
 
 
 # ---------------------------------------------------------------------------
+# Starfall stream bridge (CC0 bridge model + water ribbon + wing kerbs)
+# ---------------------------------------------------------------------------
+
+static func _stream_water_mesh() -> ArrayMesh:
+	var bz: float = float(WorldData.BRIDGE["z"])
+	var z_start: float = bz - WorldData.STREAM_Z_REACH + 3.0
+	var z_end: float = bz + WorldData.STREAM_Z_REACH - 3.0
+	var steps := 44
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	var row_count := 0
+	var prev_row := -1
+	for i in steps + 1:
+		var z: float = lerpf(z_start, z_end, float(i) / float(steps))
+		var xc: float = WorldData.stream_center_x(z)
+		var dx := xc - WorldData.stream_center_x(z - 1.0)
+		var dz := 1.0
+		var tlen: float = sqrt(dx * dx + dz * dz)
+		var nx: float = dz / tlen
+		var nz: float = -dx / tlen
+		var half := 0.0
+		for k in 21:
+			var ds: float = WorldData.STREAM_EDGE * float(k) / 20.0
+			if WorldData.stream_depth_at(xc + ds, z) >= 2.45:
+				half = ds
+		if half < 0.3:
+			prev_row = -1
+			continue
+		var bed: float = WorldData.ground_height_at(xc, z)
+		var depth: float = WorldData.stream_depth_at(xc, z)
+		var wy: float = bed + maxf(0.03, depth - 2.5)
+		var l := Vector3(xc - nx * half, wy, z - nz * half)
+		var r := Vector3(xc + nx * half, wy, z + nz * half)
+		verts.append(l)
+		verts.append(r)
+		normals.append(Vector3.UP)
+		normals.append(Vector3.UP)
+		if prev_row >= 0:
+			var l0: int = (row_count - 1) * 2
+			var r0: int = l0 + 1
+			var l1: int = row_count * 2
+			var r1: int = l1 + 1
+			indices.append(l0); indices.append(l1); indices.append(r0)
+			indices.append(r0); indices.append(l1); indices.append(r1)
+		prev_row = row_count
+		row_count += 1
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _build_bridge(root: Node3D) -> void:
+	var group := Node3D.new()
+	group.name = "StarfallBridge"
+	root.add_child(group)
+	var b: Dictionary = WorldData.BRIDGE
+	var bx: float = float(b["x"])
+	var bz: float = float(b["z"])
+	var dy: float = float(b["deck_y"])
+	var tilt: float = float(b["tilt"])
+	var tilt_deg: float = rad_to_deg(tilt)
+	# The CC0 stone bridge: model base sits so its deck is flush with both banks.
+	_prop(group, "bridge", float(b["height"]), Vector3(bx, float(b["base_y"]), bz), 0.0, {
+		"tilt_z": tilt_deg, "no_collider": true, "shadow": true, "vis": 300.0, "sink": 0.0,
+	})
+	# Stone wing kerbs on both banks funnel the avenue onto the deck; their
+	# collision boxes come from WorldData.bridge_colliders().
+	var mat := _pocket_mat(Color.WHITE)
+	var mk := MeshKit.new()
+	var stone := Color("#cfc4ab")
+	var warm := Color("#b39f7f")
+	var moss := Color("#7f9470")
+	var dark := Color("#6a6252")
+	var wlen: float = WorldData.BRIDGE_WING_LEN
+	for sx in [-1.0, 1.0]:
+		var end_y: float = dy + sx * 5.4 * tan(tilt)
+		for sz in [-1.0, 1.0]:
+			var wx: float = bx + sx * (5.35 + wlen * 0.5)
+			var wz: float = bz + sz * 1.17
+			mk.box(Vector3(wlen + 0.3, 0.86, 0.36), stone.lerp(moss, 0.2 + 0.1 * float(sz > 0.0)), Vector3(wx, end_y + 0.36, wz), Vector3(0.0, 0.0, tilt))
+			mk.box(Vector3(wlen + 0.36, 0.12, 0.44), warm, Vector3(wx, end_y + 0.82, wz), Vector3(0.0, 0.0, tilt))
+			var px: float = bx + sx * (5.35 + wlen - 0.1)
+			mk.box(Vector3(0.55, 1.12, 0.55), stone.lerp(warm, 0.35), Vector3(px, end_y + 0.5, wz), Vector3(0.0, 0.0, tilt))
+			mk.box(Vector3(0.68, 0.14, 0.68), dark, Vector3(px, end_y + 1.1, wz), Vector3(0.0, 0.0, tilt))
+	# Loose boulders on the stream banks, clear of the walking lane.
+	for rock in [[-3.9, 349.0, 0.7], [4.1, 351.0, 0.9], [-4.0, 371.0, 0.85], [3.8, 374.0, 0.65], [4.4, 340.0, 0.6], [-4.2, 381.0, 0.55]]:
+		var rx: float = WorldData.stream_center_x(float(rock[1])) + float(rock[0])
+		var ry: float = WorldData.ground_height_at(rx, float(rock[1]))
+		mk.sphere(float(rock[2]), stone.lerp(dark, 0.45), Vector3(rx, ry + float(rock[2]) * 0.35, float(rock[1])), Vector3(1.0, 0.65, 0.85), 5, 8)
+	_add_pocket_mi(group, "BridgeStone", mk, mat)
+	# Water ribbon along the rill.
+	var water := MeshInstance3D.new()
+	water.name = "StreamWater"
+	water.mesh = _stream_water_mesh()
+	var wmat := StandardMaterial3D.new()
+	wmat.albedo_color = Color(0.22, 0.46, 0.55, 0.78)
+	wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wmat.roughness = 0.08
+	wmat.metallic = 0.28
+	wmat.emission_enabled = true
+	wmat.emission = Color("#1e4b5a")
+	wmat.emission_energy_multiplier = 0.35
+	wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	water.material_override = wmat
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	group.add_child(water)
+
+
+# ---------------------------------------------------------------------------
 # Open pocket destinations: Starfall Terrace (Mortal) and Lantern Field (Xuan)
 # ---------------------------------------------------------------------------
 
@@ -683,8 +803,11 @@ static func _build_pockets(root: Node3D) -> Array:
 	var bronze := Color("#ad7a3e")
 	var gold := Color("#f4cc6a")
 	var mk := MeshKit.new()
-	# Broken approach avenue from the road (west, local -X).
+	# Broken approach avenue from the road (west, local -X). The middle spans
+	# are left to the stream bridge at local x = -28 (see _build_bridge).
 	for k in 8:
+		if k >= 3 and k <= 5:
+			continue
 		var ax: float = -46.0 + float(k) * 4.2
 		for s in [-1.0, 1.0]:
 			if (k + (0 if s < 0.0 else 1)) % 4 == 3:

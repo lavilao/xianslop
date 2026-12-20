@@ -25,6 +25,7 @@ var _post_frames := 0
 var _exit_code := 0
 var _collision_world: CollisionWorld
 var _collision_built := false
+var _collision_wait := 0
 
 
 func _initialize() -> void:
@@ -48,6 +49,10 @@ func _process(_delta: float) -> bool:
 		get_root().add_child(_collision_world)
 		_collision_world.setup(_test_collision_specs())
 		return false
+	if _collision_wait < 2:
+		# Let the physics server flush the new shapes before shape casts run.
+		_collision_wait += 1
+		return false
 	_ran = true
 	_run_all()
 	return false
@@ -55,6 +60,8 @@ func _process(_delta: float) -> bool:
 
 func _test_collision_specs() -> Array:
 	var specs: Array = WorldData.interior_colliders() + WorldData.pocket_colliders()
+	specs.append_array(WorldData.bridge_colliders())
+	specs.append_array(WorldData.boundary_colliders())
 	for site in WorldData.PROP_SITES:
 		specs.append_array(WorldData.prop_colliders(String(site["model"]), float(site["height"]), WorldData.prop_site_pos(site), float(site.get("rot", 0.0))))
 	return specs
@@ -1094,6 +1101,8 @@ func test_new_places() -> void:
 	check((wb.get("pocket_lanterns", []) as Array).size() >= 20, "lantern field builds drifting soul lanterns (%d)" % (wb.get("pocket_lanterns", []) as Array).size())
 	check(wb.has("qilin_rest"), "Qilin's Rest stones are placed on the hillside")
 	check(wroot.get_node_or_null("StarfallTerrace") != null and wroot.get_node_or_null("LanternField") != null, "both pocket destinations are built in the world")
+	check(wroot.get_node_or_null("StarfallBridge") != null and wroot.get_node_or_null("StarfallBridge/StreamWater") != null, "Starfall stream bridge and water are built in the world")
+	check((wb.get("colliders", []) as Array).size() > 150, "world build includes bridge and boundary colliders (%d)" % (wb.get("colliders", []) as Array).size())
 
 
 func test_interiors() -> void:
@@ -1324,3 +1333,66 @@ func test_collisions() -> void:
 	var open_target := Vector3(WorldData.path_center_x(500.0), WorldData.ground_height_at(WorldData.path_center_x(500.0), 500.0) + 2.3, 500.0)
 	var open_desired := open_target + Vector3(0.0, 3.0, 9.0)
 	check(_collision_world.camera_fix(open_target, open_desired, 0.38).distance_to(open_desired) < 0.05, "camera stays free in the open")
+	# ---- Real ground collision (terrain mesh + bridge deck) ----------------
+	for gp in [[500.0, 0.0], [400.0, 18.0], [150.0, -12.0], [-120.0, 6.0], [-700.0, 0.0]]:
+		var gz: float = float(gp[0])
+		var gx: float = WorldData.path_center_x(gz) + float(gp[1])
+		var hy: float = WorldData.ground_height_at(gx, gz)
+		var py: float = _collision_world.ground_height(gx, gz, hy + 6.0)
+		check(is_finite(py) and absf(py - hy) < 0.55, "terrain physics matches height field at z=%.0f dx=%.0f (%.2f vs %.2f)" % [gz, float(gp[1]), py, hy])
+	var bridge: Dictionary = WorldData.BRIDGE
+	var bx: float = float(bridge["x"])
+	var bz: float = float(bridge["z"])
+	var deck_y: float = float(bridge["deck_y"])
+	var deck_ray: float = _collision_world.ground_height(bx, bz, deck_y + 2.0)
+	check(is_finite(deck_ray) and absf(deck_ray - deck_y) < 0.12, "bridge deck is a real ground collider (%.2f vs %.2f)" % [deck_ray, deck_y])
+	check(deck_y - WorldData.ground_height_at(bx, bz) > 2.5, "stream bed lies clearly below the bridge deck (%.2f m)" % (deck_y - WorldData.ground_height_at(bx, bz)))
+	# Walking across the bridge from the west bank to the east bank.
+	var sb := SimState.new("playing", 0, bz)
+	sb.collider = _collision_world
+	sb.z = bz
+	sb.x = bx - 12.0
+	sb.y = WorldData.ground_height_at(sb.x, sb.z)
+	var mid_low := 99.0
+	var mid_y := 0.0
+	var saw_bridge := false
+	for i in 200:
+		sb.step({"forward": true, "camera_yaw": -PI * 0.5}, 1.0 / 60.0)
+		if absf(sb.x - bx) < 1.5:
+			saw_bridge = true
+			mid_y = maxf(mid_y, sb.y)
+		if sb.x > bx - 4.6 and sb.x < bx + 4.6:
+			mid_low = minf(mid_low, sb.y)
+	check(sb.x > bx + 10.5, "pilgrim crosses the bridge end to end (x %.1f from %.1f, bridge %.1f)" % [sb.x, bx - 12.0, bx])
+	check(saw_bridge and absf(mid_y - deck_y) < 0.35, "pilgrim stands on the deck mid-bridge (y %.2f, deck %.2f)" % [mid_y, deck_y])
+	check(mid_low > deck_y - 0.4, "pilgrim never falls through the deck (lowest y on span %.2f)" % mid_low)
+	check(is_finite(sb.y) and absf(sb.z - bz) < 0.6 and sb.grounded, "pilgrim reaches firm ground on the east bank")
+	var east_ground: float = WorldData.ground_height_at(sb.x, sb.z)
+	check(absf(sb.y - east_ground) < 0.45, "east exit lands on terrain (y %.2f, ground %.2f)" % [sb.y, east_ground])
+	# Railing stops a sideways walk off the deck.
+	var sr2 := SimState.new("playing", 0, bz)
+	sr2.collider = _collision_world
+	sr2.x = bx
+	sr2.z = bz
+	sr2.y = deck_y
+	for i in 90:
+		sr2.step({"forward": true, "camera_yaw": PI}, 1.0 / 60.0)
+	check(sr2.z - bz < 0.62 and absf(sr2.y - deck_y) < 0.3 and sr2.grounded, "bridge railing keeps the pilgrim on the deck (offset %.2f m)" % (sr2.z - bz))
+	# World edge: the physics boundary stops the capsule even without the soft clamp.
+	var edge_z := 500.0
+	var edge_cx: float = WorldData.path_center_x(edge_z)
+	var edge_y: float = WorldData.ground_height_at(edge_cx + 40.0, edge_z)
+	var from_e := Vector3(edge_cx + 40.0, edge_y, edge_z)
+	var to_e := Vector3(edge_cx + 50.0, edge_y, edge_z)
+	var res_e: Vector3 = _collision_world.resolve_move(from_e, to_e, 0.42, 1.68)
+	check(res_e.x < edge_cx + 44.1, "world-edge physics fence blocks leaving the corridor (x offset %.2f)" % (res_e.x - edge_cx))
+	check(_collision_world.is_blocked(Vector3(edge_cx + 46.0, edge_y, edge_z), 0.42, 1.68), "beyond the corridor edge is solid in Godot")
+	# Below-ground start is lifted back to the floor on the next step (no falling through).
+	var su := SimState.new("playing", 0, 500.0)
+	su.collider = _collision_world
+	su.x = WorldData.path_center_x(500.0)
+	su.z = 500.0
+	var g500: float = WorldData.ground_height_at(su.x, su.z)
+	su.y = g500 - 2.0
+	su.step({}, 1.0 / 60.0)
+	check(su.y >= g500 - 0.3 and su.y <= g500 + 0.4, "pilgrim below the surface is snapped back onto the terrain (y %.2f, ground %.2f)" % [su.y, g500])

@@ -47,12 +47,25 @@ It is not an exhaustive asset-by-asset technical audit. Re-check the source befo
 >   the imported temple/pavilion models remain exterior scenery;
 > - solid world: Godot physics colliders for the covered interiors, landmark buildings, gateways
 >   (passable posts), open pavilions, trees, lanterns, the Lantern Field pool rim and the Starfall
->   standing stones, with pilgrim wall sliding and camera collision;
+>   standing stones, with pilgrim wall sliding and camera collision; the ground itself is now a
+>   real Godot concave collision mesh built from the same grid as the visible terrain, so the
+>   pilgrim stands on physics ground (the floor is a downward ray on ground layer 2), a steep
+>   step-rise limit stops near-vertical faces, and invisible 36 m thick boundary masses along the
+>   corridor edges and at both ends of the road back up the soft clamp so the pilgrim cannot
+>   leave the map;
+> - **Starfall stream bridge**: a shallow rill (3.3 m deep, with a water ribbon and bank
+>   boulders) cuts north-south across the lost observatory's approach avenue at Z 360 (local
+>   x -28), and the CC0 stone bridge carries the avenue across it. The deck is a ground-layer
+>   collider flush with both banks; side railings and four approach wing walls are wall-layer
+>   colliders; the middle avenue pillars were removed for the crossing. The pilgrim walks from
+>   the Mortal road east along the avenue, over the bridge, and on to Starfall Terrace;
 > - new CC0 prop sites (32): a courtyard compound and tea house on the east bank of the Mortal
 >   village, stone lanterns along the mortal and divine roads, stone pagoda lanterns at the
 >   Starfall approach, Xuan causeway and Divine processional way, hanging lantern clusters at the
 >   village paifang, tea house, wayside pavilion, Registry Shrine and Divine gate, and eight
->   bamboo stands on the Spiritual flanks; several lanterns carry a small warm light;
+>   bamboo stands on the Spiritual flanks; several lanterns carry a small warm light; the seventh
+>   new model, the Grab3D stone bridge, is placed at the Starfall rill crossing rather than in
+>   `PROP_SITES` (it needs custom deck, railing and wing colliders);
 > - five procedural realm ambience beds, five realm music loops, an 8 s wonder layer, sixteen
 >   one-shots (including positional dragon call and Qilin chime), M mute, music/effects volume
 >   keys and pause-menu sliders;

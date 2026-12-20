@@ -183,7 +183,7 @@ A task is complete only when:
 **Status:** The game has been rewritten in Godot 4.8 under `godot/`. The pilgrimage corridor,
 the five realms, the soul stream, the two sky-life cycles, relic shrines, updrafts, the Cloud-Top
 Palace landmark and the full movement/progression simulation are ported and covered by headless
-tests (1114 checks). CC0 architecture, creature and prop models are integrated for the world's
+tests (1132 checks). CC0 architecture, creature and prop models are integrated for the world's
 look. See `docs/GODOT_REWRITE.md` and `godot/README.md` for the exact status, and
 `godot/CREDITS.md` for model and font licences.
 
@@ -255,8 +255,23 @@ build reports 153 colliders, stops the pilgrim at the courtyard wall, pulls the 
 inside the tower and renders the new props (see `docs/GODOT_REWRITE.md` for states and
 screenshots).
 
+The ground-collision and bridge pass is implemented on top of the solid-world pass: the visible
+terrain now has a matching Godot concave collision mesh on ground layer 2 (same grid as the
+terrain mesh), and a downward physics ray supplies the pilgrim's floor, so walls slide as before
+while the pilgrim stands on real ground colliders. A step-rise limit blocks near-vertical faces.
+Invisible 36 m thick physics boundary masses follow the corridor edges and close both ends of
+the road, backing up the soft clamp. A shallow rill now cuts across the Starfall approach
+avenue at Z 360, and the CC0 Grab3D stone bridge spans it: the deck is a ground-layer box flush
+with both banks, railings and four approach wing kerbs are wall-layer boxes, and the avenue's
+middle pillars were removed for the crossing. Movement uses continuous capsule sweeps
+(`cast_motion`) plus overlap tests so thin railings cannot be tunnelled on slow frames and
+contact is reached instead of stalling. Headless tests now number 1132 (terrain ray, bridge deck
+ray, simulated end-to-end crossing, railing stop, boundary fence and below-surface recovery are
+new); the exported web build was walked from the west approach over the bridge to the east
+bank, tested sideways against the railings and walked into the corridor edge.
+
 Still open after the rewrite: touch controls, dialogue for the remaining vignette figures,
 quests, deeper furnishing or NPCs inside the authored rooms, enterable versions of the
-imported temple/pavilion buildings, terrain slope/step limits, GPU performance measurements,
-richer skirmish or creature behaviours, adaptive music per place, and the wider expansion
-phases above.
+imported temple/pavilion buildings, richer terrain physics (per-surface materials, sliding on
+steep slopes, separately authored cliff colliders), GPU performance measurements, richer
+skirmish or creature behaviours, adaptive music per place, and the wider expansion phases above.

@@ -224,6 +224,15 @@ func step(input: Dictionary, raw_dt: float) -> Array:
 	# Solid world: Godot physics capsule query with wall sliding.
 	if collider != null:
 		var resolved: Vector3 = collider.resolve_move(Vector3(prev_x, y, prev_z), Vector3(x, y, z), 0.42, 1.68)
+		# Steep step limit: a grounded pilgrim cannot climb a near-vertical face.
+		if grounded:
+			var moved: float = Vector2(resolved.x - prev_x, resolved.z - prev_z).length()
+			if moved > 0.0001:
+				var next_ground: float = collider.ground_height(resolved.x, resolved.z, y)
+				if is_finite(next_ground) and next_ground - y > maxf(0.35, moved * 1.8):
+					resolved = Vector3(prev_x, y, prev_z)
+					vx = 0.0
+					vz = 0.0
 		if absf(resolved.x - x) > 0.001:
 			vx = 0.0
 		if absf(resolved.z - z) > 0.001:
@@ -254,6 +263,11 @@ func step(input: Dictionary, raw_dt: float) -> Array:
 			vz = 0.0
 
 	var floor_y := WorldData.ground_height_at(x, z)
+	if collider != null:
+		# Real Godot ground collision: terrain mesh, bridge deck and pads.
+		var gy: float = collider.ground_height(x, z, y)
+		if is_finite(gy):
+			floor_y = gy
 	var was_grounded := grounded
 	if y < floor_y - 12.0 and _z_is_abyss(z):
 		var safe_x := WorldData.path_center_x(z)
@@ -363,6 +377,10 @@ func warp_to_place(target_z: float, target_x: Variant = null) -> void:
 	z = clampf(target_z, WorldData.WORLD_Z_MIN + 6.0, WorldData.WORLD_Z_MAX - 6.0)
 	x = WorldData.path_center_x(z) if target_x == null else float(target_x)
 	y = WorldData.ground_height_at(x, z)
+	if collider != null:
+		var gy: float = collider.ground_height(x, z, y + 12.0)
+		if is_finite(gy):
+			y = gy
 	vx = 0.0
 	vy = 0.0
 	vz = 0.0

@@ -46,7 +46,7 @@ From **Grab3D** (`https://grab3d.com/models/<path>`, CC0 1.0):
 | `hanging-lantern-cluster.glb` | `props/hanging-lantern-cluster` | Hanging lantern clusters at the mortal paifang and tea house, Spiritual pavilion, Registry Shrine and Divine gate |
 | `stone-lantern.glb` | `props/stone-lantern` | Stone lanterns along the Mortal village road |
 | `bamboo-grove-cluster.glb` | `nature/bamboo-grove-cluster` | Eight bamboo stands on the Spiritual Mountain flanks |
-| `bridge.glb` | `buildings/bridge` | Kept in `assets/models/` for reference; not placed in the world yet (no river crossing) |
+| `bridge.glb` | `buildings/bridge` | Starfall approach bridge over the rill east of the Mortal road (Z 360) |
 
 Note: the models' embedded textures were downscaled (512 px base colour, 256 px normal, 128 px
 ORM) by `godot/tools/shrink_glb.py` so the exported web build stays small. Mesh data is unchanged.

@@ -32,6 +32,7 @@ var _dash_queued := false
 var _pulse_queued := false
 var _params: Dictionary = {}
 var _debug_poll := 0.0
+var _spawn_snap_frames := 2
 var _sun_dir := Vector3(-0.24, 0.2, -0.92).normalized()
 var _free_cam := false
 var _free_cam_pos := Vector3.ZERO
@@ -132,6 +133,9 @@ func _ready() -> void:
 		var plim: float = WorldData.corridor_limit(sim.z, -1.0 if px < pcx else 1.0)
 		sim.x = clampf(px, pcx - plim, pcx + plim)
 		sim.y = WorldData.ground_height_at(sim.x, sim.z)
+	# The physics server registers the new shapes on its next step; _process snaps
+	# the pilgrim onto the real ground (bridge deck included) two frames later.
+	_spawn_snap_frames = 2
 	if _params.has("camx") and _params.has("camy") and _params.has("camz") and _params.has("tx") and _params.has("ty") and _params.has("tz"):
 		_free_cam = true
 		_free_cam_pos = Vector3(float(String(_params["camx"])), float(String(_params["camy"])), float(String(_params["camz"])))
@@ -268,9 +272,21 @@ func _apply_atmosphere(z: float) -> void:
 		mist_mat.set_shader_parameter("mist_time", elapsed)
 
 
+func _snap_to_ground_physics() -> void:
+	if collision == null or sim == null:
+		return
+	var gy: float = collision.ground_height(sim.x, sim.z, WorldData.ground_height_at(sim.x, sim.z) + 16.0)
+	if is_finite(gy):
+		sim.y = gy
+
+
 func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.08)
 	elapsed += dt
+	if _spawn_snap_frames > 0:
+		_spawn_snap_frames -= 1
+		if _spawn_snap_frames == 0:
+			_snap_to_ground_physics()
 
 	if sim.phase == "playing" and not _journal_open:
 		_update_dialogue()
@@ -678,6 +694,7 @@ func _start_game() -> void:
 		# Continue the saved pilgrimage, restoring audio trims and mute state.
 		sim = SimState.from_save_dict(_saved, "playing")
 		sim.collider = collision
+		_snap_to_ground_physics()
 		_prev_fh_phase = ""
 		_prev_skirmish_phase = ""
 		_dialogue_hold.clear()
@@ -780,6 +797,7 @@ func _publish_debug() -> void:
 		"pose": {"spread": snappedf(float(pilgrim.pose()["spread"]), 0.01), "squash": snappedf(float(pilgrim.pose()["squash"]), 0.01), "stretch": snappedf(float(pilgrim.pose()["stretch"]), 0.01), "lean": snappedf(float(pilgrim.pose()["lean"]), 0.01), "arm_l_x": snappedf(float(pilgrim.pose()["arm_l_x"]), 0.01), "arm_l_z": snappedf(float(pilgrim.pose()["arm_l_z"]), 0.01), "arm_r_z": snappedf(float(pilgrim.pose()["arm_r_z"]), 0.01), "body_scale_y": snappedf(float(pilgrim.pose()["body_scale_y"]), 0.01)},
 		"interiors": WorldData.interior_ids(),
 		"colliders": collision.shape_count() if collision != null else 0,
+		"bridge": {"x": snappedf(float(WorldData.BRIDGE["x"]), 0.1), "z": snappedf(float(WorldData.BRIDGE["z"]), 0.1), "deck_y": snappedf(float(WorldData.BRIDGE["deck_y"]), 0.01)},
 		"camera_distance": snappedf(camera.global_position.distance_to(Vector3(sim.x, sim.y + 2.3, sim.z)), 0.1),
 		"camera_pos": {"x": snappedf(camera.global_position.x, 0.1), "y": snappedf(camera.global_position.y, 0.1), "z": snappedf(camera.global_position.z, 0.1)},
 		"dialogue": {"open": _dialogue_active, "spot": _dialogue_spot_id, "line": _dialogue_line, "seen": _dialogue_seen.duplicate()},

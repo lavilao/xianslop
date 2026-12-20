@@ -218,6 +218,9 @@ These placements are implementation choices, not final canon. Their wider ecolog
   hollow to the north holds a glowing star shard, and a leaning tower marks the place from the
   road. The tower's ground room is a hollow, enterable chamber with a stair, a pedestal with a
   star shard and armillary rings, and a leaning upper shaft (implementation choice, not canon).
+  In the Godot build a shallow rill cuts north-south across the approach avenue, and a stone
+  bridge carries the avenue over it on the walk east from the road (implementation choice,
+  not canon).
   The builders, their era and the purpose of the door are deliberately unresolved.
 - **Lantern Field (灯原)** — an open pocket west of the Xuan road at Z -208, on a floor bridged
   over the chasm. A still dark pool is ringed by standing lantern poles and 30 drifting soul

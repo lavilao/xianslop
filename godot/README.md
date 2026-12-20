@@ -77,8 +77,8 @@ Credited for review and testing.
 | --- | --- |
 | `scripts/world_data.gd` | Deterministic world model: realms, path centreline, terrain height, stage pads, relics, updrafts, soul-stream waypoints, Cloud-Top Palace / sky-island specs, sky-life math, covered interior sites, new prop sites and collider shape specs |
 | `scripts/sim_state.gd` | Pure pilgrimage simulation: movement, jump/coyote/buffer, glide, dash, pulse, updrafts, relics, realm transitions, cultivation stages, Apex victory |
-| `scripts/world_build.gd` | Terrain mesh, karst spires and far peaks (MultiMesh), procedural trees, CC0 landmark architecture and new prop sites (courtyard compound, tea house, bamboo stands, stone/pagoda lanterns, hanging lantern clusters), Cloud-Top Palace, shrines, updrafts, valley mist, the Starfall Terrace and Lantern Field pocket destinations, Qilin's Rest, drifting lanterns and the three covered interiors (Leaning Tower room, Registry Shrine, Grove Grotto) with interior lights |
-| `scripts/collision_world.gd` | Godot physics layer: one StaticBody3D of box/cylinder colliders built from world data and placed props; pilgrim capsule movement resolution with wall sliding and camera wall ray |
+| `scripts/world_build.gd` | Terrain mesh, karst spires and far peaks (MultiMesh), procedural trees, CC0 landmark architecture and new prop sites (courtyard compound, tea house, bamboo stands, stone/pagoda lanterns, hanging lantern clusters), the Starfall stream bridge, stream water ribbon and wing kerbs, Cloud-Top Palace, shrines, updrafts, valley mist, the Starfall Terrace and Lantern Field pocket destinations, Qilin's Rest, drifting lanterns and the three covered interiors (Leaning Tower room, Registry Shrine, Grove Grotto) with interior lights |
+| `scripts/collision_world.gd` | Godot physics world: layer 1 walls (StaticBody3D of box/cylinder colliders from world data, props, bridge railings/wings and a corridor-edge boundary), layer 2 ground (concave terrain collision mesh built from the visible terrain grid plus the bridge deck box); pilgrim capsule resolution with continuous sweeps, X/Z wall sliding and contact stop, physics ground ray and camera wall ray |
 | `scripts/mesh_lib.gd` | Procedural low-poly meshes and GLB loading / scaling / tint helpers |
 | `scripts/sky_life.gd` | Serpentine Yunhe Long (46 body segments, fins, head, 4 limbs, pearl), Wutong Fenghuang (vermilion firebird with nesting, preening and flight, plus nest), reactive Qingyan Qilin, spirit cranes, spirit koi, astral koi, wish lanterns |
 | `scripts/realm_life.gd` | Living world: all 15 stage-pad vignettes (figures, props, banners, motes, soul-flame beacons) plus roadside villagers, sect drill formations, ten duels, four soul-ferry boats, the reactive Xuan skirmish and the dialogue spots |
@@ -94,7 +94,7 @@ Credited for review and testing.
 | `assets/models/` | 27 CC0 GLB models (see `CREDITS.md`) |
 | `assets/fonts/` | Ma Shan Zheng + Cinzel (SIL OFL) |
 | `web/shell.html` | Custom web export shell: entry gate before the engine starts (audio after a user click), same loading overlay and config placeholders as the default shell |
-| `tests/test_world.gd` | Headless invariant tests (1114 checks), including real Godot physics collision checks |
+| `tests/test_world.gd` | Headless invariant tests (1132 checks), including real Godot physics collision, ground-ray and bridge-crossing checks |
 | `tests/model_probe.gd` | Dev probe: prints each GLB's bounding box and triangle count |
 | `tools/shrink_glb.py` | Downscales embedded GLB textures |
 
@@ -123,7 +123,10 @@ Credited for review and testing.
   12 spirit updrafts, three discoverable places (Wutong Grove, Starfall Terrace, Lantern Field),
   three covered rooms the pilgrim can walk into and is solid inside (Leaning Tower ground room,
   Registry Shrine, Grove Grotto), solid landmark buildings, gateways, pavilions, trees and
-  lanterns via Godot physics colliders with wall sliding and camera collision, the Apex Altar
+  lanterns via Godot physics colliders with wall sliding and camera collision, a real Godot
+  terrain collision mesh and corridor-edge physics boundary (the pilgrim cannot fall through
+  the ground or leave the map), the Starfall stream bridge the pilgrim walks across (deck on the
+  ground layer, railings and approach wings on the wall layer), the Apex Altar
   (ends the pilgrimage), realm teleport shortcut keys, M mute toggle, Music/Effects sliders in
   the pause menu, dialogue advance/close keys.
 - **Audio (all procedural, no audio files)**: one looping ambience bed and one 10 s music loop per
@@ -137,6 +140,7 @@ Credited for review and testing.
 - **Not implemented in this rewrite**: touch controls; dialogue for the remaining vignette
   figures (the other figures are ambient and never react to the pilgrim); quests or combat;
   deeper furnishing or NPCs inside the three authored rooms; enterable versions of the imported
-  temple and pavilion buildings (the Starfall sealed door stays closed scenery); terrain slope
-  or step-height limits (terrain stays a height field); adaptive music per place; GPU
-  performance measurements.
+  temple and pavilion buildings (the Starfall sealed door stays closed scenery); terrain is one
+  concave collision mesh with a single step-rise limit (no per-surface physics materials, no
+  authored cliff colliders, and jumping or gliding high over a wall still clears it); adaptive
+  music per place; GPU performance measurements.
