@@ -3,7 +3,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { evaluateAtmosphere } from './atmosphere';
 import { XianxiaAudioEngine } from './audio';
+import {
+  clearSavedProgress,
+  loadProgressFromStorage,
+  saveProgressToStorage,
+  type SavedPilgrimageProgress,
+} from './persistence';
 import { createPilgrimRig } from './pilgrimBuilder';
 import { createSkyAndCloudSea } from './skyShader';
 import {
@@ -15,12 +22,15 @@ import {
 } from './simulation';
 import { createSoulStreamSystem } from './soulStream';
 import { createProceduralTextures } from './textures';
+import { createWeatherParticles } from './weatherParticles';
 import { buildFiveRealmsWorld } from './worldBuilder';
 import {
   REALMS,
   findNearestUndiscoveredRelic,
   getRealmBlendAtZ,
+  getRealmIndexAtZ,
   groundHeightAt,
+  resolveCultivationStage,
 } from './worldData';
 import {
   detectHdrDisplay,
@@ -91,6 +101,7 @@ export class ThreeEngine {
   private skyRig: ReturnType<typeof createSkyAndCloudSea>;
   private soulStream: ReturnType<typeof createSoulStreamSystem>;
   private worldRig: ReturnType<typeof buildFiveRealmsWorld>;
+  private weatherParticles: ReturnType<typeof createWeatherParticles>;
   private pilgrimRig: ReturnType<typeof createPilgrimRig>;
   private sunLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
@@ -127,6 +138,7 @@ export class ThreeEngine {
   private lastTimeMs = performance.now();
   private elapsed = 0;
   private lastHudEmitMs = 0;
+  private lastSaveMs = 0;
   private trauma = 0;
 
   private displayPref: DisplayModePreference = 'auto';
@@ -151,6 +163,8 @@ export class ThreeEngine {
   private _playerPos = new THREE.Vector3();
   private _desiredCamPos = new THREE.Vector3();
   private _desiredLook = new THREE.Vector3();
+  private _camForward = new THREE.Vector3();
+  private _warmSunTint = new THREE.Color('#ffd08a');
 
   constructor(
     container: HTMLElement,
@@ -166,6 +180,16 @@ export class ThreeEngine {
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareWebGL();
     this.sim = createInitialSimulation(initialPhase, initialRealmIndex, startZOverride, startXOverride);
+    const hasExplicitSpawnOverride =
+      initialRealmIndex !== 0 ||
+      typeof startZOverride === 'number' ||
+      typeof startXOverride === 'number';
+    if (!hasExplicitSpawnOverride) {
+      const saved = loadProgressFromStorage();
+      if (saved) {
+        this.applySavedProgress(saved);
+      }
+    }
     if (Number.isFinite(initialYaw) && initialYaw !== 0) {
       this.cameraYaw = initialYaw;
       this.targetCameraYaw = initialYaw;
@@ -270,6 +294,9 @@ export class ThreeEngine {
     this.soulStream = createSoulStreamSystem();
     this.scene.add(this.soulStream.group);
 
+    this.weatherParticles = createWeatherParticles();
+    this.scene.add(this.weatherParticles.group);
+
     this.pilgrimRig = createPilgrimRig(this.textures);
     this.scene.add(this.pilgrimRig.root);
     this.scene.add(this.pilgrimRig.scarfMesh);
@@ -295,6 +322,34 @@ export class ThreeEngine {
     this.emitHud(true);
     this.renderStep(0.016);
     this.scheduleNextTick();
+  }
+
+  private applySavedProgress(saved: SavedPilgrimageProgress): void {
+    this.sim.x = saved.x;
+    this.sim.z = saved.z;
+    this.sim.y = groundHeightAt(saved.x, saved.z);
+    this.sim.elapsedSeconds = saved.elapsedSeconds;
+    this.sim.discoveredRelicIds = [...saved.discoveredRelicIds];
+    this.sim.discoveredClueIds = [...saved.discoveredClueIds];
+    this.sim.discoveredSightingIds = [...saved.discoveredSightingIds];
+    const realmIdx = getRealmIndexAtZ(saved.z);
+    this.sim.realmIndex = realmIdx;
+    this.sim.highestRealmReached = Math.max(saved.highestRealmReached, realmIdx);
+    const stage = resolveCultivationStage(
+      this.sim.highestRealmReached,
+      this.sim.discoveredRelicIds.length,
+      saved.z,
+      false
+    );
+    this.sim.cultivationStageIndex = stage.index;
+    this.sim.cultivationStageName = stage.name;
+    this.sim.cultivationChinese = stage.chinese;
+    this.sim.maxQi = 100 + stage.qiBonus + this.sim.discoveredRelicIds.length * 8;
+    this.sim.qi = this.sim.maxQi;
+    this.sim.scarfSegments = Math.max(
+      5,
+      5 + this.sim.discoveredRelicIds.length + stage.index
+    );
   }
 
   private bindEvents(): void {
@@ -565,6 +620,7 @@ export class ThreeEngine {
     this.audio.setPaused(false);
     this.keysHeld.clear();
     if (this.sim.phase === 'gameover') {
+      clearSavedProgress();
       this.sim = createInitialSimulation('playing');
     } else {
       this.sim.phase = 'playing';
@@ -589,6 +645,7 @@ export class ThreeEngine {
     this.audio.setPaused(false);
     this.keysHeld.clear();
     this.sim = createInitialSimulation('playing');
+    clearSavedProgress();
     this.canvasFocused = true;
     this.hasLastPointer = false;
     this.edgeTurnRate = 0;
@@ -606,6 +663,7 @@ export class ThreeEngine {
   public pauseGame(): void {
     if (this.sim.phase !== 'playing') return;
     this.sim.phase = 'paused';
+    saveProgressToStorage(this.sim);
     this.canvasFocused = false;
     this.hasLastPointer = false;
     this.edgeTurnRate = 0;
@@ -789,22 +847,28 @@ export class ThreeEngine {
         this.audio.playRelicAwaken();
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.5, this.sim.z, 0xffe08a, 24);
         this.trauma = Math.min(1, this.trauma + 0.22);
+        saveProgressToStorage(this.sim);
       } else if (ev.type === 'clue') {
         this.audio.playSpiritPulse();
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.4, this.sim.z, 0x9efbe6, 14);
+        saveProgressToStorage(this.sim);
       } else if (ev.type === 'sighting') {
         this.audio.playMythicCall();
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.6, this.sim.z, 0xffe49e, 18);
+        saveProgressToStorage(this.sim);
       } else if (ev.type === 'realm' && ev.realmIndex !== undefined) {
         this.audio.playRealmAscension(ev.realmIndex);
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.5, this.sim.z, 0xffd875, 28);
+        saveProgressToStorage(this.sim);
       } else if (ev.type === 'breakthrough' && ev.cultivationStageIndex !== undefined) {
         this.audio.playRelicAwaken();
         this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0xffe08a);
         this.trauma = Math.min(1, this.trauma + 0.18);
+        saveProgressToStorage(this.sim);
       } else if (ev.type === 'victory') {
         this.audio.playRealmAscension(4);
         this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0xffe49e);
+        clearSavedProgress();
         this.exitCanvasPointerLock();
         document.body.dataset.state = 'gameover';
         this.callbacks.onPhaseChange('gameover');
@@ -812,15 +876,32 @@ export class ThreeEngine {
       }
     }
 
+    // Periodic throttled auto-save while exploring
+    if (this.sim.phase === 'playing') {
+      const nowSaveMs = performance.now();
+      if (nowSaveMs - this.lastSaveMs > 4000) {
+        this.lastSaveMs = nowSaveMs;
+        saveProgressToStorage(this.sim);
+      }
+    }
+
+    // Evaluate dynamic atmosphere, weather & wind cycle
+    const atmo = evaluateAtmosphere(this.elapsed, this.sim.realmIndex);
+
     // Stride-synced footsteps
     if (this.sim.phase === 'playing' && this.sim.strideDistance - this.sim.lastStepStride > 2.6) {
       this.sim.lastStepStride = this.sim.strideDistance;
       this.audio.playFootstep();
     }
 
-    // Wind audio modulation
+    // Wind & spirit-rain audio modulation
     if (this.sim.phase === 'playing') {
-      this.audio.updateWind(Math.hypot(this.sim.vx, this.sim.vz), this.sim.gliding);
+      this.audio.updateWind(
+        Math.hypot(this.sim.vx, this.sim.vz),
+        this.sim.gliding,
+        atmo.windStrength,
+        atmo.rainGain
+      );
     }
 
     // Update Pilgrim 3D Rig
@@ -845,7 +926,7 @@ export class ThreeEngine {
       this.rangeProfile.shaderBrightness
     );
 
-    // Update World, Living Inhabitants & Soul Stream particles
+    // Update World, Living Inhabitants, Weather & Soul Stream particles
     this.worldRig.update(
       this.elapsed,
       this.sim.discoveredRelicIds,
@@ -853,7 +934,16 @@ export class ThreeEngine {
       this.sim.pulseWaveTimer,
       this.sim.x,
       this.sim.z,
-      this.sim.dashTimer > 0
+      this.sim.dashTimer > 0,
+      atmo.windStrength
+    );
+    this.weatherParticles.update(
+      dt,
+      this.sim.x,
+      this.sim.y,
+      this.sim.z,
+      atmo,
+      this.rangeProfile.shaderBrightness
     );
     this._playerPos.set(this.sim.x, this.sim.y, this.sim.z);
     this.soulStream.update(
@@ -897,13 +987,15 @@ export class ThreeEngine {
     this._colHemiGndA.lerp(this._colHemiGndB, bt);
 
     this.fog.color.copy(this._colFogA);
-    this.fog.density = rA.fogDensity + (rB.fogDensity - rA.fogDensity) * bt;
+    this.fog.density =
+      (rA.fogDensity + (rB.fogDensity - rA.fogDensity) * bt) * atmo.fogMultiplier;
 
     const sunElev = rA.sunElevation + (rB.sunElevation - rA.sunElevation) * bt;
     const starVis = rA.starVisibility + (rB.starVisibility - rA.starVisibility) * bt;
     const spaceMix = rA.spaceMix + (rB.spaceMix - rA.spaceMix) * bt;
     this._sunDir.set(0.26, sunElev, -0.92).normalize();
 
+    this._colSunA.lerp(this._warmSunTint, atmo.sunWarmthShift * 0.08);
     this.sunLight.color.copy(this._colSunA);
     this.sunLight.intensity =
       (rA.sunIntensity + (rB.sunIntensity - rA.sunIntensity) * bt) *
@@ -995,6 +1087,19 @@ export class ThreeEngine {
       }
     }
 
+    // Sync 3D Spatial Web Audio listener with camera position & look direction
+    if (this.sim.phase === 'playing') {
+      this.camera.getWorldDirection(this._camForward);
+      this.audio.updateListener(
+        this.camera.position.x,
+        this.camera.position.y,
+        this.camera.position.z,
+        this._camForward.x,
+        this._camForward.y,
+        this._camForward.z
+      );
+    }
+
     // Render frame
     if (this.composer && !this.isSoftwareGl) {
       this.composer.render();
@@ -1082,6 +1187,7 @@ export class ThreeEngine {
     this.textures.dispose();
     this.skyRig.dispose();
     this.soulStream.dispose();
+    this.weatherParticles.dispose();
     this.worldRig.dispose();
     this.pilgrimRig.dispose();
     this.composer?.dispose();

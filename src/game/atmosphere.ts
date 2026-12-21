@@ -1,0 +1,82 @@
+export type WeatherKind = 'clear' | 'mist' | 'petal_drift' | 'spirit_rain' | 'ember_drift' | 'star_dust';
+
+export interface AtmosphereState {
+  weather: WeatherKind;
+  weatherIntensity: number; // 0..1
+  timeOfDayPhase: number; // 0..1 (slow poetic cycle)
+  sunWarmthShift: number; // 0..1
+  fogMultiplier: number; // 0.85..1.35
+  windX: number;
+  windZ: number;
+  windStrength: number; // 0..1
+  rainGain: number; // 0..1
+}
+
+export function evaluateAtmosphere(elapsed: number, realmIndex: number): AtmosphereState {
+  // Slow ~5-minute poetic lighting breath layered gently over realm palette
+  const timeOfDayPhase = (elapsed / 300) % 1;
+  const sunWarmthShift = 0.5 + 0.5 * Math.sin(timeOfDayPhase * Math.PI * 2);
+
+  // Rolling ~75s weather cadence per macro-region
+  const wCycle = (elapsed / 75 + realmIndex * 0.23) % 1;
+  let weather: WeatherKind = 'clear';
+  let weatherIntensity = 0;
+  let fogMultiplier = 1.0;
+  let rainGain = 0;
+
+  if (realmIndex === 0) {
+    if (wCycle < 0.45) {
+      weather = 'petal_drift';
+      weatherIntensity = 0.55 + Math.sin(wCycle * Math.PI * 2) * 0.25;
+      fogMultiplier = 1.02;
+    } else if (wCycle < 0.72) {
+      weather = 'mist';
+      weatherIntensity = 0.65;
+      fogMultiplier = 1.2;
+    } else {
+      weather = 'clear';
+      weatherIntensity = 0.2;
+      fogMultiplier = 0.96;
+    }
+  } else if (realmIndex === 1) {
+    if (wCycle < 0.42) {
+      weather = 'spirit_rain';
+      weatherIntensity = 0.72;
+      fogMultiplier = 1.24;
+      rainGain = 0.65;
+    } else if (wCycle < 0.78) {
+      weather = 'mist';
+      weatherIntensity = 0.62;
+      fogMultiplier = 1.18;
+    } else {
+      weather = 'clear';
+      weatherIntensity = 0.28;
+    }
+  } else if (realmIndex === 2) {
+    weather = wCycle < 0.65 ? 'ember_drift' : 'mist';
+    weatherIntensity = 0.58;
+    fogMultiplier = 1.12;
+  } else if (realmIndex === 3) {
+    weather = 'star_dust';
+    weatherIntensity = 0.68;
+    fogMultiplier = 0.92;
+  } else {
+    weather = wCycle < 0.6 ? 'petal_drift' : 'star_dust';
+    weatherIntensity = 0.5;
+    fogMultiplier = 0.95;
+  }
+
+  const windAngle = Math.sin(elapsed * 0.08) * 1.15 + 0.4;
+  const windStrength = 0.28 + 0.45 * (0.5 + 0.5 * Math.sin(elapsed * 0.14 + realmIndex));
+  return {
+    weather,
+    weatherIntensity: Math.max(0, Math.min(1, weatherIntensity)),
+    timeOfDayPhase,
+    sunWarmthShift,
+    fogMultiplier,
+    windX: Math.cos(windAngle) * windStrength,
+    windZ: Math.sin(windAngle) * windStrength,
+    windStrength,
+    rainGain,
+  };
+}

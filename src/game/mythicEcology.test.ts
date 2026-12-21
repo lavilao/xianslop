@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   MYTHIC_SIGHTINGS,
+  baihuAnchorPosition,
   evaluateDragonLifecycle,
   evaluateFenghuangLifecycle,
   evaluateQilinReaction,
@@ -12,7 +13,7 @@ import {
 import { WORLD_Z_MAX, WORLD_Z_MIN, groundHeightAt } from './worldData';
 
 test('Phase 3 mythic sightings span multiple realms on valid coordinates without inflating relic total', () => {
-  assert.equal(MYTHIC_SIGHTINGS.length, 6);
+  assert.equal(MYTHIC_SIGHTINGS.length, 7);
   const realms = new Set(MYTHIC_SIGHTINGS.map((s) => s.realmIndex));
   assert.ok(realms.has(0) && realms.has(1) && realms.has(2) && realms.has(3));
   for (const s of MYTHIC_SIGHTINGS) {
@@ -51,12 +52,15 @@ test('Qilin reacts calmly to gentle approach, bows on Spirit Pulse, and fades wh
   assert.equal(evaluateQilinReaction(4, false, false).mode, 'startled_fade');
 });
 
-test('Qilin anchors rest flush on walkable plateaus and findNearestMythicSighting skips discovered ones', () => {
+test('Qilin and Baihu anchors rest flush on walkable plateaus and findNearestMythicSighting skips discovered ones', () => {
   const herm = qilinAnchorPosition('hermitage');
   const sanc = qilinAnchorPosition('sanctuary');
-  assert.ok(Number.isFinite(herm.y) && Number.isFinite(sanc.y));
+  const baihu = baihuAnchorPosition();
+  assert.ok(Number.isFinite(herm.y) && Number.isFinite(sanc.y) && Number.isFinite(baihu.y));
   const first = findNearestMythicSighting(herm.x, herm.z, []);
   assert.equal(first?.id, 'sighting-qilin-hermitage');
   const second = findNearestMythicSighting(herm.x, herm.z, ['sighting-qilin-hermitage']);
   assert.notEqual(second?.id, 'sighting-qilin-hermitage');
+  const tiger = findNearestMythicSighting(baihu.x, baihu.z, []);
+  assert.equal(tiger?.id, 'sighting-baihu-ridge');
 });

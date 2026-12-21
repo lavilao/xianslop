@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  baihuAnchorPosition,
   evaluateDragonLifecycle,
   evaluateFenghuangLifecycle,
   evaluateQilinReaction,
@@ -909,6 +910,122 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
   spawnQilin('sanctuary', 1.9);
 
   // =========================================================================
+  // 3B. LIVING BAIHU (白虎 — WHITE TIGER OF THE WEST, z = -84, x = cx - 24)
+  // =========================================================================
+  const baihuMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.72,
+    metalness: 0.08,
+    envMapIntensity: 0.28,
+    transparent: true,
+    opacity: 1.0,
+  });
+  applyRimLitOrganicShader(baihuMat, 0xdcf4ff, 0.38);
+  disposables.push(baihuMat);
+
+  const baihuBodyBuilder = new OrganicMeshBuilder();
+  baihuBodyBuilder.addTube(
+    [
+      new THREE.Vector3(0, 1.12, -1.25),
+      new THREE.Vector3(0, 1.18, -0.35),
+      new THREE.Vector3(0, 1.16, 0.45),
+      new THREE.Vector3(0, 1.24, 1.25),
+    ],
+    (t) => 0.48 + Math.sin(t * Math.PI) * 0.14,
+    (t, ang, out) => {
+      const stripe = Math.sin(t * 24.0 + ang * 0.4) > 0.55;
+      out.setHex(stripe ? 0x2a3140 : 0xeef5fc);
+    },
+    10
+  );
+  // Flowing guardian tail
+  baihuBodyBuilder.addTube(
+    [
+      new THREE.Vector3(0, 1.15, -1.28),
+      new THREE.Vector3(0, 0.96, -2.1),
+      new THREE.Vector3(0, 1.48, -2.55),
+    ],
+    (t) => 0.11 * (1 - t * 0.45),
+    (t, _a, out) => out.setHex(Math.sin(t * 18) > 0.35 ? 0x2a3140 : 0xeef5fc),
+    6
+  );
+  const baihuBodyGeo = baihuBodyBuilder.build();
+
+  const baihuHeadBuilder = new OrganicMeshBuilder();
+  baihuHeadBuilder.addSculptedBoulder(new THREE.Vector3(0, 0.2, 0.45), 0.52, 0.44, 0.62, 0.14, 0xd2dce8, 0xf7fbff, 2, 11.4);
+  for (const sx of [-1, 1]) {
+    baihuHeadBuilder.addSculptedBoulder(new THREE.Vector3(sx * 0.34, 0.6, 0.25), 0.15, 0.16, 0.1, 0.08, 0x2d3442, 0xeef5fc, 1, 2.2);
+  }
+  const baihuHeadGeo = baihuHeadBuilder.build();
+  const baihuLegGeo = new THREE.CylinderGeometry(0.16, 0.11, 1.12, 8);
+  baihuLegGeo.translate(0, -0.56, 0);
+  disposables.push(baihuBodyGeo, baihuHeadGeo, baihuLegGeo);
+
+  const baihuAnchor = baihuAnchorPosition();
+  const baihuRoot = new THREE.Group();
+  baihuRoot.position.set(baihuAnchor.x, baihuAnchor.y, baihuAnchor.z);
+  baihuRoot.add(new THREE.Mesh(baihuBodyGeo, baihuMat));
+  const baihuHeadGroup = new THREE.Group();
+  baihuHeadGroup.position.set(0, 1.32, 1.15);
+  baihuHeadGroup.add(new THREE.Mesh(baihuHeadGeo, baihuMat));
+  for (const sx of [-0.18, 0.18]) {
+    const eye = new THREE.Mesh(eyeSphereGeo, eyeGlowMat);
+    eye.scale.setScalar(0.45);
+    eye.position.set(sx, 0.28, 0.92);
+    baihuHeadGroup.add(eye);
+  }
+  baihuRoot.add(baihuHeadGroup);
+  const baihuLegs: THREE.Mesh[] = [];
+  for (const lc of [
+    { x: -0.32, y: 1.05, z: 0.85 },
+    { x: 0.32, y: 1.05, z: 0.85 },
+    { x: -0.32, y: 1.05, z: -0.88 },
+    { x: 0.32, y: 1.05, z: -0.88 },
+  ]) {
+    const leg = new THREE.Mesh(baihuLegGeo, baihuMat);
+    leg.position.set(lc.x, lc.y, lc.z);
+    baihuRoot.add(leg);
+    baihuLegs.push(leg);
+  }
+  const baihuAuraMat = new THREE.MeshBasicMaterial({
+    color: 0xd0f0ff,
+    transparent: true,
+    opacity: 0.28,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const baihuAuraRing = new THREE.Mesh(qilinAuraGeo, baihuAuraMat);
+  baihuAuraRing.scale.setScalar(1.35);
+  baihuAuraRing.position.y = 0.08;
+  baihuRoot.add(baihuAuraRing);
+  group.add(baihuRoot);
+  disposables.push(baihuAuraMat);
+
+  // =========================================================================
+  // 3C. DISTANT MIGRATING CRANE V-FORMATION ACROSS VALLEY SKIES
+  // =========================================================================
+  const migrantMat = new THREE.MeshBasicMaterial({ color: 0xf4efe3 });
+  const migrantWingGeo = new THREE.BoxGeometry(1.75, 0.06, 0.42);
+  disposables.push(migrantMat, migrantWingGeo);
+  const migrantGroup = new THREE.Group();
+  const migrantBirds: Array<{ g: THREE.Group; lW: THREE.Mesh; rW: THREE.Mesh; phase: number }> = [];
+  for (let b = 0; b < 7; b++) {
+    const row = Math.ceil(b / 2);
+    const side = b === 0 ? 0 : b % 2 === 0 ? -1 : 1;
+    const bg = new THREE.Group();
+    bg.position.set(side * row * 2.8, Math.abs(row) * 0.45, -row * 2.4);
+    const lW = new THREE.Mesh(migrantWingGeo, migrantMat);
+    lW.position.x = -0.82;
+    const rW = new THREE.Mesh(migrantWingGeo, migrantMat);
+    rW.position.x = 0.82;
+    bg.add(lW, rW);
+    migrantGroup.add(bg);
+    migrantBirds.push({ g: bg, lW, rW, phase: b * 0.55 });
+  }
+  group.add(migrantGroup);
+
+  // =========================================================================
   // 4. LEAPING SPIRIT CARP (JINLI / 锦鲤) AT MORTAL RIVERBEND (z = 468)
   // =========================================================================
   const carpBuilder = new OrganicMeshBuilder();
@@ -1508,6 +1625,46 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       qi.auraMat.opacity = react.auraIntensity * 0.52 * brightnessScale;
       qi.auraRing.rotation.y = elapsed * 0.65;
       qi.auraRing.scale.setScalar(react.mode === 'blessing' ? 1.45 + Math.sin(elapsed * 5) * 0.15 : 1.0);
+    }
+
+    // 3B. Update Living Baihu (White Tiger of the West) pacing along western Xuan rim
+    const baihuDist = Math.hypot(playerX - baihuAnchor.x, playerZ - baihuAnchor.z);
+    if (resolveDetailTier(baihuDist) !== 'dormant') {
+      baihuRoot.visible = true;
+      const bReact = evaluateQilinReaction(baihuDist, playerDashing, pulseActive);
+      baihuMat.opacity += (bReact.mistOpacity - baihuMat.opacity) * 0.08;
+      baihuMat.transparent = baihuMat.opacity < 0.98;
+      const pace = bReact.mode === 'grazing' ? Math.sin(elapsed * 0.25) * 4.2 : 0;
+      const bx = baihuAnchor.x;
+      const bz = baihuAnchor.z + pace;
+      baihuRoot.position.set(bx, groundHeightAt(bx, bz), bz);
+      if (bReact.mode === 'regard' || bReact.mode === 'blessing') {
+        baihuRoot.rotation.y = Math.atan2(playerX - bx, playerZ - bz);
+        baihuHeadGroup.rotation.x = bReact.mode === 'blessing' ? 0.28 : 0.0;
+      } else {
+        baihuRoot.rotation.y = Math.cos(elapsed * 0.25) >= 0 ? 0 : Math.PI;
+        baihuHeadGroup.rotation.x = Math.sin(elapsed * 1.1) * 0.06;
+      }
+      const stride = elapsed * 3.2 * (bReact.mode === 'grazing' ? 1 : 0.15);
+      for (let l = 0; l < baihuLegs.length; l++) {
+        baihuLegs[l].rotation.x = Math.sin(stride) * 0.2 * (l === 0 || l === 3 ? 1 : -1);
+      }
+      baihuAuraMat.opacity = bReact.auraIntensity * 0.44 * brightnessScale;
+    } else {
+      baihuRoot.visible = false;
+    }
+
+    // 3C. Update Distant Migrating Crane V-Flock crossing north-south above valleys
+    const migProgress = (elapsed * 0.015) % 1;
+    const mz = 490 - migProgress * 560;
+    const mx = pathCenterXAtZ(mz) + Math.sin(migProgress * Math.PI * 2) * 32;
+    migrantGroup.position.set(mx, groundHeightAt(mx, mz) + 34, mz);
+    migrantGroup.rotation.y = Math.PI + Math.cos(migProgress * Math.PI * 2) * 0.18;
+    for (let b = 0; b < migrantBirds.length; b++) {
+      const mb = migrantBirds[b];
+      const flap = Math.sin(elapsed * 5.2 + mb.phase) * 0.42;
+      mb.lW.rotation.z = flap;
+      mb.rW.rotation.z = -flap;
     }
 
     // 4. Update Leaping Spirit Carp (Jinli) in Mortal Riverbend

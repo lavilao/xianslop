@@ -24,9 +24,12 @@ import {
   buildStoneArchBridgeGroup,
   buildTraditionalHouseGroup,
 } from './xianxiaModels';
+import { buildRegionalCivilizations } from './civilizationsBuilder';
 import { buildLivingWorld } from './livingWorld';
 import { buildMortalAntiquity } from './mortalAntiquityBuilder';
+import { buildMortalLifeExtensions } from './mortalLifeBuilder';
 import { createMythicSkyAndEvents } from './mythicCreatures';
+import { buildWorldEventsSystem } from './worldEventsSystem';
 import type { ProceduralTextureSet } from './textures';
 
 export interface WorldVisualRig {
@@ -42,7 +45,8 @@ export interface WorldVisualRig {
     pulseWaveTimer?: number,
     playerX?: number,
     playerZ?: number,
-    playerDashing?: boolean
+    playerDashing?: boolean,
+    windStrength?: number
   ) => void;
   dispose: () => void;
 }
@@ -260,6 +264,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const sanctuarySite = EXPLORATION_SITES.find((s) => s.id === 'immortal-sanctuary-isle');
   const sanctuaryX = sanctuarySite ? sanctuarySite.x : pathCenterXAtZ(-410) + 34;
   const sanctuaryZ = sanctuarySite ? sanctuarySite.z : -410;
+  const archiveSite = EXPLORATION_SITES.find((s) => s.id === 'immortal-star-archive');
+  const archiveX = archiveSite ? archiveSite.x : pathCenterXAtZ(-468) + 34;
+  const archiveZ = archiveSite ? archiveSite.z : -468;
 
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
@@ -271,13 +278,18 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const rIdx = getRealmIndexAtZ(vz);
     const distFromPath = Math.abs(vxWorld - cx);
     const distSanctuary = Math.hypot(vxWorld - sanctuaryX, vz - sanctuaryZ);
-    const onSanctuaryIsle = distSanctuary < 19.5;
+    const distArchive = Math.hypot(vxWorld - archiveX, vz - archiveZ);
+    const onSideIsle = distSanctuary < 19.5 || distArchive < 19.5;
     let finalX = vxWorld;
-    if (vz < -286 && vz > -556 && distFromPath > 15.5 && !onSanctuaryIsle) {
+    if (vz < -286 && vz > -556 && distFromPath > 15.5 && !onSideIsle) {
       const sign = vxWorld >= cx ? 1 : -1;
       if (distSanctuary < 27) {
         const st = (distSanctuary - 19.5) / 7.5;
         finalX = sanctuaryX + (vxWorld - sanctuaryX) * (1 - st * 0.45);
+        y -= Math.pow(st, 1.2) * 16.0;
+      } else if (distArchive < 27) {
+        const st = (distArchive - 19.5) / 7.5;
+        finalX = archiveX + (vxWorld - archiveX) * (1 - st * 0.45);
         y -= Math.pow(st, 1.2) * 16.0;
       } else {
         const edgeT = Math.min(1, (distFromPath - 15.5) / 13.5);
@@ -1125,35 +1137,6 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   for (const s of colossalSwords) {
     const cx = pathCenterXAtZ(s.z);
     group.add(createGiantSword(cx + s.x, s.z, s.h, s.tx, s.tz, s.yaw));
-  }
-
-  // BRANCHING SITE 4: Xuan Soul-Lantern Pier & Abyssal Overlook (z = -140, -28)
-  {
-    const pierZ = -140;
-    const pierX = pathCenterXAtZ(pierZ) - 28;
-    const pierY = groundHeightAt(pierX, pierZ);
-    const pier = new THREE.Group();
-    pier.position.set(pierX, pierY, pierZ);
-
-    const dockDeck = new THREE.Mesh(boxGeo, woodMat);
-    dockDeck.scale.set(8.5, 0.45, 4.2);
-    dockDeck.position.set(-2.5, 0.35, 0);
-    pier.add(dockDeck);
-
-    for (const px of [-6.2, -2.5, 1.0]) {
-      for (const pz of [-1.8, 1.8]) {
-        const post = new THREE.Mesh(cylGeo, crimsonLacquerMat);
-        post.scale.set(0.24, 2.8, 0.24);
-        post.position.set(px, 1.2, pz);
-        pier.add(post);
-
-        const lamp = new THREE.Mesh(octGeo, lanternGlowMat);
-        lamp.scale.setScalar(0.45);
-        lamp.position.set(px, 2.75, pz);
-        pier.add(lamp);
-      }
-    }
-    group.add(pier);
   }
 
   // BRANCHING SITE 4: Xuan Soul-Lantern Pier & Abyssal Overlook (z = -140, -28)
@@ -2072,6 +2055,46 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   });
   group.add(mortalAntiquity.group);
 
+  // --- MORTAL LIVING TRADE & NECROPOLIS THRESHOLD (PHASE 2 COMPLETION) ---
+  const mortalLife = buildMortalLifeExtensions({
+    stoneMat,
+    darkStoneMat,
+    bronzeMat,
+    jadeMat,
+    woodMat,
+    crimsonLacquerMat,
+    warmPaperMat,
+    lanternGlowMat,
+    organicVertexMat,
+    boxGeo,
+    cylGeo,
+    octGeo,
+  });
+  group.add(mortalLife.group);
+
+  // --- REGIONAL CIVILIZATIONS, SECTS, UNDERWORLD & COSMOS (PHASE 4) ---
+  const civilizations = buildRegionalCivilizations({
+    stoneMat,
+    darkStoneMat,
+    marbleMat,
+    bronzeMat,
+    jadeMat,
+    woodMat,
+    crimsonLacquerMat,
+    goldGlowMat,
+    warmPaperMat,
+    lanternGlowMat,
+    organicVertexMat,
+    boxGeo,
+    cylGeo,
+    octGeo,
+  });
+  group.add(civilizations.group);
+
+  // --- AUTONOMOUS WORLD EVENTS WITH AFTERMATH (PHASE 5) ---
+  const worldEventsSys = buildWorldEventsSystem();
+  group.add(worldEventsSys.group);
+
   // --- LIVING WORLD & MYTHIC SKY ECOLOGY ---
   const livingWorld = buildLivingWorld();
   group.add(livingWorld.group);
@@ -2086,9 +2109,13 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     pulseWaveTimer = 0,
     playerX = 0,
     playerZ = 545,
-    playerDashing = false
+    playerDashing = false,
+    windStrength = 0.35
   ) {
     mortalAntiquity.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ);
+    mortalLife.update(elapsed, brightnessScale, windStrength);
+    civilizations.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, windStrength);
+    worldEventsSys.update(elapsed, brightnessScale, playerX, playerZ, civilizations.sealedChainMeshes);
     livingWorld.update(elapsed, brightnessScale);
     mythicSky.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, playerDashing);
 
@@ -2155,6 +2182,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     update,
     dispose: () => {
       mortalAntiquity.dispose();
+      mortalLife.dispose();
+      civilizations.dispose();
+      worldEventsSys.dispose();
       livingWorld.dispose();
       mythicSky.dispose();
       disposables.forEach((d) => d.dispose());

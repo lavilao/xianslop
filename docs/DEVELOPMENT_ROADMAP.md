@@ -63,7 +63,7 @@ Exit criteria:
 - It has a clear relationship to nearby settlements and terrain.
 - The mystery is communicated visually and does not rely on an exposition dump.
 
-**Phase 2 status (implemented):** Added `mortal-buried-city` (sunken ceremonial court, moss-draped retaining walls, fractured bronze *ding*, twin Sanxingdui-style mask pillars, and spur trail linking to the Observatory), `mortal-sealed-necropolis` (tomb road with 6 chiseled-flat guardian statues and cliffside vault portal barred from within), `mortal-ancient-aqueduct` (5-span ruined stone aqueduct with collapsed arch and dry bronze-sluice reservoir), reused nine-ring star-script blocks in Mortal Village masonry, and 5 pulse-reactive `ANCIENT_CLUES` with Chronicle field notes.
+**Phase 2 status (implemented):** Added `mortal-buried-city` (sunken ceremonial court, moss-draped retaining walls, fractured bronze *ding*, twin Sanxingdui-style mask pillars, and spur trail linking to the Observatory), `mortal-sealed-necropolis` (tomb road with 6 chiseled-flat guardian statues, cliffside vault portal barred from within, and carved recessed threshold alcove), `mortal-ancient-aqueduct` (5-span ruined stone aqueduct with collapsed arch and dry bronze-sluice reservoir), reused nine-ring star-script blocks in Mortal Village masonry, plus `src/game/mortalLifeBuilder.ts` (`mortal-market-town` tea house/inn/stalls, rotating river waterwheel & fishing skiff at `mortal-river-pier`, and moving trade caravan cart linking Market ↔ Village ↔ Pier), and pulse-reactive `ANCIENT_CLUES` with Chronicle field notes. Enterable subterranean tomb interiors and the lost civilization's canon identity remain open.
 
 ## Phase 3 — Mythical creatures and living sky
 
@@ -87,7 +87,7 @@ Exit criteria:
 - Their motion and behavior make them feel alive.
 - They appear in believable locations and do not simply loop beside the player.
 
-**Phase 3 status (implemented):** Built pure ecology & bestiary state module (`src/game/mythicEcology.ts`) with distance-tiered LOD (`full` / `silhouette` / `dormant`) and lifecycle evaluators. Upgraded Qinglong and the Imperial Golden Dragon with multi-phase mist-emerge/sweep/coil/ascent cycles; expanded Fenghuang into paired *Feng* and *Huang* tandem flight with bough-hover phases and luminous feather drops; sculpted reactive Jade Qilins (`herb-hermitage` and `sanctuary-isle`) that graze calmly, regard peaceful pilgrims, bow to radiate Qi-restoring blessings on Spirit Pulse `[F]`, or fade into mist if rushed; added leaping Spirit Carp (`Jinli`) in the Mortal Riverbend, surfacing Abyssal Xuanwu in Yellow Springs mist, an Astral Void `Kun` beneath Shattered Immortal Isles, Four Symbols star constellations, and 6 Chronicle-tracked `MYTHIC_SIGHTINGS`.
+**Phase 3 status (implemented):** Built pure ecology & bestiary state module (`src/game/mythicEcology.ts`) with distance-tiered LOD (`full` / `silhouette` / `dormant`) and lifecycle evaluators. Upgraded Qinglong and the Imperial Golden Dragon with multi-phase mist-emerge/sweep/coil/ascent cycles; expanded Fenghuang into paired *Feng* and *Huang* tandem flight with bough-hover phases and luminous feather drops; sculpted reactive Jade Qilins (`herb-hermitage` and `sanctuary-isle`) and a living **Baihu** (`xuan-spirit-market` western ridge, `sighting-baihu-ridge`) that pace calmly, regard peaceful pilgrims, bow to radiate Qi-restoring blessings on Spirit Pulse `[F]`, or fade into mist if rushed; added leaping Spirit Carp (`Jinli`), surfacing Abyssal Xuanwu in Yellow Springs mist, an Astral Void `Kun`, a distant migrating 7-bird crane V-formation, Four Symbols star constellations, and 7 Chronicle-tracked `MYTHIC_SIGHTINGS`. Full emergent predator/prey or flock-splitting AI remains out of scope.
 
 ## Phase 4 — Civilizations, sects and regional life
 
@@ -105,6 +105,8 @@ Exit criteria:
 - Settlements have a reason to occupy their location.
 - Architecture reflects local culture and history.
 - Inhabitants have visible routines and relationships to the environment.
+
+**Phase 4 status (implemented):** Added modular `src/game/civilizationsBuilder.ts` and expanded `EXPLORATION_SITES` (19 sites across 5 realms) and `ANCIENT_CLUES` (13 regional clues across realms `0..4`, all shown in Chronicle `[J]` alongside a Five-Realms Atlas · 五界舆图): `spiritual-alchemy-court` (Jade Sect Archive Hall & bronze pill furnaces), `spiritual-sword-sect` (austere dark-slate Iron-Sword Ridge Pavilion distinct from Jade Sect), `xuan-spirit-market` (wandering-spirit lantern market), `xuan-memory-lake` (reflective spirit lake), `xuan-judgment-court` (Hall of the Soul Registry), `xuan-chained-peak` (Chained Abyssal Seal Mountain), `immortal-star-archive` (walkable floating Star-Archive Isle), and `divine-archives-w`/`divine-archives-e` (Silent Archives & Four-Directions Alignment). Removed a duplicate Xuan pier block from `worldBuilder.ts` and added `localStorage` auto-save/restore (`src/game/persistence.ts`). Macro-geography remains a hybrid longitudinal corridor with lateral plateaus rather than a fully non-linear continent.
 
 ## Phase 5 — Autonomous world events and ecological behavior
 
@@ -126,6 +128,8 @@ Exit criteria:
 - They sometimes change the environment or leave traces.
 - They do not turn the pilgrim into a required combat participant.
 
+**Phase 5 status (implemented):** Added pure autonomous event lifecycle module (`src/game/worldEvents.ts` + unit tests) and 3D renderer (`src/game/worldEventsSystem.ts`) running 4 independent cyclical events with `dormant` / `approach` / `peak` / `aftermath` phases and distance-tiered throttling: Mortal Lantern Procession, Spiritual Sect-Yao Boundary Flare, Xuan Abyssal Seal Surge (visibly shakes seal chains on `xuan-chained-peak`), and Immortal Astral Star-Fall, each leaving lingering visual aftermath traces.
+
 ## Phase 6 — Atmospheric and narrative refinement
 
 **Goal:** Make each journey memorable through audiovisual composition.
@@ -142,6 +146,8 @@ Exit criteria:
 - Each region has a recognizable sound and atmosphere.
 - Major discoveries are supported by composition, light and audio rather than UI notifications alone.
 - The world remains readable and performant.
+
+**Phase 6 status (implemented):** Added pure atmosphere/weather/wind model (`src/game/atmosphere.ts` + unit tests) driving a zero-allocation 260-particle weather pool (`src/game/weatherParticles.ts`: `petal_drift`, `mist`, `spirit_rain`, `ember_drift`, `star_dust`), slow poetic sunlight warmth & fog breathing, wind sway across lanterns/pennants/cloth, and 3D Spatial Web Audio (`src/game/audio.ts`: `AudioListener` camera sync, rain noise bed, and 5 localized HRTF `PannerNode` emitters for Mortal Riverbend, Spiritual Waterfall, Mortal Market chimes, Yellow Springs, and Chained Abyssal Peak).
 
 ## Technical workstreams that cut across phases
 

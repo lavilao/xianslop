@@ -133,7 +133,7 @@ Do not assume the altar is the only meaningful location or that the region needs
 
 ## Mythical and spiritual bestiary
 
-A living mythical bestiary is a core part of the desired world. The current code includes spirit cranes, astral mantas and Yao-like beast warriors, but there are no implemented living dragons, Fenghuang, phoenixes, Qilin or Four Symbols creatures as a bestiary.
+A living mythical bestiary is a core part of the desired world. The current code includes spirit cranes (including a distant migrating V-formation), astral mantas, Yao-like beast warriors, continuous Chinese celestial dragons (*Long*), paired auspicious *Fenghuang*, reactive Jade *Qilin*, leaping Spirit Carp (*Jinli*), surfacing *Xuanwu*, an Astral Void *Kun*, and a living *Baihu*, though full emergent ecosystem AI remains future work.
 
 ### Chinese celestial dragons (Long)
 

@@ -1,6 +1,6 @@
 import { groundHeightAt, pathCenterXAtZ } from './worldData';
 
-export type MythicSymbol = 'Qinglong' | 'Fenghuang' | 'Qilin' | 'Jinli' | 'Xuanwu' | 'Kun';
+export type MythicSymbol = 'Qinglong' | 'Fenghuang' | 'Qilin' | 'Jinli' | 'Xuanwu' | 'Kun' | 'Baihu';
 
 export type CreatureDetailTier = 'full' | 'silhouette' | 'dormant';
 
@@ -130,6 +130,20 @@ export const MYTHIC_SIGHTINGS: MythicSighting[] = [
     z: -410,
     observeRadius: 34,
     pulseRadius: 62,
+  },
+  {
+    id: 'sighting-baihu-ridge',
+    symbol: 'Baihu',
+    realmIndex: 2,
+    title: 'White Tiger of the Western Basalt Crest',
+    chineseTitle: '白虎镇西',
+    habitat: 'Western Ridge Overlooking Xuan Battlefield',
+    observation:
+      'An ivory-striped guardian tiger paces silently along the obsidian western rim, watching the rusted swords and chained peak below with unblinking golden eyes.',
+    x: pathCenterXAtZ(-84) - 24,
+    z: -84,
+    observeRadius: 15,
+    pulseRadius: 30,
   },
 ];
 
@@ -299,5 +313,11 @@ export function qilinAnchorPosition(site: 'hermitage' | 'sanctuary'): { x: numbe
   }
   const z = -403.5;
   const x = pathCenterXAtZ(z) + 39.5;
+  return { x, y: groundHeightAt(x, z), z };
+}
+
+export function baihuAnchorPosition(): { x: number; y: number; z: number } {
+  const z = -84;
+  const x = pathCenterXAtZ(z) - 24;
   return { x, y: groundHeightAt(x, z), z };
 }

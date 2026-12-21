@@ -23,6 +23,12 @@ export class XianxiaAudioEngine {
   private droneGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private windFilter: BiquadFilterNode | null = null;
+  private rainGain: GainNode | null = null;
+  private spatialSources: Array<{
+    panner: PannerNode;
+    gain: GainNode;
+    osc?: OscillatorNode;
+  }> = [];
   private muted = false;
   private initialized = false;
   private currentRealm = 0;
@@ -103,6 +109,89 @@ export class XianxiaAudioEngine {
 
       this.windFilter = windFilter;
       this.windGain = windGain;
+
+      // Soft spirit-rain noise bed modulated by regional weather
+      const rainSource = ctx.createBufferSource();
+      rainSource.buffer = noiseBuffer;
+      rainSource.loop = true;
+      const rainFilter = ctx.createBiquadFilter();
+      rainFilter.type = 'highpass';
+      rainFilter.frequency.value = 1400;
+      const rainGain = ctx.createGain();
+      rainGain.gain.value = 0.0;
+      rainSource.connect(rainFilter);
+      rainFilter.connect(rainGain);
+      rainGain.connect(master);
+      rainSource.start();
+      this.rainGain = rainGain;
+
+      // Localized 3D Spatial PannerNode ambient soundscapes across the five realms
+      const spatialSpecs: Array<{
+        x: number;
+        y: number;
+        z: number;
+        kind: 'water' | 'chime' | 'abyss';
+        vol: number;
+        refDist: number;
+        maxDist: number;
+      }> = [
+        // Mortal Riverbend flowing water
+        { x: 28, y: 8, z: 468, kind: 'water', vol: 0.14, refDist: 10, maxDist: 90 },
+        // Spiritual Mountain waterfall roar
+        { x: -16, y: 42, z: 165, kind: 'water', vol: 0.18, refDist: 14, maxDist: 120 },
+        // Mortal Market quiet chime drone
+        { x: -30, y: 4, z: 496, kind: 'chime', vol: 0.04, refDist: 8, maxDist: 55 },
+        // Xuan Yellow Springs hollow current
+        { x: 22, y: 74, z: -140, kind: 'water', vol: 0.15, refDist: 14, maxDist: 110 },
+        // Xuan Chained Abyssal Peak low seal resonance
+        { x: -34, y: 88, z: -222, kind: 'abyss', vol: 0.1, refDist: 12, maxDist: 110 },
+      ];
+
+      for (const spec of spatialSpecs) {
+        if (typeof ctx.createPanner !== 'function') continue;
+        const panner = ctx.createPanner();
+        panner.panningModel = 'HRTF';
+        panner.distanceModel = 'inverse';
+        panner.refDistance = spec.refDist;
+        panner.maxDistance = spec.maxDist;
+        panner.rolloffFactor = 1.25;
+        panner.positionX?.setValueAtTime(spec.x, ctx.currentTime);
+        panner.positionY?.setValueAtTime(spec.y, ctx.currentTime);
+        panner.positionZ?.setValueAtTime(spec.z, ctx.currentTime);
+
+        const g = ctx.createGain();
+        g.gain.value = spec.vol;
+
+        if (spec.kind === 'water') {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuffer;
+          src.loop = true;
+          const flt = ctx.createBiquadFilter();
+          flt.type = 'bandpass';
+          flt.frequency.value = spec.z < 0 ? 220 : 520;
+          flt.Q.value = 0.9;
+          src.connect(flt);
+          flt.connect(g);
+          g.connect(panner);
+          panner.connect(master);
+          src.start();
+          this.spatialSources.push({ panner, gain: g });
+        } else {
+          const osc = ctx.createOscillator();
+          osc.type = spec.kind === 'abyss' ? 'sawtooth' : 'sine';
+          osc.frequency.value = spec.kind === 'abyss' ? 58 : 392;
+          const flt = ctx.createBiquadFilter();
+          flt.type = 'lowpass';
+          flt.frequency.value = spec.kind === 'abyss' ? 160 : 900;
+          osc.connect(flt);
+          flt.connect(g);
+          g.connect(panner);
+          panner.connect(master);
+          osc.start();
+          this.spatialSources.push({ panner, gain: g, osc });
+        }
+      }
+
       this.initialized = true;
     } catch {
       // Ignore Web Audio failures on restricted headless environments
@@ -136,13 +225,42 @@ export class XianxiaAudioEngine {
     this.droneOscB.frequency.setTargetAtTime(root * 1.5, now, 1.2);
   }
 
-  public updateWind(speed: number, gliding: boolean): void {
+  public updateWind(speed: number, gliding: boolean, envWind = 0.3, rainIntensity = 0): void {
     if (!this.ctx || !this.windFilter || !this.windGain) return;
     const now = this.ctx.currentTime;
-    const targetFreq = 280 + Math.min(18, speed) * 26 + (gliding ? 260 : 0);
-    const targetGain = 0.1 + Math.min(1, speed / 20) * 0.14 + (gliding ? 0.12 : 0);
+    const targetFreq = 260 + Math.min(18, speed) * 24 + envWind * 210 + (gliding ? 260 : 0);
+    const targetGain = 0.08 + envWind * 0.08 + Math.min(1, speed / 20) * 0.14 + (gliding ? 0.12 : 0);
     this.windFilter.frequency.setTargetAtTime(targetFreq, now, 0.15);
     this.windGain.gain.setTargetAtTime(targetGain, now, 0.15);
+    if (this.rainGain) {
+      this.rainGain.gain.setTargetAtTime(Math.max(0, Math.min(0.18, rainIntensity * 0.16)), now, 0.35);
+    }
+  }
+
+  public updateListener(
+    x: number,
+    y: number,
+    z: number,
+    forwardX: number,
+    forwardY: number,
+    forwardZ: number
+  ): void {
+    if (!this.ctx || !this.ctx.listener) return;
+    const now = this.ctx.currentTime;
+    const l = this.ctx.listener;
+    if (l.positionX && l.positionY && l.positionZ) {
+      l.positionX.setValueAtTime(x, now);
+      l.positionY.setValueAtTime(y, now);
+      l.positionZ.setValueAtTime(z, now);
+    }
+    if (l.forwardX && l.forwardY && l.forwardZ) {
+      l.forwardX.setValueAtTime(forwardX, now);
+      l.forwardY.setValueAtTime(forwardY, now);
+      l.forwardZ.setValueAtTime(forwardZ, now);
+      l.upX?.setValueAtTime(0, now);
+      l.upY?.setValueAtTime(1, now);
+      l.upZ?.setValueAtTime(0, now);
+    }
   }
 
   public playFootstep(): void {
@@ -282,6 +400,10 @@ export class XianxiaAudioEngine {
     try {
       this.droneOscA?.stop();
       this.droneOscB?.stop();
+      for (const s of this.spatialSources) {
+        s.osc?.stop();
+      }
+      this.spatialSources = [];
       void this.ctx?.close();
     } catch {
       // ignore

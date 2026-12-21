@@ -2,7 +2,7 @@ import React from 'react';
 import type { DisplayModePreference } from '../game/displayRange';
 import type { HudSnapshot } from '../game/ThreeEngine';
 import { MYTHIC_SIGHTINGS } from '../game/mythicEcology';
-import { ANCIENT_CLUES, REALMS, RELIC_SECRETS } from '../game/worldData';
+import { ANCIENT_CLUES, EXPLORATION_SITES, REALMS, RELIC_SECRETS } from '../game/worldData';
 
 interface StatusModalProps {
   mode: 'paused' | 'gameover' | 'journal';
@@ -38,7 +38,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
           aria-label="Chronicle of the Five Realms"
           className="flex max-h-[84vh] w-full max-w-2xl flex-col border border-[#e6c87a]/55 bg-[#0e141f]/95 p-6 text-[#f4ebd9]"
         >
-          <div className="flex items-center justify-between border-b border-[#e6c87a]/25 pb-4">
+          <div className="flex items-center justify-between gap-4 border-b border-[#e6c87a]/25 pb-4">
             <div>
               <div className="text-xs tracking-[0.24em] text-[#9efbe6] uppercase">
                 Chronicle of Secrets
@@ -50,7 +50,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
             <button
               type="button"
               onClick={onCloseJournal}
-              className="border border-[#e6c87a]/45 px-4 py-1.5 text-xs tracking-[0.18em] text-[#f4ebd9] uppercase hover:border-[#7ef9e0] hover:text-[#7ef9e0]"
+              className="shrink-0 border border-[#e6c87a]/45 px-4 py-1.5 text-xs tracking-[0.18em] text-[#f4ebd9] uppercase hover:border-[#7ef9e0] hover:text-[#7ef9e0]"
             >
               Close
             </button>
@@ -84,28 +84,38 @@ export const StatusModal: React.FC<StatusModalProps> = ({
                       );
                     })}
                   </div>
-                  {realm.index === 0 && (
-                    <div className="mt-3 border-t border-white/10 pt-2.5 space-y-2">
-                      <div className="text-[10px] tracking-[0.2em] text-[#9efbe6]/80 uppercase">
-                        Antiquity Field Notes
+                  {(() => {
+                    const realmClues = ANCIENT_CLUES.filter((c) => c.realmIndex === realm.index);
+                    const foundClues = realmClues.filter((c) => hud.discoveredClueIds.includes(c.id));
+                    if (realmClues.length === 0) return null;
+                    return (
+                      <div className="mt-3 border-t border-white/10 pt-2.5 space-y-2">
+                        <div className="flex items-baseline justify-between text-[10px] tracking-[0.2em] text-[#9efbe6]/80 uppercase">
+                          <span>{realm.index === 0 ? 'Antiquity Field Notes' : 'Field Notes'}</span>
+                          <span className="tabular-nums text-[#cfc4ae]/80">
+                            {foundClues.length}/{realmClues.length}
+                          </span>
+                        </div>
+                        {foundClues.map((clue) => (
+                          <div key={clue.id} className="border-l-2 border-[#7ef9e0]/40 pl-3">
+                            <div className="text-xs font-semibold tracking-wide text-[#d8f7ef]">
+                              {clue.title}
+                            </div>
+                            <div className="font-serif-lore text-sm italic text-[#cfc4ae]">
+                              “{clue.observation}”
+                            </div>
+                          </div>
+                        ))}
+                        {foundClues.length === 0 && (
+                          <div className="font-serif-lore text-xs italic text-[#cfc4ae]/70">
+                            {realm.index === 0
+                              ? 'Explore the valley’s sunken ruins, dry canal arches, and western ridge—or resonate with Spirit Pulse [F] near ancient stone.'
+                              : 'Resonate with Spirit Pulse [F] near side shrines, pavilions, and inscribed tablets within this realm.'}
+                          </div>
+                        )}
                       </div>
-                      {ANCIENT_CLUES.filter((c) => hud.discoveredClueIds.includes(c.id)).map((clue) => (
-                        <div key={clue.id} className="border-l-2 border-[#7ef9e0]/40 pl-3">
-                          <div className="text-xs font-semibold tracking-wide text-[#d8f7ef]">
-                            {clue.title}
-                          </div>
-                          <div className="font-serif-lore text-sm italic text-[#cfc4ae]">
-                            “{clue.observation}”
-                          </div>
-                        </div>
-                      ))}
-                      {ANCIENT_CLUES.every((c) => !hud.discoveredClueIds.includes(c.id)) && (
-                        <div className="font-serif-lore text-xs italic text-[#cfc4ae]/70">
-                          Explore the valley’s sunken ruins, dry canal arches, and western ridge—or resonate with Spirit Pulse [F] near ancient stone.
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -136,6 +146,37 @@ export const StatusModal: React.FC<StatusModalProps> = ({
                     Observe leaping river carp, paired Fenghuang, mountain dragons, and reclusive Qilin along sacred waters—or resonate gently with Spirit Pulse [F].
                   </div>
                 )}
+              </div>
+            </div>
+
+            <div className="border border-white/10 bg-[#131b29]/80 p-4">
+              <div className="flex items-baseline justify-between">
+                <span className="font-display text-sm font-semibold tracking-wider text-[#ffe39c]">
+                  Five-Realms Atlas · 五界舆图
+                </span>
+                <span className="text-xs text-[#9efbe6] tabular-nums">
+                  {EXPLORATION_SITES.length} sites
+                </span>
+              </div>
+              <div className="mt-3 space-y-3">
+                {REALMS.map((realm) => {
+                  const sites = EXPLORATION_SITES.filter((site) => site.realmIndex === realm.index);
+                  if (sites.length === 0) return null;
+                  return (
+                    <div key={`atlas-${realm.id}`} className="border-l-2 border-[#e6c87a]/30 pl-3">
+                      <div className="text-[11px] font-semibold tracking-wider text-[#fdf4e3]">
+                        {realm.name} · {realm.chineseTitle}
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#cfc4ae]">
+                        {sites.map((site) => (
+                          <span key={site.id} className="whitespace-nowrap">
+                            · {site.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>
