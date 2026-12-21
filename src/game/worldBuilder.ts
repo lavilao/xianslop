@@ -276,7 +276,12 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const vaultZ = 336;
   const vaultAnchorX = pathCenterXAtZ(vaultZ) - 44;
   const vaultCenterX = vaultAnchorX - 11.2;
-  const vaultFloorY = groundHeightAt(vaultAnchorX, vaultZ) - 0.15;
+  const vaultFloorY = groundHeightAt(vaultAnchorX, vaultZ) - 0.25;
+
+  const eastTerraceSite = EXPLORATION_SITES.find((s) => s.id === 'mortal-east-terraces');
+  const eastTerraceY = eastTerraceSite ? groundHeightAt(eastTerraceSite.x, eastTerraceSite.z) : 0;
+  const westPassSite = EXPLORATION_SITES.find((s) => s.id === 'mortal-west-pass');
+  const westPassY = westPassSite ? groundHeightAt(westPassSite.x, westPassSite.z) : 0;
 
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
@@ -285,14 +290,33 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const vxWorld = vx + cx * 0.15;
     let y = groundHeightAt(vxWorld, vz);
 
-    // Flatten the hillside beneath the enterable Jiuhuan Chao vault sanctuary
+    // Flatten a generous basin beneath the enterable Jiuhuan Chao vault sanctuary (zero grass peeking inside walls)
     const dvx = Math.abs(vxWorld - vaultCenterX);
     const dvz = Math.abs(vz - vaultZ);
-    if (dvx < 11.5 && dvz < 9.5) {
-      const blendX = Math.min(1, Math.max(0, (dvx - 8.2) / 3.3));
-      const blendZ = Math.min(1, Math.max(0, (dvz - 6.2) / 3.3));
+    if (dvx < 13.8 && dvz < 11.5) {
+      const blendX = Math.min(1, Math.max(0, (dvx - 9.8) / 4.0));
+      const blendZ = Math.min(1, Math.max(0, (dvz - 7.8) / 3.7));
       const blend = Math.max(blendX, blendZ);
-      y = vaultFloorY * (1 - blend) + y * blend;
+      const s = blend * blend * (3 - 2 * blend);
+      y = vaultFloorY * (1 - s) + y * s;
+    }
+
+    // Subtle level rock plateau beneath Cloud-Step Rice Hamlets & Jiuhuan Chao Watchtower
+    if (eastTerraceSite) {
+      const dEast = Math.hypot(vxWorld - eastTerraceSite.x, vz - eastTerraceSite.z);
+      if (dEast < 24) {
+        const t = Math.min(1, Math.max(0, (dEast - 14.5) / 9.5));
+        const s = t * t * (3 - 2 * t);
+        y = eastTerraceY * (1 - s) + y * s;
+      }
+    }
+    if (westPassSite) {
+      const dWest = Math.hypot(vxWorld - westPassSite.x, vz - westPassSite.z);
+      if (dWest < 20) {
+        const t = Math.min(1, Math.max(0, (dWest - 11.5) / 8.5));
+        const s = t * t * (3 - 2 * t);
+        y = westPassY * (1 - s) + y * s;
+      }
     }
 
     const rIdx = getRealmIndexAtZ(vz);

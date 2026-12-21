@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { evaluateAtmosphere } from './atmosphere';
 import { XianxiaAudioEngine } from './audio';
+import { resolveFootstepSurface } from './musicTheory';
 import {
   clearSavedProgress,
   loadProgressFromStorage,
@@ -26,6 +27,7 @@ import { createWeatherParticles } from './weatherParticles';
 import { buildFiveRealmsWorld } from './worldBuilder';
 import {
   REALMS,
+  SPIRIT_UPDRAFTS,
   findNearestUndiscoveredRelic,
   getRealmBlendAtZ,
   getRealmIndexAtZ,
@@ -812,7 +814,7 @@ export class ThreeEngine {
     for (let i = 0; i < events.length; i++) {
       const ev = events[i];
       if (ev.type === 'jump' || ev.type === 'cloudStep') {
-        this.audio.playJump();
+        this.audio.playJump(ev.type === 'cloudStep');
         this.soulStream.spawnBurst(
           this.sim.x,
           this.sim.y,
@@ -821,7 +823,7 @@ export class ThreeEngine {
           ev.type === 'cloudStep' ? 12 : 8
         );
       } else if (ev.type === 'land') {
-        this.audio.playFootstep();
+        this.audio.playFootstep(resolveFootstepSurface(this.sim.realmIndex, this.sim.x, this.sim.z));
         this.soulStream.spawnBurst(this.sim.x, this.sim.y, this.sim.z, 0xd9c298, 6);
       } else if (ev.type === 'dash') {
         this.audio.playDash();
@@ -890,19 +892,29 @@ export class ThreeEngine {
     // Evaluate dynamic atmosphere, weather & wind cycle
     const atmo = evaluateAtmosphere(this.elapsed, this.sim.realmIndex);
 
-    // Stride-synced footsteps
+    // Stride-synced terrain-matched footsteps
     if (this.sim.phase === 'playing' && this.sim.strideDistance - this.sim.lastStepStride > 2.6) {
       this.sim.lastStepStride = this.sim.strideDistance;
-      this.audio.playFootstep();
+      this.audio.playFootstep(resolveFootstepSurface(this.sim.realmIndex, this.sim.x, this.sim.z));
     }
 
-    // Wind & spirit-rain audio modulation
+    // Wind, spirit-rain & adaptive pentatonic music scheduler
     if (this.sim.phase === 'playing') {
+      let inUpdraft = false;
+      for (let u = 0; u < SPIRIT_UPDRAFTS.length; u++) {
+        const up = SPIRIT_UPDRAFTS[u];
+        if (Math.hypot(this.sim.x - up.x, this.sim.z - up.z) < up.radius + 1.5) {
+          inUpdraft = true;
+          break;
+        }
+      }
       this.audio.updateWind(
         Math.hypot(this.sim.vx, this.sim.vz),
         this.sim.gliding,
         atmo.windStrength,
-        atmo.rainGain
+        atmo.rainGain,
+        dt,
+        inUpdraft
       );
     }
 

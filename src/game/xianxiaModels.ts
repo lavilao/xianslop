@@ -209,23 +209,28 @@ export function buildGnarledTreeGeos(
     8
   );
 
-  // Primary sweeping limbs
+  // Sweeping painterly ink-wash limbs (4 asymmetrical boughs)
   const b1 = [
-    new THREE.Vector3(lean * 0.55, 2.5, -0.2),
-    new THREE.Vector3(lean * 1.55, 3.3, 0.55),
-    new THREE.Vector3(lean * 2.45, 3.7, 0.85),
+    new THREE.Vector3(lean * 0.52, 2.4, -0.18),
+    new THREE.Vector3(lean * 1.65, 3.25, 0.55),
+    new THREE.Vector3(lean * 2.65, 3.55, 0.85),
   ];
   const b2 = [
-    new THREE.Vector3(lean * 0.4, 3.2, 0.0),
-    new THREE.Vector3(-lean * 0.85, 3.9, -0.7),
-    new THREE.Vector3(-lean * 1.75, 4.2, -1.1),
+    new THREE.Vector3(lean * 0.4, 3.15, 0.0),
+    new THREE.Vector3(-lean * 0.95, 3.85, -0.72),
+    new THREE.Vector3(-lean * 1.95, 4.05, -1.15),
   ];
   const b3 = [
     new THREE.Vector3(lean * 0.45, 3.9, 0.08),
-    new THREE.Vector3(lean * 0.15, 4.6, 1.15),
-    new THREE.Vector3(-lean * 0.2, 4.95, 1.75),
+    new THREE.Vector3(lean * 0.15, 4.55, 1.25),
+    new THREE.Vector3(-lean * 0.35, 4.85, 1.95),
   ];
-  for (const br of [b1, b2, b3]) {
+  const b4 = [
+    new THREE.Vector3(lean * 0.48, 3.65, -0.05),
+    new THREE.Vector3(lean * 1.05, 4.45, -1.1),
+    new THREE.Vector3(lean * 1.55, 4.65, -1.65),
+  ];
+  for (const br of [b1, b2, b3, b4]) {
     tb.addTube(
       br,
       (t) => 0.21 * (1 - t * 0.78),
@@ -234,17 +239,23 @@ export function buildGnarledTreeGeos(
     );
   }
 
-  // Sculpted foliage clouds (rounded layered clusters, ~1.0-1.35 vertical-to-horizontal ratio)
+  // Painterly tiered ink-wash foliage pads (wider, gracefully flattened cloud pads — zero blobby spheres)
   const cb = new OrganicMeshBuilder();
   const clusters = [
-    { p: new THREE.Vector3(lean * 0.55, 5.25, 0.05), rx: 1.55, ry: 1.15, rz: 1.45 },
-    { p: new THREE.Vector3(lean * 2.25, 3.85, 0.85), rx: 1.35, ry: 0.98, rz: 1.25 },
-    { p: new THREE.Vector3(lean * 1.45, 4.45, 0.35), rx: 1.15, ry: 0.92, rz: 1.1 },
-    { p: new THREE.Vector3(-lean * 1.55, 4.35, -1.0), rx: 1.3, ry: 0.95, rz: 1.2 },
-    { p: new THREE.Vector3(-lean * 0.2, 5.05, 1.6), rx: 1.15, ry: 0.88, rz: 1.1 },
+    { p: new THREE.Vector3(lean * 0.55, 5.45, 0.05), rx: 1.55, ry: 0.62, rz: 1.38 },
+    { p: new THREE.Vector3(lean * 0.95, 5.15, 0.45), rx: 1.05, ry: 0.46, rz: 0.98 },
+    { p: new THREE.Vector3(lean * 2.45, 3.72, 0.85), rx: 1.52, ry: 0.56, rz: 1.28 },
+    { p: new THREE.Vector3(lean * 1.85, 4.02, 0.45), rx: 1.02, ry: 0.44, rz: 0.92 },
+    { p: new THREE.Vector3(lean * 1.45, 4.65, 0.25), rx: 1.15, ry: 0.48, rz: 1.05 },
+    { p: new THREE.Vector3(-lean * 1.75, 4.22, -1.05), rx: 1.45, ry: 0.54, rz: 1.22 },
+    { p: new THREE.Vector3(-lean * 1.15, 4.48, -0.62), rx: 0.96, ry: 0.42, rz: 0.88 },
+    { p: new THREE.Vector3(-lean * 0.28, 5.02, 1.72), rx: 1.28, ry: 0.48, rz: 1.14 },
+    { p: new THREE.Vector3(lean * 0.22, 5.25, 1.2), rx: 0.88, ry: 0.38, rz: 0.84 },
+    { p: new THREE.Vector3(lean * 1.45, 4.8, -1.5), rx: 1.26, ry: 0.48, rz: 1.12 },
+    { p: new THREE.Vector3(lean * 0.92, 4.95, -0.95), rx: 0.86, ry: 0.38, rz: 0.8 },
   ];
   clusters.forEach((cl, idx) => {
-    cb.addSculptedBoulder(cl.p, cl.rx, cl.ry, cl.rz, 0.3, leafBotHex, leafTopHex, 2, seed + idx * 2.7);
+    cb.addSculptedBoulder(cl.p, cl.rx, cl.ry, cl.rz, 0.34, leafBotHex, leafTopHex, 2, seed + idx * 2.7);
   });
 
   return { trunkGeo: tb.build(), canopyGeo: cb.build() };
@@ -339,16 +350,16 @@ export function buildTraditionalHouseGroup(
   const g = new THREE.Group();
   g.scale.setScalar(scale);
 
-  // 1. Grounded stepped stone foundation plinth
+  // 1. Deeply grounded stepped stone foundation plinth
   const basePlinth = new THREE.Mesh(sharedGeos.boxGeo, materials.stoneMat);
-  basePlinth.scale.set(6.8, 1.8, 5.6);
-  basePlinth.position.y = -0.35;
+  basePlinth.scale.set(6.9, 3.6, 5.7);
+  basePlinth.position.y = -1.25;
   basePlinth.receiveShadow = true;
   g.add(basePlinth);
 
   const frontStep = new THREE.Mesh(sharedGeos.boxGeo, materials.stoneMat);
-  frontStep.scale.set(2.4, 0.5, 1.3);
-  frontStep.position.set(0, 0.35, 2.75);
+  frontStep.scale.set(2.5, 0.55, 1.4);
+  frontStep.position.set(0, 0.3, 2.8);
   g.add(frontStep);
 
   // 2. Timber wall body + recessed lattice paper screens
@@ -359,21 +370,34 @@ export function buildTraditionalHouseGroup(
   plasterBody.receiveShadow = true;
   g.add(plasterBody);
 
-  // Corner & porch crimson columns
+  // Corner & porch crimson columns with carved stone drum bases (zhuchu)
   for (const px of [-2.85, -1.1, 1.1, 2.85]) {
     for (const pz of [-2.25, 2.25]) {
       if (pz > 0 && Math.abs(px) < 1.5) continue;
+      const drumBase = new THREE.Mesh(sharedGeos.cylGeo, materials.stoneMat);
+      drumBase.scale.set(0.46, 0.32, 0.46);
+      drumBase.position.set(px, 0.68, pz);
+      g.add(drumBase);
+
       const col = new THREE.Mesh(sharedGeos.cylGeo, materials.crimsonMat);
-      col.scale.set(0.28, 3.25, 0.28);
-      col.position.set(px, 2.15, pz);
+      col.scale.set(0.28, 3.1, 0.28);
+      col.position.set(px, 2.22, pz);
       col.castShadow = true;
       g.add(col);
     }
   }
 
+  // Porch low crimson railing balustrade framing both sides of the entry steps
+  for (const sx of [-1, 1]) {
+    const railTop = new THREE.Mesh(sharedGeos.boxGeo, materials.crimsonMat);
+    railTop.scale.set(1.75, 0.14, 0.14);
+    railTop.position.set(sx * 1.98, 1.24, 2.35);
+    g.add(railTop);
+  }
+
   // Horizontal timber tie-beams & bracket frieze
   const beamF = new THREE.Mesh(sharedGeos.boxGeo, materials.crimsonMat);
-  beamF.scale.set(6.1, 0.24, 4.75);
+  beamF.scale.set(6.2, 0.26, 4.85);
   beamF.position.y = 3.58;
   g.add(beamF);
 
@@ -384,7 +408,7 @@ export function buildTraditionalHouseGroup(
     glowPane.position.set(wx, 2.1, 2.12);
     g.add(glowPane);
 
-    // Cross mullions so it reads as lattice paper screen
+    // Cross & sub mullions so it reads as delicate lattice paper screen
     const vBar = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
     vBar.scale.set(0.08, 1.4, 0.18);
     vBar.position.set(wx, 2.1, 2.14);
@@ -394,23 +418,33 @@ export function buildTraditionalHouseGroup(
     hBar.scale.set(1.2, 0.08, 0.18);
     hBar.position.set(wx, 2.1, 2.14);
     g.add(hBar);
+
+    const frameTop = new THREE.Mesh(sharedGeos.boxGeo, materials.crimsonMat);
+    frameTop.scale.set(1.3, 0.1, 0.22);
+    frameTop.position.set(wx, 2.8, 2.15);
+    g.add(frameTop);
   }
 
-  // Open recessed doorway frame + hanging lantern
+  // Open recessed doorway frame + hanging tasseled silk lantern
   const doorGlow = new THREE.Mesh(sharedGeos.boxGeo, materials.warmPaperMat);
   doorGlow.scale.set(1.25, 2.1, 0.14);
   doorGlow.position.set(0, 1.65, 2.1);
   g.add(doorGlow);
 
   const doorLintel = new THREE.Mesh(sharedGeos.boxGeo, materials.crimsonMat);
-  doorLintel.scale.set(1.6, 0.22, 0.28);
+  doorLintel.scale.set(1.68, 0.24, 0.3);
   doorLintel.position.set(0, 2.78, 2.16);
   g.add(doorLintel);
 
   const lantern = new THREE.Mesh(sharedGeos.octGeo, materials.lanternMat);
-  lantern.scale.set(0.28, 0.36, 0.28);
-  lantern.position.set(0, 3.1, 2.55);
+  lantern.scale.set(0.28, 0.38, 0.28);
+  lantern.position.set(0, 3.12, 2.55);
   g.add(lantern);
+
+  const tassel = new THREE.Mesh(sharedGeos.cylGeo, materials.crimsonMat);
+  tassel.scale.set(0.05, 0.28, 0.05);
+  tassel.position.set(0, 2.72, 2.55);
+  g.add(tassel);
 
   // 3. Sculpted Curved Tile Pagoda Roof
   const roof = new THREE.Mesh(sharedGeos.roofGeo, materials.roofMat);

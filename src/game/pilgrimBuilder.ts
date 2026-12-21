@@ -221,6 +221,27 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   hatMesh.castShadow = true;
   bodyGroup.add(hatMesh);
 
+  // Woven concentric bamboo brim rim & golden hairpin finial atop the douli hat
+  const rimRingGeo = new THREE.TorusGeometry(0.665, 0.014, 6, 36);
+  rimRingGeo.rotateX(Math.PI * 0.5);
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0x8f6b36, roughness: 0.85, metalness: 0.12 });
+  const rimRing = new THREE.Mesh(rimRingGeo, rimMat);
+  rimRing.position.y = 1.82;
+  bodyGroup.add(rimRing);
+
+  const midRingGeo = new THREE.TorusGeometry(0.41, 0.01, 6, 28);
+  midRingGeo.rotateX(Math.PI * 0.5);
+  const midRing = new THREE.Mesh(midRingGeo, rimMat);
+  midRing.position.y = 1.94;
+  bodyGroup.add(midRing);
+
+  const finialGeo = new THREE.ConeGeometry(0.055, 0.14, 8);
+  const finialMat = new THREE.MeshStandardMaterial({ color: 0xe8c468, roughness: 0.35, metalness: 0.65 });
+  const finial = new THREE.Mesh(finialGeo, finialMat);
+  finial.position.y = 2.15;
+  bodyGroup.add(finial);
+  disposables.push(rimRingGeo, rimMat, midRingGeo, finialGeo, finialMat);
+
   // Translucent silk Weimao curtain hanging gracefully from hat rim down past shoulders
   const veilGeo = new THREE.CylinderGeometry(0.63, 0.56, 0.42, 22, 1, true);
   const veilMat = new THREE.MeshStandardMaterial({
@@ -238,7 +259,7 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   bodyGroup.add(veilMesh);
   disposables.push(hatGeo, hatMat, veilGeo, veilMat);
 
-  // 6. Waist Spirit Jade Lantern (emits gentle personal glow)
+  // 6. Waist Spirit Jade Lantern + carved jade Yupei pendant disc
   const lanternGeo = new THREE.OctahedronGeometry(0.13, 0);
   const lanternMat = new THREE.MeshStandardMaterial({
     color: 0x9efbe6,
@@ -249,7 +270,12 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
   const lanternMesh = new THREE.Mesh(lanternGeo, lanternMat);
   lanternMesh.position.set(0.35, 1.05, 0.12);
   bodyGroup.add(lanternMesh);
-  disposables.push(lanternGeo, lanternMat);
+
+  const yupeiGeo = new THREE.TorusGeometry(0.085, 0.024, 6, 18);
+  const yupeiMesh = new THREE.Mesh(yupeiGeo, lanternMat);
+  yupeiMesh.position.set(-0.34, 0.92, 0.14);
+  bodyGroup.add(yupeiMesh);
+  disposables.push(lanternGeo, lanternMat, yupeiGeo);
 
   const playerLight = new THREE.PointLight(0x9efbe6, 0.85, 14, 1.8);
   playerLight.position.set(0, 1.6, 0);
@@ -511,7 +537,6 @@ export function createPilgrimRig(textures: ProceduralTextureSet): PilgrimVisualR
     }
     posAttr.needsUpdate = true;
 
-    scarfMat.uniforms.uTime.value = elapsed;
     scarfMat.uniforms.uTime.value = elapsed;
     scarfMat.uniforms.uQiRatio.value = qiRatio;
     scarfMat.uniforms.uActiveFrac.value = activeNodes / MAX_SCARF_NODES;
