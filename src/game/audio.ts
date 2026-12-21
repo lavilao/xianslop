@@ -713,16 +713,35 @@ export class XianxiaAudioEngine {
     this.triggerGuzhengNote(scale[4], now, 0.9, 0.35);
   }
 
-  /** Crystalline Journey-inspired Spirit Pulse echoing through valley acoustics */
-  public playSpiritPulse(): void {
+  /** Crystalline Journey-inspired Spirit Pulse (stronger bloom when charged via Hold-[F]) */
+  public playSpiritPulse(strength = 0): void {
     if (!this.ctx || this.muted) return;
     const scale = REALM_MUSIC_PROFILES[this.currentRealm].scale;
     const idx = 3 + Math.floor(Math.random() * 5);
     const freq = scale[idx];
     const now = this.ctx.currentTime;
-    this.triggerGuzhengNote(freq, now, 2.1, 0.72);
-    this.triggerXiaoNote(freq * 1.0, now + 0.04, 1.6, 0.38);
-    this.triggerBronzeBell(freq * 0.5, now, 2.6, 0.32);
+    const s = Math.max(0, Math.min(1, strength));
+    this.triggerGuzhengNote(freq, now, 2.1 + s * 1.4, 0.72 + s * 0.22);
+    this.triggerXiaoNote(freq * 1.0, now + 0.04, 1.6 + s * 1.8, 0.38 + s * 0.36, 0.96);
+    this.triggerBronzeBell(freq * 0.5, now, 2.6 + s * 2.2, 0.32 + s * 0.42);
+    if (s > 0.35) {
+      this.triggerGuzhengNote(scale[Math.min(scale.length - 1, idx + 2)], now + 0.14, 2.6, 0.6);
+      this.triggerBronzeBell(scale[0] * 1.0, now + 0.08, 4.2, 0.48 * s);
+    }
+  }
+
+  /** Ascending pentatonic chime streak when awakening floating Spirit Lantern ribbons */
+  public playChimeChain(streak: number): void {
+    if (!this.ctx || this.muted) return;
+    const scale = REALM_MUSIC_PROFILES[this.currentRealm].scale;
+    const idx = Math.min(scale.length - 1, 2 + (streak % (scale.length - 2)));
+    const freq = scale[idx];
+    const now = this.ctx.currentTime;
+    this.triggerGuzhengNote(freq, now, 2.2, 0.74);
+    this.triggerBronzeBell(freq * 1.0, now, 3.0, 0.46);
+    if (streak >= 2) {
+      this.triggerXiaoNote(scale[Math.min(scale.length - 1, idx + 1)], now + 0.08, 1.9, 0.42, 0.99);
+    }
   }
 
   /** Ascending pentatonic guzheng cascade + resonant bronze temple bell on relic awakening */

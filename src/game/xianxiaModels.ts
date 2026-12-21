@@ -401,39 +401,89 @@ export function buildTraditionalHouseGroup(
   beamF.position.y = 3.58;
   g.add(beamF);
 
-  // Recessed warm shoji windows divided by dark timber mullions (left & right front bays)
+  // Recessed warm shoji windows divided by full dark timber frame & 3x3 lattice mullions
   for (const wx of [-1.95, 1.95]) {
     const glowPane = new THREE.Mesh(sharedGeos.boxGeo, materials.warmPaperMat);
-    glowPane.scale.set(1.15, 1.35, 0.14);
-    glowPane.position.set(wx, 2.1, 2.12);
+    glowPane.scale.set(1.12, 1.32, 0.12);
+    glowPane.position.set(wx, 2.1, 2.11);
     g.add(glowPane);
 
-    // Cross & sub mullions so it reads as delicate lattice paper screen
-    const vBar = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
-    vBar.scale.set(0.08, 1.4, 0.18);
-    vBar.position.set(wx, 2.1, 2.14);
-    g.add(vBar);
+    // Outer perimeter frame
+    for (const fx of [-0.58, 0.58]) {
+      const sideF = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
+      sideF.scale.set(0.09, 1.42, 0.18);
+      sideF.position.set(wx + fx, 2.1, 2.15);
+      g.add(sideF);
+    }
+    const sill = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
+    sill.scale.set(1.3, 0.11, 0.24);
+    sill.position.set(wx, 1.4, 2.18);
+    g.add(sill);
 
-    const hBar = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
-    hBar.scale.set(1.2, 0.08, 0.18);
-    hBar.position.set(wx, 2.1, 2.14);
-    g.add(hBar);
+    // Delicate 3x3 lattice bars
+    for (const ox of [-0.2, 0.2]) {
+      const vBar = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
+      vBar.scale.set(0.055, 1.34, 0.16);
+      vBar.position.set(wx + ox, 2.1, 2.15);
+      g.add(vBar);
+    }
+    for (const oy of [-0.24, 0.24]) {
+      const hBar = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
+      hBar.scale.set(1.16, 0.055, 0.16);
+      hBar.position.set(wx, 2.1 + oy, 2.15);
+      g.add(hBar);
+    }
 
     const frameTop = new THREE.Mesh(sharedGeos.boxGeo, materials.crimsonMat);
-    frameTop.scale.set(1.3, 0.1, 0.22);
-    frameTop.position.set(wx, 2.8, 2.15);
+    frameTop.scale.set(1.34, 0.12, 0.24);
+    frameTop.position.set(wx, 2.8, 2.18);
     g.add(frameTop);
   }
 
-  // Open recessed doorway frame + hanging tasseled silk lantern
-  const doorGlow = new THREE.Mesh(sharedGeos.boxGeo, materials.warmPaperMat);
-  doorGlow.scale.set(1.25, 2.1, 0.14);
-  doorGlow.position.set(0, 1.65, 2.1);
-  g.add(doorGlow);
+  // Carved dark-timber double doorway with bronze knockers, transom lattice & hanging silk lantern
+  const doorBack = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
+  doorBack.scale.set(1.28, 1.88, 0.16);
+  doorBack.position.set(0, 1.48, 2.09);
+  g.add(doorBack);
+
+  for (const sx of [-0.31, 0.31]) {
+    const leaf = new THREE.Mesh(sharedGeos.boxGeo, materials.crimsonMat);
+    leaf.scale.set(0.56, 1.78, 0.14);
+    leaf.position.set(sx, 1.48, 2.14);
+    g.add(leaf);
+    // Bronze ring knocker
+    const knocker = new THREE.Mesh(sharedGeos.octGeo, materials.lanternMat);
+    knocker.scale.set(0.075, 0.075, 0.05);
+    knocker.position.set(sx * 0.42, 1.56, 2.23);
+    g.add(knocker);
+  }
+  const centerSeam = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
+  centerSeam.scale.set(0.06, 1.86, 0.2);
+  centerSeam.position.set(0, 1.48, 2.15);
+  g.add(centerSeam);
+
+  for (const jx of [-0.68, 0.68]) {
+    const jamb = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
+    jamb.scale.set(0.14, 2.22, 0.26);
+    jamb.position.set(jx, 1.66, 2.17);
+    g.add(jamb);
+  }
+
+  // Warm glowing transom lattice window above the double doors
+  const transomGlow = new THREE.Mesh(sharedGeos.boxGeo, materials.warmPaperMat);
+  transomGlow.scale.set(1.22, 0.32, 0.12);
+  transomGlow.position.set(0, 2.58, 2.12);
+  g.add(transomGlow);
+  for (let tx = -0.4; tx <= 0.4; tx += 0.2) {
+    const bar = new THREE.Mesh(sharedGeos.boxGeo, materials.woodMat);
+    bar.scale.set(0.04, 0.34, 0.16);
+    bar.position.set(tx, 2.58, 2.15);
+    g.add(bar);
+  }
 
   const doorLintel = new THREE.Mesh(sharedGeos.boxGeo, materials.crimsonMat);
-  doorLintel.scale.set(1.68, 0.24, 0.3);
-  doorLintel.position.set(0, 2.78, 2.16);
+  doorLintel.scale.set(1.74, 0.22, 0.32);
+  doorLintel.position.set(0, 2.82, 2.2);
   g.add(doorLintel);
 
   const lantern = new THREE.Mesh(sharedGeos.octGeo, materials.lanternMat);

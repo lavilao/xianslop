@@ -702,7 +702,29 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const gz = 554 - (i / grassCount) * 820; // Mortal -> Spiritual -> Xuan
     const side = i % 2 === 0 ? -1 : 1;
     const dist = 4.2 + ((i * 43) % 190) / 10;
-    const gx = pathCenterXAtZ(gz) + side * dist;
+    const cxGrass = pathCenterXAtZ(gz);
+    const gx = cxGrass + side * dist;
+    // Keep market stalls, Shendaoist shrine plinth, and village house foundations free of tall grass blades
+    const inMarket = gz > 482 && gz < 512 && gx < cxGrass - 14 && gx > cxGrass - 44;
+    const nearShrine = Math.hypot(gx - (pathCenterXAtZ(527) - 6.6), gz - 527) < 4.5;
+    let inHouse = false;
+    for (let hi = 0; hi < villageLayout.length; hi++) {
+      const vh = villageLayout[hi];
+      const hx = vh.x + pathCenterXAtZ(vh.z) * 0.45;
+      if (Math.abs(gx - hx) < 4.8 * vh.s && Math.abs(gz - vh.z) < 4.2 * vh.s) {
+        inHouse = true;
+        break;
+      }
+    }
+    if (inMarket || nearShrine || inHouse) {
+      gDummy.position.set(gx, -500, gz);
+      gDummy.scale.setScalar(0.001);
+      gDummy.updateMatrix();
+      grassInst.setMatrixAt(i, gDummy.matrix);
+      gColor.setHex(0x968252);
+      grassInst.setColorAt(i, gColor);
+      continue;
+    }
     const gy = groundHeightAt(gx, gz);
     gDummy.position.set(gx, gy - 0.08, gz);
     gDummy.rotation.set(0, (i * 1.7) % (Math.PI * 2), 0);
@@ -730,18 +752,28 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const boulderGeo = boulderBuilder.build();
   const boulderCount = 240;
   const boulderInst = new THREE.InstancedMesh(boulderGeo, organicVertexMat, boulderCount);
+  const dCx158 = pathCenterXAtZ(158) - 5.2;
+  const dCx82 = pathCenterXAtZ(82) + 6.4;
+  const sCx527 = pathCenterXAtZ(527) - 6.6;
   for (let i = 0; i < boulderCount; i++) {
     const bz = 550 - (i / boulderCount) * 1360;
     const rIdx = getRealmIndexAtZ(bz);
-    if (rIdx === 3) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const cxBoulder = pathCenterXAtZ(bz);
+    const bx = cxBoulder + side * (6.2 + ((i * 37) % 16));
+    const blocked =
+      rIdx === 3 ||
+      Math.hypot(bx - dCx158, bz - 158) < 8.5 ||
+      Math.hypot(bx - dCx82, bz - 82) < 8.0 ||
+      Math.hypot(bx - sCx527, bz - 527) < 6.5 ||
+      (bz > 475 && bz < 518 && bx < cxBoulder - 12 && bx > cxBoulder - 44);
+    if (blocked) {
       gDummy.position.set(0, -500, bz);
       gDummy.scale.setScalar(0.001);
       gDummy.updateMatrix();
       boulderInst.setMatrixAt(i, gDummy.matrix);
       continue;
     }
-    const side = i % 2 === 0 ? -1 : 1;
-    const bx = pathCenterXAtZ(bz) + side * (6.2 + ((i * 37) % 16));
     const by = groundHeightAt(bx, bz);
     gDummy.position.set(bx, by - 0.15, bz);
     gDummy.rotation.set(0, (i * 2.3) % (Math.PI * 2), 0);
@@ -755,29 +787,94 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   group.add(boulderInst);
   disposables.push(boulderGeo);
 
-  // Sculpted Stone Lanterns flanking the Mortal Village path
+  // Carved Octagonal Stone Shidenglong Lanterns flanking the Mortal Village path
+  const stoneLanternMat = new THREE.MeshStandardMaterial({
+    color: 0x8f8a80,
+    roughness: 0.9,
+    metalness: 0.04,
+    envMapIntensity: 0.15,
+  });
+  const stoneLanternDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x57524c,
+    roughness: 0.94,
+    metalness: 0.02,
+    envMapIntensity: 0.1,
+  });
+  const lanternCoreAmberMat = new THREE.MeshStandardMaterial({
+    color: 0xffdf9a,
+    emissive: new THREE.Color(0xffb648),
+    emissiveIntensity: 0.95,
+    roughness: 0.4,
+    metalness: 0.0,
+  });
+  disposables.push(stoneLanternMat, stoneLanternDarkMat, lanternCoreAmberMat);
+
+  const lBaseGeo = new THREE.CylinderGeometry(0.36, 0.48, 0.24, 6);
+  const lStepGeo = new THREE.CylinderGeometry(0.26, 0.34, 0.16, 6);
+  const lShaftGeo = new THREE.CylinderGeometry(0.11, 0.15, 1.18, 6);
+  const lTrayGeo = new THREE.CylinderGeometry(0.38, 0.16, 0.2, 6);
+  const lPostGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.46, 5);
+  const lCoreGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.38, 6);
+  const lRoofLowGeo = new THREE.CylinderGeometry(0.18, 0.56, 0.22, 6);
+  const lRoofTipGeo = new THREE.ConeGeometry(0.14, 0.22, 6);
+  disposables.push(
+    lBaseGeo,
+    lStepGeo,
+    lShaftGeo,
+    lTrayGeo,
+    lPostGeo,
+    lCoreGeo,
+    lRoofLowGeo,
+    lRoofTipGeo
+  );
+
   for (let lz = 546; lz >= 370; lz -= 16) {
     for (const side of [-4.2, 4.2]) {
       const lx = pathCenterXAtZ(lz) + side;
       const ly = groundHeightAt(lx, lz);
       const lg = new THREE.Group();
-      lg.position.set(lx, ly - 0.1, lz);
-      const lb = new OrganicMeshBuilder();
-      lb.addSculptedBoulder(new THREE.Vector3(0, 0.22, 0), 0.48, 0.3, 0.48, 0.15, 0x4b4744, 0x7a736b, 1, lz + side, true);
-      lb.addTube([new THREE.Vector3(0, 0.3, 0), new THREE.Vector3(0, 1.85, 0)], (t) => 0.17 - t * 0.04, (_t, _a, out) => out.setHex(0x7c766e), 7);
-      const lGeo = lb.build();
-      disposables.push(lGeo);
-      lg.add(new THREE.Mesh(lGeo, organicVertexMat));
+      lg.position.set(lx, ly - 0.06, lz);
+      lg.rotation.y = (lz + side) * 0.17;
 
-      const lCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), lanternGlowMat);
-      lCore.position.y = 2.05;
-      disposables.push(lCore.geometry);
+      const base = new THREE.Mesh(lBaseGeo, stoneLanternDarkMat);
+      base.position.y = 0.12;
+      base.castShadow = true;
+      base.receiveShadow = true;
+      lg.add(base);
+
+      const step = new THREE.Mesh(lStepGeo, stoneLanternMat);
+      step.position.y = 0.32;
+      lg.add(step);
+
+      const shaft = new THREE.Mesh(lShaftGeo, stoneLanternMat);
+      shaft.position.y = 0.96;
+      shaft.castShadow = true;
+      lg.add(shaft);
+
+      const tray = new THREE.Mesh(lTrayGeo, stoneLanternDarkMat);
+      tray.position.y = 1.62;
+      lg.add(tray);
+
+      const lCore = new THREE.Mesh(lCoreGeo, lanternCoreAmberMat);
+      lCore.position.y = 1.92;
       lg.add(lCore);
 
-      const lCap = new THREE.Mesh(sweptRoofGeo, organicVertexMat);
-      lCap.scale.set(0.18, 0.28, 0.18);
-      lCap.position.y = 2.25;
-      lg.add(lCap);
+      for (let pi = 0; pi < 4; pi++) {
+        const ang = (pi * Math.PI) / 2 + Math.PI / 4;
+        const post = new THREE.Mesh(lPostGeo, stoneLanternDarkMat);
+        post.position.set(Math.cos(ang) * 0.24, 1.92, Math.sin(ang) * 0.24);
+        lg.add(post);
+      }
+
+      const roofLow = new THREE.Mesh(lRoofLowGeo, stoneLanternDarkMat);
+      roofLow.position.y = 2.24;
+      roofLow.castShadow = true;
+      lg.add(roofLow);
+
+      const roofTip = new THREE.Mesh(lRoofTipGeo, stoneLanternMat);
+      roofTip.position.y = 2.45;
+      lg.add(roofTip);
+
       group.add(lg);
     }
   }
@@ -1040,10 +1137,71 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       sectBase.add(pillar);
     }
   }
-  const sectSanctuary = new THREE.Mesh(boxGeo, warmPaperMat);
-  sectSanctuary.scale.set(4.8, 3.4, 4.8);
-  sectSanctuary.position.y = 2.8;
-  sectBase.add(sectSanctuary);
+  // Open-air Jade Sect courtyard interior: circular meditation dais, dark carved back screen, bronze ding tripod & hanging lanterns
+  const sectDais = new THREE.Mesh(cylGeo, jadeMat);
+  sectDais.scale.set(2.35, 0.24, 2.35);
+  sectDais.position.y = 0.85;
+  sectBase.add(sectDais);
+  const sectDaisRim = new THREE.Mesh(new THREE.TorusGeometry(2.38, 0.06, 6, 32), goldGlowMat);
+  sectDaisRim.rotation.x = Math.PI * 0.5;
+  sectDaisRim.position.y = 0.96;
+  disposables.push(sectDaisRim.geometry);
+  sectBase.add(sectDaisRim);
+
+  // Carved dark-timber back lattice screen framing the open pavilion
+  const screenBack = new THREE.Mesh(boxGeo, stoneLanternDarkMat);
+  screenBack.scale.set(4.8, 2.8, 0.22);
+  screenBack.position.set(0, 2.35, -3.35);
+  sectBase.add(screenBack);
+  for (let si = -2; si <= 2; si++) {
+    const mullion = new THREE.Mesh(boxGeo, bronzeMat);
+    mullion.scale.set(0.1, 2.6, 0.28);
+    mullion.position.set(si * 0.96, 2.35, -3.33);
+    sectBase.add(mullion);
+  }
+  const screenCross = new THREE.Mesh(boxGeo, bronzeMat);
+  screenCross.scale.set(4.9, 0.14, 0.3);
+  screenCross.position.set(0, 2.85, -3.33);
+  sectBase.add(screenCross);
+
+  // Central three-legged bronze Ding incense cauldron with warm ember core
+  const dingBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.52, 0.58, 12), bronzeMat);
+  dingBowl.position.y = 1.68;
+  disposables.push(dingBowl.geometry);
+  sectBase.add(dingBowl);
+  const dingRim = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.065, 6, 20), goldGlowMat);
+  dingRim.rotation.x = Math.PI * 0.5;
+  dingRim.position.y = 1.98;
+  disposables.push(dingRim.geometry);
+  sectBase.add(dingRim);
+  const dingEmber = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), lanternCoreAmberMat);
+  dingEmber.scale.set(1, 0.45, 1);
+  dingEmber.position.y = 1.98;
+  disposables.push(dingEmber.geometry);
+  sectBase.add(dingEmber);
+  for (let li = 0; li < 3; li++) {
+    const la = (li * Math.PI * 2) / 3;
+    const leg = new THREE.Mesh(cylGeo, bronzeMat);
+    leg.scale.set(0.1, 0.72, 0.1);
+    leg.position.set(Math.cos(la) * 0.42, 1.32, Math.sin(la) * 0.42);
+    sectBase.add(leg);
+  }
+
+  // Two hanging crimson silk lanterns under the front eaves
+  for (const lx of [-2.4, 2.4]) {
+    const cord = new THREE.Mesh(cylGeo, bronzeMat);
+    cord.scale.set(0.03, 0.9, 0.03);
+    cord.position.set(lx, 5.15, 3.2);
+    sectBase.add(cord);
+    const orb = new THREE.Mesh(octGeo, lanternCoreAmberMat);
+    orb.scale.set(0.32, 0.44, 0.32);
+    orb.position.set(lx, 4.55, 3.2);
+    sectBase.add(orb);
+    const tas = new THREE.Mesh(cylGeo, crimsonLacquerMat);
+    tas.scale.set(0.06, 0.36, 0.06);
+    tas.position.set(lx, 3.98, 3.2);
+    sectBase.add(tas);
+  }
 
   const sectRoof1 = new THREE.Mesh(sectRoofGeo, organicVertexMat);
   sectRoof1.scale.set(1.75, 1.35, 1.75);
@@ -1156,7 +1314,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
 
   // Soft Drifting Valley Mist across Spiritual Bamboo Chasm & Xuan Yellow Springs
   for (const mSpec of [
-    { x: pathCenterXAtZ(165) + 12, y: groundHeightAt(pathCenterXAtZ(165), 165) + 2.2, z: 165, w: 72, d: 95, col: 0xdff5ec, op: 0.22 },
+    { x: pathCenterXAtZ(165) + 34, y: groundHeightAt(pathCenterXAtZ(165) + 34, 165) + 1.8, z: 165, w: 38, d: 86, col: 0xdff5ec, op: 0.16 },
     { x: pathCenterXAtZ(-140) + 14, y: groundHeightAt(pathCenterXAtZ(-140), -140) - 3.6, z: -140, w: 74, d: 180, col: 0x7291b8, op: 0.24 },
   ]) {
     const mMat = createDriftingMistMaterial(mSpec.col, mSpec.op, 0.05);
@@ -2186,7 +2344,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     civilizations.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, windStrength);
     outerContinent.update(dt, elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, playerDashing);
     worldEventsSys.update(elapsed, brightnessScale, playerX, playerZ, civilizations.sealedChainMeshes);
-    livingWorld.update(elapsed, brightnessScale);
+    livingWorld.update(elapsed, brightnessScale, playerX, playerZ, pulseWaveTimer);
     mythicSky.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, playerDashing);
 
     for (let i = 0; i < godRayMats.length; i++) {

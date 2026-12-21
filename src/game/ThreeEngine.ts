@@ -25,6 +25,7 @@ import { createSoulStreamSystem } from './soulStream';
 import { createProceduralTextures } from './textures';
 import { createWeatherParticles } from './weatherParticles';
 import { buildFiveRealmsWorld } from './worldBuilder';
+import { buildWorldInteractions } from './worldInteractions';
 import {
   REALMS,
   SPIRIT_UPDRAFTS,
@@ -105,6 +106,7 @@ export class ThreeEngine {
   private skyRig: ReturnType<typeof createSkyAndCloudSea>;
   private soulStream: ReturnType<typeof createSoulStreamSystem>;
   private worldRig: ReturnType<typeof buildFiveRealmsWorld>;
+  private worldInteractions: ReturnType<typeof buildWorldInteractions>;
   private weatherParticles: ReturnType<typeof createWeatherParticles>;
   private pilgrimRig: ReturnType<typeof createPilgrimRig>;
   private sunLight: THREE.DirectionalLight;
@@ -116,6 +118,7 @@ export class ThreeEngine {
   private jumpJustPressed = false;
   private dashJustPressed = false;
   private pulseJustPressed = false;
+  private pulseChargeReleased = false;
 
   private cameraYaw = 0;
   private cameraPitch = 0.24;
@@ -294,6 +297,9 @@ export class ThreeEngine {
 
     this.worldRig = buildFiveRealmsWorld(this.textures);
     this.scene.add(this.worldRig.group);
+
+    this.worldInteractions = buildWorldInteractions();
+    this.scene.add(this.worldInteractions.group);
 
     this.soulStream = createSoulStreamSystem();
     this.scene.add(this.soulStream.group);
@@ -490,13 +496,21 @@ export class ThreeEngine {
     if (!this.keysHeld.has(code)) {
       if (code === 'Space') this.jumpJustPressed = true;
       if (code === 'ShiftLeft' || code === 'ShiftRight') this.dashJustPressed = true;
-      if (code === 'KeyF' || code === 'KeyE') this.pulseJustPressed = true;
+      // Hold [F]/[E] charges the Great Resonance Call; releasing quickly triggers a normal pulse
     }
     this.keysHeld.add(code);
   };
 
   private onKeyUp = (e: KeyboardEvent) => {
-    this.keysHeld.delete(e.code);
+    const code = e.code;
+    if (this.sim.phase === 'playing' && (code === 'KeyF' || code === 'KeyE') && this.keysHeld.has(code)) {
+      if (this.sim.pulseCharge >= 0.25) {
+        this.pulseChargeReleased = true;
+      } else {
+        this.pulseJustPressed = true;
+      }
+    }
+    this.keysHeld.delete(code);
   };
 
   private onWindowBlur = () => {
@@ -802,11 +816,14 @@ export class ThreeEngine {
       jumpJustPressed: this.jumpJustPressed,
       dashJustPressed: this.dashJustPressed,
       pulseJustPressed: this.pulseJustPressed,
+      pulseHeld: this.keysHeld.has('KeyF') || this.keysHeld.has('KeyE'),
+      pulseChargeReleased: this.pulseChargeReleased,
       cameraYaw: this.cameraYaw,
     };
     this.jumpJustPressed = false;
     this.dashJustPressed = false;
     this.pulseJustPressed = false;
+    this.pulseChargeReleased = false;
 
     const events = stepSimulation(this.sim, input, dt);
 
@@ -830,8 +847,18 @@ export class ThreeEngine {
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 0.8, this.sim.z, 0x7ef9e0, 14);
         this.trauma = Math.min(1, this.trauma + 0.22);
       } else if (ev.type === 'pulse') {
-        this.audio.playSpiritPulse();
-        this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0x9efbe6);
+        const strength = this.sim.lastPulseStrength;
+        this.audio.playSpiritPulse(strength);
+        this.soulStream.triggerPulseWave(
+          this.sim.x,
+          this.sim.y,
+          this.sim.z,
+          strength > 0.25 ? 0xffe49e : 0x9efbe6
+        );
+        if (strength > 0.25) {
+          this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.4, this.sim.z, 0xffe49e, 20);
+          this.trauma = Math.min(1, this.trauma + 0.14 * strength);
+        }
         const nearestRelic = findNearestUndiscoveredRelic(
           this.sim.x,
           this.sim.z,
@@ -892,10 +919,13 @@ export class ThreeEngine {
     // Evaluate dynamic atmosphere, weather & wind cycle
     const atmo = evaluateAtmosphere(this.elapsed, this.sim.realmIndex);
 
-    // Stride-synced terrain-matched footsteps
+    // Stride-synced terrain-matched footsteps & subtle dust/water spray puffs
     if (this.sim.phase === 'playing' && this.sim.strideDistance - this.sim.lastStepStride > 2.6) {
       this.sim.lastStepStride = this.sim.strideDistance;
-      this.audio.playFootstep(resolveFootstepSurface(this.sim.realmIndex, this.sim.x, this.sim.z));
+      const surface = resolveFootstepSurface(this.sim.realmIndex, this.sim.x, this.sim.z);
+      this.audio.playFootstep(surface);
+      const puffHex = surface === 'water' ? 0x9efbe6 : surface === 'stone' ? 0xcfd6dc : 0xe2cfa8;
+      this.soulStream.spawnBurst(this.sim.x, this.sim.y + 0.08, this.sim.z, puffHex, 3);
     }
 
     // Wind, spirit-rain & adaptive pentatonic music scheduler
@@ -937,8 +967,39 @@ export class ThreeEngine {
       this.sim.realmIndex,
       this.sim.cultivationStageIndex,
       floorBelow,
+      this.rangeProfile.shaderBrightness,
+      this.sim.pulseWaveTimer,
+      this.sim.pulseCharge,
+      this.sim.dashTimer > 0
+    );
+
+    // Floating Spirit Lantern Chimes -> Qi refill, buoyant uplift & ascending pentatonic streak
+    const chimeRes = this.worldInteractions.update(
+      dt,
+      this.elapsed,
+      this.sim.x,
+      this.sim.y,
+      this.sim.z,
+      this.sim.pulseWaveTimer,
+      this.sim.lastPulseStrength,
       this.rangeProfile.shaderBrightness
     );
+    if (chimeRes.awakenedCount > 0) {
+      this.sim.chimeStreak += chimeRes.awakenedCount;
+      this.sim.chimeStreakTimer = 5.5;
+      this.sim.qi = Math.min(this.sim.maxQi, this.sim.qi + 26 * chimeRes.awakenedCount);
+      this.audio.playChimeChain(this.sim.chimeStreak);
+      this.soulStream.spawnBurst(
+        chimeRes.lastPos.x,
+        chimeRes.lastPos.y,
+        chimeRes.lastPos.z,
+        0xffe49e,
+        18
+      );
+      if (chimeRes.upliftTriggered && !this.sim.grounded) {
+        this.sim.vy = Math.max(this.sim.vy, 9.2);
+      }
+    }
 
     // Update World, Living Inhabitants, Weather & Soul Stream particles
     this.worldRig.update(
@@ -1205,6 +1266,7 @@ export class ThreeEngine {
     this.skyRig.dispose();
     this.soulStream.dispose();
     this.weatherParticles.dispose();
+    this.worldInteractions.dispose();
     this.worldRig.dispose();
     this.pilgrimRig.dispose();
     this.composer?.dispose();

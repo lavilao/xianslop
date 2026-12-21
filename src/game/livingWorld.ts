@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import {
+  buildArticulatedNpc,
+  createNpcSharedGeos,
+  type ArticulatedNpcRig,
+  type NpcRole,
+} from './npcBuilder';
+import {
   OrganicMeshBuilder,
   applyRimLitOrganicShader,
   applyStratifiedRockShader,
@@ -9,12 +15,18 @@ import { groundHeightAt, pathCenterXAtZ } from './worldData';
 
 export interface LivingWorldRig {
   group: THREE.Group;
-  update: (elapsed: number, brightnessScale: number) => void;
+  update: (
+    elapsed: number,
+    brightnessScale: number,
+    playerX?: number,
+    playerZ?: number,
+    pulseWaveTimer?: number
+  ) => void;
   dispose: () => void;
 }
 
 interface WalkerEntry {
-  mesh: THREE.Group;
+  rig: ArticulatedNpcRig;
   originX: number;
   originZ: number;
   axisX: number;
@@ -67,11 +79,21 @@ export function buildLivingWorld(): LivingWorldRig {
 
   const walkers: WalkerEntry[] = [];
   const duels: DuelEntry[] = [];
-  const preachers: { wheel: THREE.Group; scrolls: THREE.Mesh[]; preacher: THREE.Group; baseY: number }[] = [];
-  const sectDisciples: { group: THREE.Group; sword: THREE.Group; baseY: number; phase: number }[] = [];
+  const preachers: {
+    wheel: THREE.Group;
+    scrolls: THREE.Mesh[];
+    preacherRig: ArticulatedNpcRig;
+    baseY: number;
+    worldX: number;
+    worldZ: number;
+  }[] = [];
+  const sectDisciples: { rig: ArticulatedNpcRig; sword: THREE.Group; baseY: number; phase: number; worldX: number; worldZ: number }[] = [];
+  const reactiveNpcs: { rig: ArticulatedNpcRig; baseYaw: number; worldX: number; worldZ: number }[] = [];
   const spaceTitans: FloatingTitanEntry[] = [];
   const ferryBoats: { group: THREE.Group; zStart: number; zEnd: number; speed: number; phase: number }[] = [];
   const baguaArrays: { outer: THREE.Group; inner: THREE.Group; speed: number }[] = [];
+  const npcGeos = createNpcSharedGeos();
+  disposables.push(npcGeos);
 
   // Shared organic humanoid geometries (Lathe robes + wide sleeves + straw hat)
   const robeLathePts = [
@@ -123,6 +145,9 @@ export function buildLivingWorld(): LivingWorldRig {
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9b391, roughness: 0.85, metalness: 0, envMapIntensity: 0.14 });
   const strawMat = new THREE.MeshStandardMaterial({ color: 0xc9a86a, roughness: 0.94, metalness: 0, envMapIntensity: 0.12, side: THREE.DoubleSide });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3c28, roughness: 0.92, metalness: 0, envMapIntensity: 0.14 });
+  const bootDarkMat = new THREE.MeshStandardMaterial({ color: 0x241d21, roughness: 0.84, metalness: 0.04, envMapIntensity: 0.14 });
+  const underClothMat = new THREE.MeshStandardMaterial({ color: 0xebe0cb, roughness: 0.9, metalness: 0, envMapIntensity: 0.14 });
+  disposables.push(bootDarkMat, underClothMat);
 
   const sectRobeMat = new THREE.MeshStandardMaterial({ color: 0xd9efe8, roughness: 0.86, metalness: 0, envMapIntensity: 0.18 });
   applyRimLitOrganicShader(sectRobeMat, 0x7ef9e0, 0.32);
@@ -274,47 +299,33 @@ export function buildLivingWorld(): LivingWorldRig {
     spiderLilyMat
   );
 
-  // Helper: Organic Draped Xianxia Figure (smooth Lathe robe + wide sleeves + sash + hat/crown)
-  function createFigure(
+  // Helper: Articulated Draped Xianxia NPC Rig
+  function createRig(
+    role: NpcRole,
     robeMat: THREE.Material,
     trimMat: THREE.Material,
-    hasHat: boolean,
-    hatMat: THREE.Material,
-    scale = 1
-  ): THREE.Group {
-    const g = new THREE.Group();
-    g.scale.setScalar(scale);
-
-    const robe = new THREE.Mesh(robeLatheGeo, robeMat);
-    robe.castShadow = true;
-    g.add(robe);
-
-    const sleeves = new THREE.Mesh(sleevesGeo, trimMat);
-    sleeves.castShadow = true;
-    g.add(sleeves);
-
-    const sash = new THREE.Mesh(cylGeo, trimMat);
-    sash.scale.set(0.52, 0.18, 0.52);
-    sash.position.y = 1.02;
-    g.add(sash);
-
-    const head = new THREE.Mesh(sphereGeo, skinMat);
-    head.scale.set(0.34, 0.36, 0.34);
-    head.position.y = 1.62;
-    g.add(head);
-
-    if (hasHat) {
-      const hat = new THREE.Mesh(hatLatheGeo, hatMat);
-      hat.position.y = 1.72;
-      g.add(hat);
-    } else {
-      const topknot = new THREE.Mesh(sphereGeo, hornMat);
-      topknot.scale.set(0.18, 0.22, 0.18);
-      topknot.position.y = 1.84;
-      g.add(topknot);
-    }
-
-    return g;
+    hatMat: THREE.Material | undefined,
+    scale = 1,
+    propType?: 'baskets' | 'broom' | 'scroll' | 'none'
+  ): ArticulatedNpcRig {
+    return buildArticulatedNpc(
+      role,
+      npcGeos,
+      {
+        robeMat,
+        trimMat,
+        underMat: underClothMat,
+        skinMat,
+        hairMat: hornMat,
+        hatMat,
+        goldMat: shendaoGoldMat,
+        bootMat: bootDarkMat,
+        woodMat,
+        accentMat: modaoCrimsonMat,
+      },
+      scale,
+      propType
+    );
   }
 
   // Helper: Organic Sculpted Horned Yao Spirit-Beast Warrior (arched spine, twin antlers, sinuous tail, halberd)
@@ -420,30 +431,18 @@ export function buildLivingWorld(): LivingWorldRig {
   ];
   villagerChoreSpots.forEach((v, idx) => {
     const cx = pathCenterXAtZ(v.z) + v.x;
-    const fig = createFigure(mortalTunicMat, mortalApronMat, true, strawMat, 1.0);
-    if (v.hasPole) {
-      const pole = new THREE.Mesh(cylGeo, woodMat);
-      pole.rotation.z = Math.PI / 2;
-      pole.scale.set(0.05, 1.65, 0.05);
-      pole.position.y = 1.42;
-      fig.add(pole);
-      for (const bx of [-0.75, 0.75]) {
-        const basket = new THREE.Mesh(cylGeo, strawMat);
-        basket.scale.set(0.32, 0.35, 0.32);
-        basket.position.set(bx, 1.12, 0);
-        fig.add(basket);
-      }
-    } else {
-      const broom = new THREE.Mesh(cylGeo, woodMat);
-      broom.scale.set(0.05, 1.35, 0.05);
-      broom.position.set(0.35, 0.72, 0.28);
-      broom.rotation.x = 0.35;
-      fig.add(broom);
-    }
-    fig.position.set(cx, groundHeightAt(cx, v.z), v.z);
-    group.add(fig);
+    const rig = createRig(
+      'villager',
+      mortalTunicMat,
+      mortalApronMat,
+      strawMat,
+      1.02,
+      v.hasPole ? 'baskets' : 'broom'
+    );
+    rig.group.position.set(cx, groundHeightAt(cx, v.z), v.z);
+    group.add(rig.group);
     walkers.push({
-      mesh: fig,
+      rig,
       originX: cx,
       originZ: v.z,
       axisX: v.ax,
@@ -479,11 +478,11 @@ export function buildLivingWorld(): LivingWorldRig {
     terraceMesh.position.set(tx, ty, tz);
     group.add(terraceMesh);
 
-    const farmer = createFigure(mortalTunicMat, mortalApronMat, true, strawMat, 1.0);
-    farmer.position.set(tx + 0.5, ty + 0.9, tz + 1.5);
-    group.add(farmer);
+    const farmerRig = createRig('farmer', mortalTunicMat, mortalApronMat, strawMat, 1.0, 'none');
+    farmerRig.group.position.set(tx + 0.5, ty + 0.9, tz + 1.5);
+    group.add(farmerRig.group);
     walkers.push({
-      mesh: farmer,
+      rig: farmerRig,
       originX: tx + 0.5,
       originZ: tz + 1.5,
       axisX: 0,
@@ -498,92 +497,99 @@ export function buildLivingWorld(): LivingWorldRig {
   {
     const spurX = pathCenterXAtZ(436) - 18.5;
     const spurY = groundHeightAt(spurX, 436);
-    const wayfarer = createFigure(mortalTunicMat, sectTrimMat, true, strawMat, 1.0);
-    wayfarer.position.set(spurX, spurY, 436);
-    wayfarer.rotation.y = Math.PI * 0.52; // Facing west toward the sunken mask pillars
-    group.add(wayfarer);
+    const wayfarer = createRig('villager', mortalTunicMat, sectTrimMat, strawMat, 1.02, 'scroll');
+    wayfarer.group.position.set(spurX, spurY, 436);
+    wayfarer.group.rotation.y = Math.PI * 0.52;
+    group.add(wayfarer.group);
+    reactiveNpcs.push({ rig: wayfarer, baseYaw: Math.PI * 0.52, worldX: spurX, worldZ: 436 });
 
     const canalWatcherX = pathCenterXAtZ(455) + 27.5;
     const canalWatcherY = groundHeightAt(canalWatcherX, 455);
-    const elder = createFigure(mortalTunicMat, mortalApronMat, true, strawMat, 0.96);
-    elder.position.set(canalWatcherX, canalWatcherY, 455);
-    elder.rotation.y = -Math.PI * 0.38; // Facing east toward the dry sluice & aqueduct
-    group.add(elder);
+    const elder = createRig('merchant', mortalTunicMat, mortalApronMat, strawMat, 0.98, 'none');
+    elder.group.position.set(canalWatcherX, canalWatcherY, 455);
+    elder.group.rotation.y = -Math.PI * 0.38;
+    group.add(elder.group);
+    reactiveNpcs.push({ rig: elder, baseYaw: -Math.PI * 0.38, worldX: canalWatcherX, worldZ: 455 });
   }
 
-  // Shendaoist Preacher Shrines + Kneeling Listeners
+  // Shendaoist Preacher Shrines + Kneeling Devotees (stepped octagonal stone lotus dais, zero house clipping!)
   function createShendaoPreacherShrine(x: number, z: number) {
     const y = groundHeightAt(x, z);
     const altar = new THREE.Group();
-    altar.position.set(x, y - 0.05, z);
+    altar.position.set(x, y - 0.06, z);
 
-    const daisBuilder = new OrganicMeshBuilder();
-    daisBuilder.addSculptedBoulder(new THREE.Vector3(0, 0.35, 0), 2.5, 0.45, 2.5, 0.1, 0x3b4152, 0x6c7285, 2, x, true);
-    const daisGeo = daisBuilder.build();
-    disposables.push(daisGeo);
-    altar.add(new THREE.Mesh(daisGeo, naiheStoneMat));
+    const stepLow = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 3.1, 0.36, 8), naiheStoneMat);
+    stepLow.position.y = 0.18;
+    const stepTop = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 2.2, 0.44, 8), naiheStoneMat);
+    stepTop.position.y = 0.54;
+    const trimRing = new THREE.Mesh(new THREE.TorusGeometry(2.02, 0.06, 6, 16), shendaoGoldMat);
+    trimRing.rotation.x = Math.PI / 2;
+    trimRing.position.y = 0.72;
+    disposables.push(stepLow.geometry, stepTop.geometry, trimRing.geometry);
+    altar.add(stepLow, stepTop, trimRing);
 
-    const preacher = createFigure(shendaoGoldMat, modaoCrimsonMat, false, shendaoGoldMat, 1.25);
-    preacher.position.y = 0.72;
-    altar.add(preacher);
+    const preacherRig = createRig('preacher', shendaoGoldMat, modaoCrimsonMat, undefined, 1.2, 'scroll');
+    preacherRig.group.position.y = 0.74;
+    altar.add(preacherRig.group);
 
     const wheel = new THREE.Group();
-    wheel.position.set(0, 2.3, -0.25);
+    wheel.position.set(0, 2.38, -0.28);
     const ring = new THREE.Mesh(torusGeo, shendaoHaloMat);
-    ring.scale.setScalar(1.1);
+    ring.scale.setScalar(1.05);
     wheel.add(ring);
     const innerRing = new THREE.Mesh(torusGeo, shendaoHaloMat);
-    innerRing.scale.setScalar(0.65);
+    innerRing.scale.setScalar(0.62);
     wheel.add(innerRing);
     altar.add(wheel);
 
     const scrolls: THREE.Mesh[] = [];
     for (let s = 0; s < 4; s++) {
       const sc = new THREE.Mesh(octGeo, shendaoHaloMat);
-      sc.scale.set(0.24, 0.55, 0.08);
+      sc.scale.set(0.2, 0.46, 0.06);
       const a = (s / 4) * Math.PI * 2;
-      sc.position.set(Math.cos(a) * 1.7, 1.9, Math.sin(a) * 1.7);
+      sc.position.set(Math.cos(a) * 1.7, 1.95, Math.sin(a) * 1.7);
       altar.add(sc);
       scrolls.push(sc);
     }
 
     for (let l = 0; l < 4; l++) {
-      const la = -Math.PI * 0.42 + l * 0.32;
-      const listener = createFigure(mortalTunicMat, mortalApronMat, false, strawMat, 0.88);
-      listener.position.set(Math.sin(la) * 3.1, 0.05, Math.cos(la) * 3.1);
-      listener.lookAt(0, 0.9, 0);
-      listener.scale.y = 0.72;
-      altar.add(listener);
+      const la = -Math.PI * 0.42 + l * 0.3;
+      const listenerRig = createRig('listener', mortalTunicMat, mortalApronMat, strawMat, 0.96, 'none');
+      listenerRig.group.position.set(Math.sin(la) * 3.45, 0.04, Math.cos(la) * 3.45);
+      listenerRig.group.lookAt(0, 0.9, 0);
+      altar.add(listenerRig.group);
     }
 
     group.add(altar);
-    preachers.push({ wheel, scrolls, preacher, baseY: 0.72 });
+    preachers.push({ wheel, scrolls, preacherRig, baseY: 0.74, worldX: x, worldZ: z });
   }
-  createShendaoPreacherShrine(pathCenterXAtZ(524) - 8.8, 524);
-  createShendaoPreacherShrine(pathCenterXAtZ(410) + 9.2, 410);
+  // Open plaza spots cleanly cleared from village houses
+  createShendaoPreacherShrine(pathCenterXAtZ(527) - 6.6, 527);
+  createShendaoPreacherShrine(pathCenterXAtZ(412) + 8.6, 412);
   createShendaoPreacherShrine(pathCenterXAtZ(254) + 8.6, 254);
 
   // =========================================================================
   // 2. REALM 1: SECT DISCIPLES DRILLING & YAO VS CULTIVATORS SKIRMISHES (z = 280..0)
   // =========================================================================
   for (const formation of [
-    { z: 162, ox: -7.2 },
-    { z: 82, ox: 7.0 },
+    { z: 158, ox: -5.2 },
+    { z: 82, ox: 6.4 },
   ]) {
     const sectCx = pathCenterXAtZ(formation.z) + formation.ox;
     for (let i = 0; i < 6; i++) {
       const col = i % 3;
       const row = Math.floor(i / 3);
-      const dx = sectCx + (col - 1) * 2.1;
-      const dz = formation.z + row * 2.4;
+      const dx = sectCx + (col - 1) * 2.25;
+      const dz = formation.z + row * 2.55;
       const dy = groundHeightAt(dx, dz);
-      const disciple = createFigure(sectRobeMat, sectTrimMat, false, strawMat, 0.98);
-      disciple.position.set(dx, dy, dz);
+      const discipleRig = createRig('disciple', sectRobeMat, sectTrimMat, undefined, 1.0, 'none');
+      discipleRig.group.position.set(dx, dy, dz);
       const sword = createSpiritSword(0x5cffc8);
-      sword.position.set(0.65, 1.5, 0.25);
-      disciple.add(sword);
-      group.add(disciple);
-      sectDisciples.push({ group: disciple, sword, baseY: dy, phase: i * 0.45 + formation.z * 0.05 });
+      sword.position.set(0.12, -0.35, 0.14);
+      sword.rotation.x = 0.65;
+      discipleRig.rightArm.add(sword);
+      group.add(discipleRig.group);
+      sectDisciples.push({ rig: discipleRig, sword, baseY: dy, phase: i * 0.45 + formation.z * 0.05, worldX: dx, worldZ: dz });
     }
   }
 
@@ -633,10 +639,10 @@ export function buildLivingWorld(): LivingWorldRig {
     { z: 108, ox: -7.6, cA: 0x5cffc8, cB: 0xff5a36, ph: 2.3 },
     { z: 36, ox: 7.6, cA: 0x74d7ff, cB: 0xff4060, ph: 1.9 },
   ]) {
-    const cult = createFigure(sectRobeMat, sectTrimMat, false, strawMat, 1.08);
-    cult.add(createSpiritSword(sk.cA));
+    const cultRig = createRig('disciple', sectRobeMat, sectTrimMat, undefined, 1.1, 'none');
+    cultRig.rightArm.add(createSpiritSword(sk.cA));
     const yao = createYaoWarrior(1.46);
-    addDuel(cult, yao, sk.z, sk.ox, 0.0, 2.7, 2.3, sk.cA, sk.cB, sk.ph);
+    addDuel(cultRig.group, yao, sk.z, sk.ox, 0.0, 2.7, 2.3, sk.cA, sk.cB, sk.ph);
   }
 
   // =========================================================================
@@ -651,17 +657,17 @@ export function buildLivingWorld(): LivingWorldRig {
     { z: -258, ox: -6.4, hy: 2.6, ph: 1.3 },
   ];
   for (const d of xianMoSpots) {
-    const xian = createFigure(xianRobeMat, sectRobeMat, false, shendaoGoldMat, 1.15);
+    const xianRig = createRig('xian', xianRobeMat, sectRobeMat, shendaoGoldMat, 1.16, 'none');
     const xianSword = createSpiritSword(0x7ef9ff);
-    xianSword.position.set(0.6, 1.4, 0.4);
-    xian.add(xianSword);
+    xianSword.position.set(0.12, -0.32, 0.25);
+    xianRig.rightArm.add(xianSword);
 
-    const modao = createFigure(modaoRobeMat, modaoCrimsonMat, false, hornMat, 1.16);
+    const modaoRig = createRig('modao', modaoRobeMat, modaoCrimsonMat, hornMat, 1.18, 'none');
     const moOrb = new THREE.Mesh(octGeo, modaoCrimsonMat);
-    moOrb.position.set(-0.6, 1.5, 0.4);
-    modao.add(moOrb);
+    moOrb.position.set(-0.15, -0.32, 0.35);
+    modaoRig.leftArm.add(moOrb);
 
-    addDuel(xian, modao, d.z, d.ox, d.hy, 3.2, 2.8, 0x7ef9ff, 0xe82e6b, d.ph);
+    addDuel(xianRig.group, modaoRig.group, d.z, d.ox, d.hy, 3.2, 2.8, 0x7ef9ff, 0xe82e6b, d.ph);
   }
 
   // UNDERWORLD VISTA (East Chasm): 240m Animated Yellow Springs River + Swept Stone Naihe Arch Bridges + Ferries
@@ -724,9 +730,9 @@ export function buildLivingWorld(): LivingWorldRig {
     lantern.scale.setScalar(0.65);
     lantern.position.set(0, 1.25, 1.75);
     fg.add(lantern);
-    const boatman = createFigure(modaoRobeMat, naiheStoneMat, true, strawMat, 0.9);
-    boatman.position.set(0, 0.28, -0.9);
-    fg.add(boatman);
+    const boatmanRig = createRig('boatman', modaoRobeMat, naiheStoneMat, strawMat, 0.94, 'none');
+    boatmanRig.group.position.set(0, 0.24, -0.9);
+    fg.add(boatmanRig.group);
     const startZ = -32 - f * 52;
     fg.position.set(pathCenterXAtZ(startZ) + 17.5 + (f % 2) * 3.8, underworldBaseY + 0.25, startZ);
     group.add(fg);
@@ -1280,52 +1286,26 @@ export function buildLivingWorld(): LivingWorldRig {
   // 6. REALM 4: DIVINE COURT GENERALS, JADE PALACE OFFICIALS & BAGUA ARRAYS (z = -560..-860)
   // =========================================================================
   function createHeavenlyGeneral(scale = 1.65): THREE.Group {
-    const g = new THREE.Group();
-    g.scale.setScalar(scale);
-
-    // Anchored white-jade pedestal plinth extending below y=0 so slopes never show floating hems
+    const rig = createRig('general', heavenlyArmorMat, modaoCrimsonMat, shendaoGoldMat, scale, 'none');
     const plinth = new THREE.Mesh(cylGeo, heavenlyArmorMat);
     plinth.scale.set(1.25, 0.72, 1.25);
     plinth.position.y = -0.32;
-    g.add(plinth);
-
-    const armor = new THREE.Mesh(robeLatheGeo, heavenlyArmorMat);
-    g.add(armor);
-    const sleeves = new THREE.Mesh(sleevesGeo, shendaoGoldMat);
-    g.add(sleeves);
-    const sash = new THREE.Mesh(cylGeo, modaoCrimsonMat);
-    sash.scale.set(0.56, 0.22, 0.56);
-    sash.position.y = 1.02;
-    g.add(sash);
-    for (const sx of [-0.34, 0.34]) {
-      const pauldron = new THREE.Mesh(sphereGeo, shendaoGoldMat);
-      pauldron.scale.set(0.32, 0.24, 0.32);
-      pauldron.position.set(sx, 1.38, 0);
-      g.add(pauldron);
-    }
-    const head = new THREE.Mesh(sphereGeo, skinMat);
-    head.scale.set(0.34, 0.36, 0.34);
-    head.position.y = 1.64;
-    g.add(head);
-    const helm = new THREE.Mesh(cylGeo, shendaoGoldMat);
-    helm.scale.set(0.36, 0.36, 0.36);
-    helm.position.y = 1.88;
-    g.add(helm);
+    rig.group.add(plinth);
 
     const halo = new THREE.Mesh(torusGeo, shendaoHaloMat);
     halo.scale.setScalar(0.85);
     halo.position.set(0, 1.72, -0.25);
-    g.add(halo);
+    rig.group.add(halo);
 
     const halberd = new THREE.Mesh(cylGeo, shendaoGoldMat);
     halberd.scale.set(0.08, 2.35, 0.08);
-    halberd.position.set(0.52, 1.25, 0.28);
-    g.add(halberd);
+    halberd.position.set(0.12, 0.1, 0.15);
+    rig.rightArm.add(halberd);
     const tip = new THREE.Mesh(octGeo, brokenBladeJadeMat);
     tip.scale.set(0.24, 0.62, 0.1);
-    tip.position.set(0.52, 2.52, 0.28);
-    g.add(tip);
-    return g;
+    tip.position.set(0.12, 1.38, 0.15);
+    rig.rightArm.add(tip);
+    return rig.group;
   }
 
   // Four Heavenly Generals guarding Nantianmen (Southern Heavenly Gate at z = -612)
@@ -1345,18 +1325,18 @@ export function buildLivingWorld(): LivingWorldRig {
     const gz = -636 - gIdx * 28;
     const gx = pathCenterXAtZ(gz) + (gIdx % 2 === 0 ? -6.4 : 6.4);
     const gy = groundHeightAt(gx, gz);
-    const herald = createFigure(shendaoGoldMat, xianRobeMat, false, shendaoGoldMat, 1.42);
+    const heraldRig = createRig('herald', shendaoGoldMat, xianRobeMat, shendaoGoldMat, 1.42, 'none');
     const plinth = new THREE.Mesh(cylGeo, heavenlyArmorMat);
     plinth.scale.set(1.2, 0.72, 1.2);
     plinth.position.y = -0.32;
-    herald.add(plinth);
-    herald.position.set(gx, gy, gz);
-    herald.lookAt(pathCenterXAtZ(gz), gy + 1.4, gz);
+    heraldRig.group.add(plinth);
+    heraldRig.group.position.set(gx, gy, gz);
+    heraldRig.group.lookAt(pathCenterXAtZ(gz), gy + 1.4, gz);
     const spear = createSpiritSword(0xffe699);
     spear.scale.setScalar(1.2);
-    spear.position.set(0.45, 0.85, 0.25);
-    herald.add(spear);
-    group.add(herald);
+    spear.position.set(0.12, -0.3, 0.22);
+    heraldRig.rightArm.add(spear);
+    group.add(heraldRig.group);
   }
 
   // Rotating Bagua Dao Formation Arrays hovering above Nantianmen, Jade Pool Court & Jade Palace
@@ -1392,7 +1372,13 @@ export function buildLivingWorld(): LivingWorldRig {
   addBaguaFormation(pathCenterXAtZ(-702), groundHeightAt(pathCenterXAtZ(-702), -702) + 18.0, -702, 6.8, -0.42);
   addBaguaFormation(0, groundHeightAt(0, -840) + 25.5, -840, 12.5, 0.28);
 
-  function update(elapsed: number, brightnessScale: number) {
+  function update(
+    elapsed: number,
+    brightnessScale: number,
+    playerX = 0,
+    playerZ = 9999,
+    pulseWaveTimer = 0
+  ) {
     shendaoHaloMat.opacity = 0.65 * brightnessScale;
     baguaArrayMat.opacity = 0.48 * brightnessScale;
     yellowSpringsMat.uniforms.uTime.value = elapsed;
@@ -1406,6 +1392,8 @@ export function buildLivingWorld(): LivingWorldRig {
       b.inner.rotation.z = -elapsed * b.speed * 1.45;
     }
 
+    const pulseActive = pulseWaveTimer > 0.25;
+
     for (let i = 0; i < walkers.length; i++) {
       const w = walkers[i];
       const wave = Math.sin(elapsed * w.speed + w.phase);
@@ -1413,19 +1401,55 @@ export function buildLivingWorld(): LivingWorldRig {
       const wx = w.originX + w.axisX * offset;
       const wz = w.originZ + w.axisZ * offset;
       const wy = groundHeightAt(wx, wz);
-      const bob = Math.abs(Math.sin(elapsed * w.speed * 4.0 + w.phase)) * 0.08;
-      w.mesh.position.set(wx, wy + bob, wz);
-      const dirSign = Math.cos(elapsed * w.speed + w.phase) >= 0 ? 1 : -1;
-      w.mesh.rotation.y = Math.atan2(w.axisX * dirSign, w.axisZ * dirSign);
+      const distP = Math.hypot(playerX - wx, playerZ - wz);
+      const greeting = distP < 7.5 || (pulseActive && distP < 18);
+
+      const strideSin = Math.sin(elapsed * w.speed * 4.2 + w.phase);
+      if (w.rig.leftLeg && w.rig.rightLeg) {
+        w.rig.leftLeg.rotation.x = greeting ? 0 : strideSin * 0.45;
+        w.rig.rightLeg.rotation.x = greeting ? 0 : -strideSin * 0.45;
+      }
+
+      if (greeting) {
+        w.rig.group.position.set(wx, wy, wz);
+        w.rig.group.rotation.y = Math.atan2(playerX - wx, playerZ - wz);
+        w.rig.upperBody.rotation.x = 0.22 + Math.sin(elapsed * 4.0) * 0.04;
+        w.rig.leftArm.rotation.x = -0.75;
+        w.rig.rightArm.rotation.x = -0.75;
+      } else {
+        const bob = Math.abs(strideSin) * 0.06;
+        w.rig.group.position.set(wx, wy + bob, wz);
+        const dirSign = Math.cos(elapsed * w.speed + w.phase) >= 0 ? 1 : -1;
+        w.rig.group.rotation.y = Math.atan2(w.axisX * dirSign, w.axisZ * dirSign);
+        w.rig.upperBody.rotation.x = 0.04;
+        w.rig.leftArm.rotation.x = -strideSin * 0.34;
+        w.rig.rightArm.rotation.x = strideSin * 0.28;
+      }
+    }
+
+    for (let i = 0; i < reactiveNpcs.length; i++) {
+      const r = reactiveNpcs[i];
+      const distP = Math.hypot(playerX - r.worldX, playerZ - r.worldZ);
+      const greeting = distP < 8.5 || (pulseActive && distP < 20);
+      if (greeting) {
+        r.rig.group.rotation.y = Math.atan2(playerX - r.worldX, playerZ - r.worldZ);
+        r.rig.upperBody.rotation.x = 0.2 + Math.sin(elapsed * 3.0) * 0.03;
+      } else {
+        r.rig.group.rotation.y = r.baseYaw;
+        r.rig.upperBody.rotation.x = Math.sin(elapsed * 1.4 + i) * 0.02;
+      }
     }
 
     for (let i = 0; i < preachers.length; i++) {
       const p = preachers[i];
       p.wheel.rotation.z = elapsed * 0.75;
-      p.preacher.position.y = p.baseY + Math.sin(elapsed * 2.0 + i) * 0.05;
+      p.preacherRig.group.position.y = p.baseY + Math.sin(elapsed * 2.0 + i) * 0.04;
+      const distP = Math.hypot(playerX - p.worldX, playerZ - p.worldZ);
+      p.preacherRig.rightArm.rotation.x = -0.85 + Math.sin(elapsed * 1.8 + i) * 0.18;
+      p.preacherRig.leftArm.rotation.x = distP < 12 || (pulseActive && distP < 24) ? -1.1 : -0.3 + Math.cos(elapsed * 1.6 + i) * 0.12;
       for (let s = 0; s < p.scrolls.length; s++) {
         const a = elapsed * 0.9 + (s / p.scrolls.length) * Math.PI * 2;
-        p.scrolls[s].position.set(Math.cos(a) * 1.75, 1.9 + Math.sin(elapsed * 2.4 + s) * 0.16, Math.sin(a) * 1.75);
+        p.scrolls[s].position.set(Math.cos(a) * 1.75, 1.95 + Math.sin(elapsed * 2.4 + s) * 0.16, Math.sin(a) * 1.75);
         p.scrolls[s].rotation.y = -a;
       }
     }
@@ -1433,10 +1457,20 @@ export function buildLivingWorld(): LivingWorldRig {
     for (let i = 0; i < sectDisciples.length; i++) {
       const d = sectDisciples[i];
       const form = Math.sin(elapsed * 2.1 + d.phase);
-      d.group.position.y = d.baseY + Math.max(0, form) * 0.35;
-      d.group.rotation.y = Math.sin(elapsed * 1.1 + d.phase * 0.2) * 0.75;
-      d.sword.rotation.z = Math.sin(elapsed * 3.6 + d.phase) * 0.85;
-      d.sword.position.y = 1.55 + Math.cos(elapsed * 3.6 + d.phase) * 0.3;
+      const distP = Math.hypot(playerX - d.worldX, playerZ - d.worldZ);
+      d.rig.group.position.y = d.baseY + Math.max(0, form) * 0.25;
+      if (pulseActive && distP < 18) {
+        // Coordinated sword salute bow when pilgrim chimes Spirit Pulse!
+        d.rig.group.rotation.y = Math.atan2(playerX - d.worldX, playerZ - d.worldZ);
+        d.rig.upperBody.rotation.x = 0.24;
+        d.rig.rightArm.rotation.x = -1.2;
+      } else {
+        d.rig.group.rotation.y = Math.sin(elapsed * 1.1 + d.phase * 0.2) * 0.65;
+        d.rig.upperBody.rotation.x = 0.04;
+        d.rig.rightArm.rotation.x = -0.5 + form * 0.72;
+        d.rig.leftArm.rotation.x = -0.25 - form * 0.48;
+      }
+      d.sword.rotation.z = Math.sin(elapsed * 3.4 + d.phase) * 0.45;
     }
 
     for (let i = 0; i < duels.length; i++) {

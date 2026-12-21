@@ -161,11 +161,11 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   softDiscTex.colorSpace = THREE.SRGBColorSpace;
 
   const moteMat = new THREE.PointsMaterial({
-    size: 0.42,
+    size: 0.3,
     map: softDiscTex,
     vertexColors: true,
     transparent: true,
-    opacity: 0.52,
+    opacity: 0.42,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -188,11 +188,11 @@ export function createSoulStreamSystem(): SoulStreamSystem {
   burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
   burstGeo.setAttribute('color', new THREE.BufferAttribute(burstCol, 3));
   const burstMat = new THREE.PointsMaterial({
-    size: 0.72,
+    size: 0.34,
     map: softDiscTex,
     vertexColors: true,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.65,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });

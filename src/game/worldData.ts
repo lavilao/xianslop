@@ -884,8 +884,8 @@ export const RELIC_SECRETS: RelicSecret[] = [
     title: 'Shendao Incense Altar',
     inscription:
       'Villagers tend the harvest lanterns and bow to the Shendaoist herald, trading mortal grain for a spark of peaceful longevity.',
-    x: pathCenterXAtZ(524) - 9.5,
-    z: 524,
+    x: pathCenterXAtZ(514) + 9.2,
+    z: 514,
   },
   {
     id: 'mortal-spear',

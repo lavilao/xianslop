@@ -29,6 +29,8 @@ export interface PlayerInputState {
   jumpJustPressed: boolean;
   dashJustPressed: boolean;
   pulseJustPressed: boolean;
+  pulseHeld?: boolean;
+  pulseChargeReleased?: boolean;
   cameraYaw: number;
 }
 
@@ -77,6 +79,10 @@ export interface SimulationState {
   dashTimer: number;
   pulseCooldown: number;
   pulseWaveTimer: number;
+  pulseCharge: number; // 0..1 while holding [F] for a Great Resonance Call
+  lastPulseStrength: number; // 0 = tap, 1 = full charged song
+  chimeStreak: number;
+  chimeStreakTimer: number;
   qi: number;
   maxQi: number;
   scarfSegments: number;
@@ -160,6 +166,10 @@ export function createInitialSimulation(
     dashTimer: 0,
     pulseCooldown: 0,
     pulseWaveTimer: 0,
+    pulseCharge: 0,
+    lastPulseStrength: 0,
+    chimeStreak: 0,
+    chimeStreakTimer: 0,
     qi: 100 + startStage.qiBonus,
     maxQi: 100 + startStage.qiBonus,
     scarfSegments: 5 + clampedRealm * 2,
@@ -200,6 +210,10 @@ export function stepSimulation(
   if (state.dashTimer > 0) state.dashTimer = Math.max(0, state.dashTimer - dt);
   if (state.pulseCooldown > 0) state.pulseCooldown = Math.max(0, state.pulseCooldown - dt);
   if (state.pulseWaveTimer > 0) state.pulseWaveTimer = Math.max(0, state.pulseWaveTimer - dt);
+  if (state.chimeStreakTimer > 0) {
+    state.chimeStreakTimer = Math.max(0, state.chimeStreakTimer - dt);
+    if (state.chimeStreakTimer <= 0) state.chimeStreak = 0;
+  }
 
   if (state.activeRelicToast) {
     state.activeRelicToast.timer -= dt;
@@ -267,21 +281,49 @@ export function stepSimulation(
     events.push({ type: 'dash' });
   }
 
-  // Spirit Pulse (Resonate / Chime)
-  if (input.pulseJustPressed && state.pulseCooldown <= 0) {
+  // Spirit Pulse & Journey-style Hold-[F] Great Resonance Call
+  if (input.pulseHeld && state.pulseCooldown <= 0) {
+    state.pulseCharge = Math.min(1, state.pulseCharge + dt * 1.15);
+  }
+  const shouldReleaseCharged =
+    Boolean(input.pulseChargeReleased && state.pulseCharge >= 0.25 && state.pulseCooldown <= 0);
+
+  if (shouldReleaseCharged) {
+    const strength = state.pulseCharge;
+    state.lastPulseStrength = strength;
+    state.pulseCharge = 0;
+    state.pulseCooldown = PULSE_COOLDOWN;
+    state.pulseWaveTimer = 1.1 + strength * 0.65;
+    if (distanceToSoulStreamPath(state.x, state.z) < 12 + strength * 14) {
+      state.qi = Math.min(state.maxQi, state.qi + 16 + strength * 22);
+    }
+    events.push({ type: 'pulse' });
+  } else if (input.pulseJustPressed && state.pulseCooldown <= 0) {
+    state.lastPulseStrength = 0;
+    state.pulseCharge = 0;
     state.pulseCooldown = PULSE_COOLDOWN;
     state.pulseWaveTimer = 1.1;
-    // Restore slight Qi when pulsing near the Soul Stream
     if (distanceToSoulStreamPath(state.x, state.z) < 12) {
       state.qi = Math.min(state.maxQi, state.qi + 14);
     }
     events.push({ type: 'pulse' });
+  } else if (!input.pulseHeld && state.pulseCharge > 0) {
+    state.pulseCharge = 0;
   }
 
-  // Horizontal velocity (scales gently with cultivation mastery)
+  // Horizontal velocity with gentle downhill slope-surfing flow (Journey-style momentum!)
   if (state.dashTimer <= 0) {
     const stageBonus = CULTIVATION_STAGES[state.cultivationStageIndex]?.speedBonus ?? 0;
-    const targetSpeed = (state.gliding ? GLIDE_SPEED : MOVE_SPEED) + stageBonus;
+    let slopeBonus = 0;
+    if (mag > 0.05) {
+      const hHere = groundHeightAt(state.x, state.z);
+      const hAhead = groundHeightAt(state.x + wishX * 2.0, state.z + wishZ * 2.0);
+      const drop = hHere - hAhead;
+      if (drop > 0.12) {
+        slopeBonus = Math.min(4.8, drop * 2.4);
+      }
+    }
+    const targetSpeed = (state.gliding ? GLIDE_SPEED : MOVE_SPEED) + stageBonus + slopeBonus;
     const accel = state.grounded ? 16 : 8.5;
     const targetVx = wishX * targetSpeed;
     const targetVz = wishZ * targetSpeed;

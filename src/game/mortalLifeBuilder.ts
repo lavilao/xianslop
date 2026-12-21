@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildArticulatedNpc, createNpcSharedGeos, type ArticulatedNpcRig } from './npcBuilder';
 import { OrganicMeshBuilder } from './organicGeo';
 import { groundHeightAt, pathCenterXAtZ } from './worldData';
 import { buildChineseRoofGeo, buildTraditionalHouseGroup } from './xianxiaModels';
@@ -173,47 +174,74 @@ export function buildMortalLifeExtensions(mats: MortalLifeSharedMaterials): Mort
     marketGroup.add(stall);
   }
 
-  // Flagstone spur connecting Market Town east to main valley road
+  // Organic weathered flagstone spur connecting Market Town east to main valley road
+  const spurSlabBuilder = new OrganicMeshBuilder();
+  spurSlabBuilder.addSculptedBoulder(new THREE.Vector3(0, 0, 0), 1.45, 0.14, 1.05, 0.16, 0x6f6c66, 0xa8a196, 1, 14.3, true);
+  const spurSlabGeo = spurSlabBuilder.build();
+  disposables.push(spurSlabGeo);
   for (let s = 0; s < 6; s++) {
     const f = s / 5;
     const fx = THREE.MathUtils.lerp(mX + 12, pathCenterXAtZ(496) - 5, f);
     const fz = 496 + Math.sin(f * Math.PI) * 1.4;
-    const step = new THREE.Mesh(mats.boxGeo, mats.stoneMat);
-    step.scale.set(2.4, 0.22, 2.2);
-    step.position.set(fx - mX, groundHeightAt(fx, fz) - mY - 0.02, fz - mZ);
+    const step = new THREE.Mesh(spurSlabGeo, mats.stoneMat);
+    step.position.set(fx - mX, groundHeightAt(fx, fz) - mY + 0.02, fz - mZ);
+    step.rotation.y = (s % 2 === 0 ? 1 : -1) * 0.22;
     marketGroup.add(step);
   }
 
-  // Subtle Market Merchant figures & Bronze Counterweight Clue Pedestal
-  const merchantGeo = new THREE.ConeGeometry(0.38, 1.48, 8);
-  const headGeo = new THREE.SphereGeometry(0.22, 8, 8);
+  // Articulated Market Merchants (replaces bare ConeGeometry + SphereGeometry pawns!)
   const wheelGeo = new THREE.TorusGeometry(0.75, 0.09, 6, 14);
-  disposables.push(merchantGeo, headGeo, wheelGeo);
+  const npcGeos = createNpcSharedGeos();
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9b391, roughness: 0.85, metalness: 0, envMapIntensity: 0.14 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x221b20, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.14 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x292020, roughness: 0.85, metalness: 0.04, envMapIntensity: 0.14 });
+  disposables.push(wheelGeo, npcGeos, skinMat, hairMat, bootMat);
 
+  const marketNpcRigs: ArticulatedNpcRig[] = [];
   for (const figSpec of [
-    { x: -3.2, z: 2.3, mat: indigoMat },
-    { x: 2.2, z: 2.9, mat: robeBrownMat },
-    { x: 1.9, z: 5.5, mat: linenMat },
+    { x: -3.2, z: 2.3, mat: indigoMat, yaw: 0.15, role: 'merchant' as const },
+    { x: 2.2, z: 2.9, mat: robeBrownMat, yaw: -0.25, role: 'merchant' as const },
+    { x: 1.9, z: 5.8, mat: linenMat, yaw: 2.9, role: 'villager' as const },
   ]) {
-    const fig = new THREE.Group();
-    fig.position.set(figSpec.x, 0, figSpec.z);
-    const body = new THREE.Mesh(merchantGeo, figSpec.mat);
-    body.position.y = 0.74;
-    fig.add(body);
-    const head = new THREE.Mesh(headGeo, mats.warmPaperMat);
-    head.position.y = 1.56;
-    fig.add(head);
-    marketGroup.add(fig);
+    const rig = buildArticulatedNpc(
+      figSpec.role,
+      npcGeos,
+      {
+        robeMat: figSpec.mat,
+        trimMat: figSpec.role === 'merchant' ? mats.crimsonLacquerMat : linenMat,
+        underMat: linenMat,
+        skinMat,
+        hairMat,
+        hatMat: mats.warmPaperMat,
+        goldMat: mats.bronzeMat,
+        bootMat,
+        woodMat: mats.woodMat,
+      },
+      1.02,
+      figSpec.role === 'villager' ? 'scroll' : 'none'
+    );
+    rig.group.position.set(figSpec.x, 0.05, figSpec.z);
+    rig.group.rotation.y = figSpec.yaw;
+    marketGroup.add(rig.group);
+    marketNpcRigs.push(rig);
   }
 
-  // Subtle carved plinth for the unread bronze tally weight clue
-  const cluePlinth = new THREE.Mesh(mats.boxGeo, mats.darkStoneMat);
-  cluePlinth.scale.set(1.0, 0.9, 1.0);
-  cluePlinth.position.set(2.0, 0.45, 0);
+  // Timber-framed stone stele plinth for the unread bronze tally weight clue
+  const clueBase = new THREE.Mesh(mats.cylGeo, mats.stoneMat);
+  clueBase.scale.set(0.95, 0.25, 0.95);
+  clueBase.position.set(2.0, 0.12, 0);
+  marketGroup.add(clueBase);
+  const cluePlinth = new THREE.Mesh(mats.boxGeo, mats.stoneMat);
+  cluePlinth.scale.set(0.86, 0.85, 0.86);
+  cluePlinth.position.set(2.0, 0.62, 0);
   marketGroup.add(cluePlinth);
+  const clueCap = new THREE.Mesh(mats.boxGeo, mats.woodMat);
+  clueCap.scale.set(1.05, 0.12, 1.05);
+  clueCap.position.set(2.0, 1.06, 0);
+  marketGroup.add(clueCap);
   const weightToken = new THREE.Mesh(mats.octGeo, mats.bronzeMat);
-  weightToken.scale.setScalar(0.36);
-  weightToken.position.set(2.0, 1.25, 0);
+  weightToken.scale.setScalar(0.32);
+  weightToken.position.set(2.0, 1.42, 0);
   marketGroup.add(weightToken);
 
   group.add(marketGroup);
@@ -330,15 +358,25 @@ export function buildMortalLifeExtensions(mats: MortalLifeSharedMaterials): Mort
   cartLantern.position.set(0, 2.25, 1.15);
   cartGroup.add(cartLantern);
 
-  const driver = new THREE.Group();
-  driver.position.set(0.95, 0, 1.8);
-  const dBody = new THREE.Mesh(merchantGeo, robeBrownMat);
-  dBody.position.y = 0.74;
-  driver.add(dBody);
-  const dHead = new THREE.Mesh(headGeo, mats.warmPaperMat);
-  dHead.position.y = 1.56;
-  driver.add(dHead);
-  cartGroup.add(driver);
+  const driverRig = buildArticulatedNpc(
+    'villager',
+    npcGeos,
+    {
+      robeMat: robeBrownMat,
+      trimMat: linenMat,
+      underMat: linenMat,
+      skinMat,
+      hairMat,
+      hatMat: mats.warmPaperMat,
+      goldMat: mats.bronzeMat,
+      bootMat,
+      woodMat: mats.woodMat,
+    },
+    1.0,
+    'none'
+  );
+  driverRig.group.position.set(1.12, 0, 1.85);
+  cartGroup.add(driverRig.group);
   group.add(cartGroup);
 
   // =========================================================================
@@ -389,6 +427,17 @@ export function buildMortalLifeExtensions(mats: MortalLifeSharedMaterials): Mort
     cartGroup.lookAt(_look.x, cy, _look.z);
     for (let i = 0; i < cartWheels.length; i++) {
       cartWheels[i].rotation.x = elapsed * 2.8;
+    }
+    const dStride = Math.sin(elapsed * 4.5);
+    if (driverRig.leftLeg && driverRig.rightLeg) {
+      driverRig.leftLeg.rotation.x = dStride * 0.4;
+      driverRig.rightLeg.rotation.x = -dStride * 0.4;
+    }
+    driverRig.leftArm.rotation.x = -dStride * 0.28;
+    driverRig.rightArm.rotation.x = -0.5;
+    for (let i = 0; i < marketNpcRigs.length; i++) {
+      marketNpcRigs[i].upperBody.rotation.x = Math.sin(elapsed * 1.6 + i * 1.7) * 0.03;
+      marketNpcRigs[i].rightArm.rotation.x = -0.3 + Math.sin(elapsed * 1.9 + i) * 0.16;
     }
 
     for (let i = 0; i < lanternSwayList.length; i++) {
