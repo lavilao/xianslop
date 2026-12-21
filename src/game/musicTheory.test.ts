@@ -8,8 +8,8 @@ import {
   resolveFootstepSurface,
 } from './musicTheory';
 
-test('all five realms define distinct pentatonic musical profiles with valid frequencies', () => {
-  assert.equal(REALM_MUSIC_PROFILES.length, 5);
+test('all nine realms define distinct pentatonic musical profiles with valid frequencies', () => {
+  assert.equal(REALM_MUSIC_PROFILES.length, 9);
   for (let i = 0; i < REALM_MUSIC_PROFILES.length; i++) {
     const p = REALM_MUSIC_PROFILES[i];
     assert.equal(p.index, i);

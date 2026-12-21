@@ -1,5 +1,13 @@
 import { MYTHIC_SIGHTINGS } from './mythicEcology';
 import {
+  SPATIAL_FOLD_RINGS,
+  THERMAL_PLUMES,
+  TRIBULATION_SPIRES,
+  evaluateThermalPlumeIntensity,
+  evaluateTribulationSpirePhase,
+  getRealmMechanic,
+} from './realmMechanics';
+import {
   ANCIENT_CLUES,
   APEX_ALTAR_RADIUS,
   APEX_ALTAR_X,
@@ -47,6 +55,9 @@ export interface SimulationEvent {
     | 'realm'
     | 'breakthrough'
     | 'updraft'
+    | 'spatialFold'
+    | 'thermalBoost'
+    | 'tribulationSurge'
     | 'victory';
   realmIndex?: number;
   cultivationStageIndex?: number;
@@ -112,6 +123,7 @@ export interface SimulationState {
   lastStepStride: number;
   inUpdraft: boolean;
   ascendedDivine: boolean;
+  foldCooldown: number;
 }
 
 const GRAVITY = 23.0;
@@ -136,7 +148,7 @@ export function createInitialSimulation(
   startXOverride?: number
 ): SimulationState {
   const clampedRealm = Math.max(0, Math.min(REALMS.length - 1, startRealmIndex));
-  const spawnZs = [545, 265, -15, -295, -575];
+  const spawnZs = [545, 265, -15, -295, -575, -885, -1165, -1445, -1725];
   const defaultZ = spawnZs[clampedRealm] ?? 545;
   const spawnZ =
     typeof startZOverride === 'number' && Number.isFinite(startZOverride)
@@ -188,6 +200,7 @@ export function createInitialSimulation(
     lastStepStride: 0,
     inUpdraft: false,
     ascendedDivine: false,
+    foldCooldown: 0,
   };
 }
 
@@ -206,10 +219,12 @@ export function stepSimulation(
   state.elapsedSeconds += dt;
 
   // Timers
+  const realmMech = getRealmMechanic(state.realmIndex);
   if (state.dashCooldown > 0) state.dashCooldown = Math.max(0, state.dashCooldown - dt);
   if (state.dashTimer > 0) state.dashTimer = Math.max(0, state.dashTimer - dt);
   if (state.pulseCooldown > 0) state.pulseCooldown = Math.max(0, state.pulseCooldown - dt);
   if (state.pulseWaveTimer > 0) state.pulseWaveTimer = Math.max(0, state.pulseWaveTimer - dt);
+  if (state.foldCooldown > 0) state.foldCooldown = Math.max(0, state.foldCooldown - dt);
   if (state.chimeStreakTimer > 0) {
     state.chimeStreakTimer = Math.max(0, state.chimeStreakTimer - dt);
     if (state.chimeStreakTimer <= 0) state.chimeStreak = 0;
@@ -273,8 +288,9 @@ export function stepSimulation(
     state.qi = Math.max(0, state.qi - 15);
     const dirX = mag > 0.05 ? wishX : -Math.sin(state.facingYaw);
     const dirZ = mag > 0.05 ? wishZ : -Math.cos(state.facingYaw);
-    state.vx = dirX * DASH_SPEED;
-    state.vz = dirZ * DASH_SPEED;
+    const dSpeed = DASH_SPEED * realmMech.dashSpeedScale;
+    state.vx = dirX * dSpeed;
+    state.vz = dirZ * dSpeed;
     if (!state.grounded && state.vy < 1.5) {
       state.vy = 2.2;
     }
@@ -323,7 +339,10 @@ export function stepSimulation(
         slopeBonus = Math.min(4.8, drop * 2.4);
       }
     }
-    const targetSpeed = (state.gliding ? GLIDE_SPEED : MOVE_SPEED) + stageBonus + slopeBonus;
+    const targetSpeed =
+      (state.gliding ? GLIDE_SPEED * realmMech.glideSpeedScale : MOVE_SPEED) +
+      stageBonus +
+      slopeBonus;
     const accel = state.grounded ? 16 : 8.5;
     const targetVx = wishX * targetSpeed;
     const targetVz = wishZ * targetSpeed;
@@ -375,20 +394,106 @@ export function stepSimulation(
     events.push({ type: 'updraft' });
   }
 
-  // Qi Glide & Gravity
-  const canGlide = !state.grounded && input.jumpHeld && state.vy < 1.5 && state.qi > 1;
-  state.gliding = canGlide;
+  // Realm 5: Spatial Fold Torus Portals — flying/running through folds forward & restores Qi!
+  if (state.foldCooldown <= 0 && state.z < -860 && state.z > -1150) {
+    for (let i = 0; i < SPATIAL_FOLD_RINGS.length; i++) {
+      const fr = SPATIAL_FOLD_RINGS[i];
+      const ry = groundHeightAt(fr.x, fr.z) + fr.yOffset;
+      if (Math.abs(state.z - fr.z) < 4.5 && Math.hypot(state.x - fr.x, state.y + 1.0 - ry) <= fr.radius) {
+        state.foldCooldown = 1.15;
+        state.dashTimer = Math.max(state.dashTimer, 0.34);
+        const fx = mag > 0.05 ? wishX : -Math.sin(state.facingYaw);
+        const fz = mag > 0.05 ? wishZ : -Math.cos(state.facingYaw);
+        state.vx = fx * fr.boostSpeed;
+        state.vz = fz * fr.boostSpeed;
+        state.vy = Math.max(state.vy, fr.liftVelocity);
+        state.grounded = false;
+        state.cloudStepAvailable = true;
+        state.qi = state.maxQi;
+        events.push({ type: 'spatialFold' });
+        break;
+      }
+    }
+  }
 
-  if (activeUpdraft) {
+  // Realm 6: Thermal Ash Plumes — cyclical erupting magma vents launch the pilgrim skyward!
+  let activeThermal = false;
+  if (state.z < -1135 && state.z > -1430) {
+    for (let i = 0; i < THERMAL_PLUMES.length; i++) {
+      const pl = THERMAL_PLUMES[i];
+      const inten = evaluateThermalPlumeIntensity(state.elapsedSeconds, pl);
+      if (inten < 0.45) continue;
+      const dist = Math.hypot(state.x - pl.x, state.z - pl.z);
+      const baseH = groundHeightAt(pl.x, pl.z);
+      if (dist <= pl.radius && state.y >= baseH - 2 && state.y <= baseH + pl.maxHeight * inten) {
+        activeThermal = true;
+        state.vy = Math.min(18.5, state.vy + pl.liftAccel * inten * dt);
+        state.qi = Math.min(state.maxQi, state.qi + 48 * dt);
+        state.grounded = false;
+        state.cloudStepAvailable = true;
+        if (state.foldCooldown <= 0) {
+          state.foldCooldown = 1.1;
+          events.push({ type: 'thermalBoost' });
+        }
+        break;
+      }
+    }
+  }
+
+  // Realm 7: Lightning-Rod Resonance Spires — Pulse [F] near a charged spire to vault upward!
+  if (
+    (input.pulseJustPressed || input.pulseChargeReleased) &&
+    state.z < -1415 &&
+    state.z > -1710 &&
+    state.foldCooldown <= 0
+  ) {
+    for (let i = 0; i < TRIBULATION_SPIRES.length; i++) {
+      const sp = TRIBULATION_SPIRES[i];
+      const dist = Math.hypot(state.x - sp.x, state.z - sp.z);
+      const st = evaluateTribulationSpirePhase(state.elapsedSeconds, sp);
+      if (dist <= sp.radius && st.phase === 'ready') {
+        state.foldCooldown = 0.85;
+        state.vy = sp.boostLift;
+        const fx = mag > 0.05 ? wishX : -Math.sin(state.facingYaw);
+        const fz = mag > 0.05 ? wishZ : -Math.cos(state.facingYaw);
+        state.vx = fx * sp.boostForward;
+        state.vz = fz * sp.boostForward;
+        state.grounded = false;
+        state.cloudStepAvailable = true;
+        state.qi = state.maxQi;
+        events.push({ type: 'tribulationSurge' });
+        break;
+      }
+    }
+  }
+
+  // Qi Glide, Harmonic Lotus Free Flight (Realm 8) & Per-Realm Gravity
+  const canFreeFly = realmMech.freeFlight && input.jumpHeld;
+  const canGlide =
+    !canFreeFly &&
+    !state.grounded &&
+    input.jumpHeld &&
+    state.vy < 1.5 &&
+    (realmMech.glideQiScale === 0 || state.qi > 1);
+  state.gliding = canGlide || (canFreeFly && !state.grounded);
+
+  if (canFreeFly) {
+    state.vy = Math.min(11.5, state.vy + 22 * dt);
+    state.grounded = false;
+    state.cloudStepAvailable = true;
+    state.qi = Math.min(state.maxQi, state.qi + 30 * dt);
+  } else if (activeUpdraft) {
     state.vy = Math.min(13.5, state.vy + activeUpdraft.liftAccel * dt);
     state.qi = Math.min(state.maxQi, state.qi + 36 * dt);
     state.grounded = false;
     state.cloudStepAvailable = true;
+  } else if (activeThermal) {
+    // Lift already applied by thermal vent
   } else if (state.gliding) {
-    state.vy = Math.max(GLIDE_MAX_FALL, state.vy - GLIDE_GRAVITY * dt);
-    state.qi = Math.max(0, state.qi - 16 * dt);
+    state.vy = Math.max(GLIDE_MAX_FALL, state.vy - GLIDE_GRAVITY * realmMech.gravityScale * dt);
+    state.qi = Math.max(0, state.qi - 16 * realmMech.glideQiScale * dt);
   } else if (!state.grounded) {
-    state.vy -= GRAVITY * dt;
+    state.vy -= GRAVITY * realmMech.gravityScale * dt;
   }
 
   // Integrate position
@@ -441,10 +546,10 @@ export function stepSimulation(
     state.grounded = false;
   }
 
-  // Qi regeneration when grounded or near Soul Stream
+  // Qi regeneration when grounded or near Soul Stream (+ realm resonance bonus)
   if (state.grounded) {
     const nearStreamBonus = distanceToSoulStreamPath(state.x, state.z) < 8 ? 14 : 0;
-    state.qi = Math.min(state.maxQi, state.qi + (26 + nearStreamBonus) * dt);
+    state.qi = Math.min(state.maxQi, state.qi + (26 + nearStreamBonus + realmMech.groundQiBonus) * dt);
   }
 
   // Track horizontal stride distance for footstep cadence
@@ -453,9 +558,9 @@ export function stepSimulation(
     state.strideDistance += horizSpeed * dt;
   }
 
-  // Check Relic Discovery (closer proximity OR Spirit Pulse resonance radius)
+  // Check Relic Discovery (closer proximity OR Spirit Pulse resonance radius scaled by realm)
   const pulseActive = state.pulseWaveTimer > 0.4;
-  const discoverRadius = pulseActive ? PULSE_RELIC_RADIUS : RELIC_DISCOVERY_RADIUS;
+  const discoverRadius = (pulseActive ? PULSE_RELIC_RADIUS : RELIC_DISCOVERY_RADIUS) * realmMech.pulseRadiusScale;
 
   for (let i = 0; i < RELIC_SECRETS.length; i++) {
     const relic = RELIC_SECRETS[i];

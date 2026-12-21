@@ -1,4 +1,13 @@
-export type RealmId = 'mortal' | 'spiritual' | 'xuan' | 'immortal' | 'divine';
+export type RealmId =
+  | 'mortal'
+  | 'spiritual'
+  | 'xuan'
+  | 'immortal'
+  | 'divine'
+  | 'void_sea'
+  | 'ember_wastes'
+  | 'tribulation'
+  | 'origin_sanctum';
 
 export interface CultivationStage {
   index: number;
@@ -39,7 +48,7 @@ export const CULTIVATION_STAGES: CultivationStage[] = [
     name: 'Nascent Soul',
     chinese: '元婴期',
     description: 'Shedding mortal gravity to walk among shattered stars and dead gods',
-    speedBonus: 2.7,
+    speedBonus: 2.6,
     qiBonus: 75,
   },
   {
@@ -47,24 +56,64 @@ export const CULTIVATION_STAGES: CultivationStage[] = [
     name: 'Soul Formation',
     chinese: '化神期',
     description: 'Resonating with shattered heavenly laws across the cosmic void',
-    speedBonus: 3.5,
+    speedBonus: 3.4,
     qiBonus: 110,
   },
   {
     index: 5,
-    name: 'Dao Integration',
-    chinese: '合道期',
-    description: 'Merging breath and spirit with the eternal Soulstream',
-    speedBonus: 4.2,
-    qiBonus: 150,
+    name: 'Void Refinement',
+    chinese: '炼虚期',
+    description: 'Folding distance and reflection across the mirror star-sea',
+    speedBonus: 4.1,
+    qiBonus: 145,
   },
   {
     index: 6,
-    name: 'Almighty Sovereign',
-    chinese: '神庭至尊',
-    description: 'Crowned atop the Divine Apex above heavens, abyss, and cosmos',
-    speedBonus: 4.8,
-    qiBonus: 200,
+    name: 'Body Integration',
+    chinese: '合体期',
+    description: 'Fusing spirit and vessel amidst magma plumes and ember pagodas',
+    speedBonus: 4.7,
+    qiBonus: 180,
+  },
+  {
+    index: 7,
+    name: 'Tribulation Crossing',
+    chinese: '渡劫期',
+    description: 'Turning nine-calamity heavenly thunder into upward ascent',
+    speedBonus: 5.3,
+    qiBonus: 220,
+  },
+  {
+    index: 8,
+    name: 'Mahayana',
+    chinese: '大乘期',
+    description: 'Holding calm stillness as the upper heavens part before the Origin Sanctum',
+    speedBonus: 5.9,
+    qiBonus: 260,
+  },
+  {
+    index: 9,
+    name: 'Earth Immortal',
+    chinese: '地仙',
+    description: 'Free from decay, gliding effortlessly over jade lotus clouds',
+    speedBonus: 6.4,
+    qiBonus: 300,
+  },
+  {
+    index: 10,
+    name: 'Golden Immortal',
+    chinese: '金仙',
+    description: 'Bearing an unclouded dao halo reflecting all nine macro-realms',
+    speedBonus: 6.9,
+    qiBonus: 350,
+  },
+  {
+    index: 11,
+    name: 'Dao Ancestor',
+    chinese: '道祖',
+    description: 'Enthroned before the Origin Lotus above heavens, abyss, cosmos, and mortal dust',
+    speedBonus: 7.4,
+    qiBonus: 420,
   },
 ];
 
@@ -74,11 +123,16 @@ export function resolveCultivationStage(
   currentZ: number,
   ascendedDivine: boolean
 ): CultivationStage {
-  if (ascendedDivine) return CULTIVATION_STAGES[6];
-  if (highestRealmReached >= 4) return CULTIVATION_STAGES[5];
-  if (highestRealmReached >= 3 && (currentZ <= -420 || discoveredCount >= 11)) {
-    return CULTIVATION_STAGES[4];
+  if (ascendedDivine) return CULTIVATION_STAGES[11];
+  if (highestRealmReached >= 8 && currentZ <= -1840) return CULTIVATION_STAGES[10];
+  if (highestRealmReached >= 8) return CULTIVATION_STAGES[9];
+  if (highestRealmReached >= 7 && (currentZ <= -1600 || discoveredCount >= 22)) {
+    return CULTIVATION_STAGES[8];
   }
+  if (highestRealmReached >= 7 || discoveredCount >= 20) return CULTIVATION_STAGES[7];
+  if (highestRealmReached >= 6 || discoveredCount >= 17) return CULTIVATION_STAGES[6];
+  if (highestRealmReached >= 5 || discoveredCount >= 14) return CULTIVATION_STAGES[5];
+  if (highestRealmReached >= 4 || discoveredCount >= 12) return CULTIVATION_STAGES[4];
   if (highestRealmReached >= 3 || discoveredCount >= 9) return CULTIVATION_STAGES[3];
   if (highestRealmReached >= 2 || discoveredCount >= 6) return CULTIVATION_STAGES[2];
   if (highestRealmReached >= 1 || discoveredCount >= 3) return CULTIVATION_STAGES[1];
@@ -174,10 +228,11 @@ export interface ContinentalRoute {
   to: string;
   kind: 'main' | 'spur' | 'outer_loop';
 }
-export const WORLD_Z_MIN = -860;
-export const APEX_ALTAR_Z = -840;
+export const DIVINE_COURT_Z = -840;
+export const WORLD_Z_MIN = -1980;
+export const APEX_ALTAR_Z = -1950;
 export const APEX_ALTAR_X = 0;
-export const APEX_ALTAR_RADIUS = 8.5;
+export const APEX_ALTAR_RADIUS = 10.0;
 
 export const REALMS: RealmConfig[] = [
   {
@@ -305,6 +360,106 @@ export const REALMS: RealmConfig[] = [
     sunElevation: 0.56,
     subtitle: 'Heavenly colonnade crowning the cosmos, abyss, and mortal dust',
   },
+  {
+    id: 'void_sea',
+    index: 5,
+    name: 'Void-Refining Star Sea',
+    chineseTitle: '炼虚星海',
+    cultivationRank: 'Void Refinement · 炼虚期',
+    zStart: -860,
+    zEnd: -1140,
+    skyTop: '#03081c',
+    skyHorizon: '#2a6f8e',
+    fogColor: '#122f4d',
+    fogDensity: 0.0022,
+    sunColor: '#a8f0ff',
+    sunIntensity: 2.35,
+    hemiSky: '#68d5f2',
+    hemiGround: '#112a4a',
+    hemiIntensity: 0.88,
+    streamColorA: '#6ff7ff',
+    streamColorB: '#a5b4fc',
+    accentHex: '#38bdf8',
+    starVisibility: 0.98,
+    spaceMix: 0.86,
+    sunElevation: 0.44,
+    subtitle: 'Glassy star-mirror ocean linked by spinning spatial fold rings',
+  },
+  {
+    id: 'ember_wastes',
+    index: 6,
+    name: 'Body-Integration Ember Wastes',
+    chineseTitle: '合体焚原',
+    cultivationRank: 'Body Integration · 合体期',
+    zStart: -1140,
+    zEnd: -1420,
+    skyTop: '#1b070e',
+    skyHorizon: '#b84b26',
+    fogColor: '#4a1d19',
+    fogDensity: 0.0038,
+    sunColor: '#ffb570',
+    sunIntensity: 2.55,
+    hemiSky: '#ff9666',
+    hemiGround: '#2e1010',
+    hemiIntensity: 0.82,
+    streamColorA: '#ff9a3c',
+    streamColorB: '#ffe07d',
+    accentHex: '#fb923c',
+    starVisibility: 0.52,
+    spaceMix: 0.3,
+    sunElevation: 0.28,
+    subtitle: 'Obsidian phoenix pagodas standing above roaring thermal magma plumes',
+  },
+  {
+    id: 'tribulation',
+    index: 7,
+    name: 'Nine-Calamity Tribulation Peaks',
+    chineseTitle: '渡劫雷峰',
+    cultivationRank: 'Tribulation Crossing · 渡劫期',
+    zStart: -1420,
+    zEnd: -1700,
+    skyTop: '#0d0626',
+    skyHorizon: '#6d54a3',
+    fogColor: '#2a1f4d',
+    fogDensity: 0.0034,
+    sunColor: '#ddd6fe',
+    sunIntensity: 2.45,
+    hemiSky: '#a78bfa',
+    hemiGround: '#1e1633',
+    hemiIntensity: 0.86,
+    streamColorA: '#c4b5fd',
+    streamColorB: '#67e8f9',
+    accentHex: '#a78bfa',
+    starVisibility: 0.88,
+    spaceMix: 0.62,
+    sunElevation: 0.48,
+    subtitle: 'Amethyst lightning spires summoning the nine-fold heavenly storm',
+  },
+  {
+    id: 'origin_sanctum',
+    index: 8,
+    name: 'Grand Dao Origin Sanctum',
+    chineseTitle: '大道源庭',
+    cultivationRank: 'Dao Ancestor · 道祖',
+    zStart: -1700,
+    zEnd: -1980,
+    skyTop: '#0f132e',
+    skyHorizon: '#f8e6c8',
+    fogColor: '#9c8db0',
+    fogDensity: 0.0019,
+    sunColor: '#fffbe6',
+    sunIntensity: 3.0,
+    hemiSky: '#f5eaff',
+    hemiGround: '#82718f',
+    hemiIntensity: 1.08,
+    streamColorA: '#fff5b8',
+    streamColorB: '#7ef9e0',
+    accentHex: '#fef08a',
+    starVisibility: 0.94,
+    spaceMix: 0.72,
+    sunElevation: 0.62,
+    subtitle: 'Pearlescent lotus void crowning all nine realms of the eternal Dao',
+  },
 ];
 
 /**
@@ -316,10 +471,17 @@ export function pathCenterXAtZ(z: number): number {
     const t = Math.max(0, Math.min(1, (560 - z) / 42));
     return Math.sin(t * Math.PI * 0.5) * 1.4;
   }
-  if (z <= -792) {
-    // Straight grand ceremonial approach to the Apex Altar
+  if (z <= -792 && z >= -860) {
+    // Straight grand ceremonial approach to the Divine Court plaza
     const t = Math.max(0, Math.min(1, (z + 860) / 68));
     return Math.sin(t * Math.PI * 0.5) * 1.2 * t;
+  }
+  if (z < -860) {
+    // Upper-realm pilgrimage curves gently from Divine Court north star-gate to Origin Lotus Altar
+    if (z <= -1900) return 0;
+    const startFade = Math.min(1, Math.max(0, (-860 - z) / 42));
+    const endFade = Math.min(1, Math.max(0, (z + 1900) / 65));
+    return (Math.sin((z + 860) * 0.019) * 8.2 + Math.cos((z + 860) * 0.009) * 2.8) * startFade * endFade;
   }
   // Sweeping organic winding trail across sprawling valleys, canyons, and cosmic islands
   const wave1 = Math.sin(z * 0.022) * 7.2;
@@ -330,10 +492,27 @@ export function pathCenterXAtZ(z: number): number {
 }
 
 /**
- * Base elevation profile along Z from Mortal Valley (y=0) up to Divine Apex (y=165).
+ * Base elevation profile along Z from Mortal Valley (y=0), through Divine Court (y=165 at z=-840),
+ * up to the Grand Dao Origin Lotus Altar (y=312 at z=-1950).
+ * Realms 0..4 (z >= -860) keep their exact original curve so every existing landmark remains grounded.
  */
 export function baseElevationAtZ(z: number): number {
-  const u = Math.max(0, Math.min(1, (WORLD_Z_MAX - z) / (WORLD_Z_MAX - WORLD_Z_MIN)));
+  if (z < -860) {
+    const northDist = Math.max(0, Math.min(1120, -860 - z));
+    const uUpper = northDist / 1120; // 0 at -860, 1 at -1980
+    // Segmented calm rises: Void Sea gently climbs, Ember Wastes & Tribulation climb steeply, Sanctum levels
+    const smoothClimb = uUpper * uUpper * (3 - 2 * uUpper) * 147.0;
+    const ripple =
+      z > -1910
+        ? Math.sin(uUpper * Math.PI * 8) * 1.4
+        : 0;
+    if (z <= -1918) return 312.0;
+    const sanctumFlat = Math.min(1, Math.max(0, (z + 1918) / 44));
+    const hUpper = 165.0 + smoothClimb + ripple;
+    return hUpper * sanctumFlat + 312.0 * (1 - sanctumFlat);
+  }
+
+  const u = Math.max(0, Math.min(1, (WORLD_Z_MAX - z) / (WORLD_Z_MAX - -860)));
   const linear = u * 164;
   const terraceRipple =
     Math.sin(u * Math.PI * 5 * 2) * 1.6 -
@@ -587,6 +766,118 @@ export const EXPLORATION_SITES: ExplorationSite[] = [
     radius: 18,
     elevationDelta: 2.0,
   },
+  // --- REALM 5: VOID-REFINING STAR SEA (-860..-1140) ---
+  {
+    id: 'void-mirror-atoll',
+    realmIndex: 5,
+    name: 'Star-Mirror Jade Atoll',
+    x: -36,
+    z: -955,
+    radius: 18,
+    elevationDelta: 0.6,
+  },
+  {
+    id: 'void-folded-gate',
+    realmIndex: 5,
+    name: 'Folded Horizon Torus Gate',
+    x: 36,
+    z: -1028,
+    radius: 18,
+    elevationDelta: 1.2,
+  },
+  {
+    id: 'void-moon-pavilion',
+    realmIndex: 5,
+    name: 'Inverted Crescent Pavilion',
+    x: -30,
+    z: -1095,
+    radius: 17,
+    elevationDelta: 1.0,
+  },
+  // --- REALM 6: BODY-INTEGRATION EMBER WASTES (-1140..-1420) ---
+  {
+    id: 'ember-phoenix-pagoda',
+    realmIndex: 6,
+    name: 'Obsidian Phoenix Pagoda',
+    x: 30,
+    z: -1235,
+    radius: 18,
+    elevationDelta: 2.4,
+  },
+  {
+    id: 'ember-ash-caldera',
+    realmIndex: 6,
+    name: 'Vermilion Ash Caldera',
+    x: -30,
+    z: -1298,
+    radius: 18,
+    elevationDelta: 1.8,
+  },
+  {
+    id: 'ember-molten-forge',
+    realmIndex: 6,
+    name: 'Sun-Tempering Crucible Mesa',
+    x: 34,
+    z: -1365,
+    radius: 18,
+    elevationDelta: 3.0,
+  },
+  // --- REALM 7: NINE-CALAMITY TRIBULATION PEAKS (-1420..-1700) ---
+  {
+    id: 'trib-thunder-terrace',
+    realmIndex: 7,
+    name: 'First-Calamity Thunder Terrace',
+    x: -32,
+    z: -1488,
+    radius: 18,
+    elevationDelta: 2.5,
+  },
+  {
+    id: 'trib-amethyst-spire',
+    realmIndex: 7,
+    name: 'Amethyst Chain-Spire Outcrop',
+    x: 32,
+    z: -1565,
+    radius: 19,
+    elevationDelta: 3.5,
+  },
+  {
+    id: 'trib-nine-fold-gate',
+    realmIndex: 7,
+    name: 'Nine-Fold Sky-Breaking Arch',
+    x: -28,
+    z: -1648,
+    radius: 18,
+    elevationDelta: 2.8,
+  },
+  // --- REALM 8: GRAND DAO ORIGIN SANCTUM (-1700..-1980) ---
+  {
+    id: 'origin-lotus-east',
+    realmIndex: 8,
+    name: 'Eastern First-Light Lotus Terrace',
+    x: 38,
+    z: -1788,
+    radius: 20,
+    elevationDelta: 0.5,
+  },
+  {
+    id: 'origin-lotus-west',
+    realmIndex: 8,
+    name: 'Western Taiji Reflection Dais',
+    x: -38,
+    z: -1852,
+    radius: 20,
+    elevationDelta: 0.5,
+  },
+  {
+    id: 'origin-ancestral-altar',
+    realmIndex: 8,
+    name: 'Origin Lotus Throne Platform',
+    x: 0,
+    z: -1950,
+    radius: 26,
+    elevationDelta: 0.0,
+  },
 ];
 
 export const CONTINENTAL_ROUTES: ContinentalRoute[] = [
@@ -609,6 +900,14 @@ export const CONTINENTAL_ROUTES: ContinentalRoute[] = [
   { id: 'r-immortal-east', from: 'immortal-sanctuary-isle', to: 'immortal-star-archive', kind: 'outer_loop' },
   { id: 'r-divine-w', from: 'divine-archives-w', to: 'divine-star-garden-w', kind: 'spur' },
   { id: 'r-divine-e', from: 'divine-archives-e', to: 'divine-star-garden-e', kind: 'spur' },
+  { id: 'r-void-main', from: 'void-mirror-atoll', to: 'void-folded-gate', kind: 'outer_loop' },
+  { id: 'r-void-north', from: 'void-folded-gate', to: 'void-moon-pavilion', kind: 'spur' },
+  { id: 'r-ember-e', from: 'ember-phoenix-pagoda', to: 'ember-molten-forge', kind: 'outer_loop' },
+  { id: 'r-ember-w', from: 'ember-ash-caldera', to: 'ember-phoenix-pagoda', kind: 'spur' },
+  { id: 'r-trib-main', from: 'trib-thunder-terrace', to: 'trib-amethyst-spire', kind: 'outer_loop' },
+  { id: 'r-trib-north', from: 'trib-amethyst-spire', to: 'trib-nine-fold-gate', kind: 'spur' },
+  { id: 'r-origin-east', from: 'origin-lotus-east', to: 'origin-ancestral-altar', kind: 'main' },
+  { id: 'r-origin-west', from: 'origin-lotus-west', to: 'origin-ancestral-altar', kind: 'main' },
 ];
 
 export const ANCIENT_CLUES: AncientClue[] = [
@@ -1013,9 +1312,121 @@ export const RELIC_SECRETS: RelicSecret[] = [
     realmIndex: 4,
     title: 'Throne Seal of Lingxiao Jade Palace',
     inscription:
-      'Ahead rise the triple-eaved golden roofs of Lingxiao Baodian and the Nine-Dragon Jade Throne—crowning the pilgrimage from Qi Gathering to Almighty Sovereign.',
+      'Ahead rise the triple-eaved golden roofs of Lingxiao Baodian and the Nine-Dragon Jade Throne—beyond which the Northern Star-Gate opens into the Void-Refining Star Sea.',
     x: pathCenterXAtZ(-805) + 6.8,
     z: -805,
+  },
+  // Realm 5: Void-Refining Star Sea (-860..-1140)
+  {
+    id: 'void-mirror-shard',
+    realmIndex: 5,
+    title: 'Mirror Shard of the First Sky',
+    inscription:
+      'Beneath the pilgrim’s feet, stars swim upside down across glassy jade water; step through the spinning Spatial Fold Rings to cross empty distance in a single breath.',
+    x: pathCenterXAtZ(-920) + 9.2,
+    z: -920,
+  },
+  {
+    id: 'void-folded-compass',
+    realmIndex: 5,
+    title: 'Folded-Space Brass Astrolabe',
+    inscription:
+      'The Jiuhuan Chao mapped these nine-ring fold portals ages before sects learned to fly on swords.',
+    x: pathCenterXAtZ(-1008) - 9.8,
+    z: -1008,
+  },
+  {
+    id: 'void-crescent-stele',
+    realmIndex: 5,
+    title: 'Stele of Still Reflection',
+    inscription:
+      'He who walks without hurrying discovers that both sky and reflection meet at the same horizon.',
+    x: pathCenterXAtZ(-1096) + 9.0,
+    z: -1096,
+  },
+  // Realm 6: Body-Integration Ember Wastes (-1140..-1420)
+  {
+    id: 'ember-phoenix-feather',
+    realmIndex: 6,
+    title: 'Ash-Gilded Fenghuang Feather',
+    inscription:
+      'Here ancient fire-cultivators tempered spirit and flesh together inside eruptions of golden earth-qi.',
+    x: pathCenterXAtZ(-1192) - 9.4,
+    z: -1192,
+  },
+  {
+    id: 'ember-pagoda-edict',
+    realmIndex: 6,
+    title: 'Edict of the Obsidian Pagoda',
+    inscription:
+      'Wait for the earth-vein to exhale, ride the rising thermal plume skyward, and look across the ember caldera.',
+    x: pathCenterXAtZ(-1275) + 10.2,
+    z: -1275,
+  },
+  {
+    id: 'ember-crucible-seal',
+    realmIndex: 6,
+    title: 'Seal of Integrated Form',
+    inscription:
+      'Flame destroys nothing truly eternal; it only separates mortal dross from golden marrow.',
+    x: pathCenterXAtZ(-1362) - 9.6,
+    z: -1362,
+  },
+  // Realm 7: Nine-Calamity Tribulation Peaks (-1420..-1700)
+  {
+    id: 'trib-first-seal',
+    realmIndex: 7,
+    title: 'Banner of the First Thunder',
+    inscription:
+      'Cultivators dread the purple calamity bolts, yet resonance [F] beside a charged spire turns sky-wrath into ascent.',
+    x: pathCenterXAtZ(-1472) + 9.8,
+    z: -1472,
+  },
+  {
+    id: 'trib-chain-oath',
+    realmIndex: 7,
+    title: 'Chained Peak Resonance Tablet',
+    inscription:
+      'Nine bronze-amethyst rods stand across these ridges like tuning forks struck by heaven itself.',
+    x: pathCenterXAtZ(-1562) - 9.6,
+    z: -1562,
+  },
+  {
+    id: 'trib-sky-verdict',
+    realmIndex: 7,
+    title: 'Broken Cloud-Verdict Arch',
+    inscription:
+      'Beyond the final thunder ridge waits quiet pearl-white air where gravity forgets to pull downward.',
+    x: pathCenterXAtZ(-1654) + 9.4,
+    z: -1654,
+  },
+  // Realm 8: Grand Dao Origin Sanctum (-1700..-1980)
+  {
+    id: 'origin-taiji-ring',
+    realmIndex: 8,
+    title: 'First Taiji Turning Glyph',
+    inscription:
+      'Dark abyss and bright heaven turn smoothly around one unmoving center—here effortless flight awakens.',
+    x: pathCenterXAtZ(-1770) - 10.2,
+    z: -1770,
+  },
+  {
+    id: 'origin-lotus-sutra',
+    realmIndex: 8,
+    title: 'Unwritten Jade Lotus Tablet',
+    inscription:
+      'Nine realms walked in quiet attention require no final weapon; only stillness remains.',
+    x: pathCenterXAtZ(-1860) + 10.4,
+    z: -1860,
+  },
+  {
+    id: 'origin-ancestral-crown',
+    realmIndex: 8,
+    title: 'Seal of the Dao Ancestor',
+    inscription:
+      'From dusk dust in Mortal Valley to the bloom of the Origin Lotus above nine skies, the pilgrimage closes its eternal circle.',
+    x: 0,
+    z: -1924,
   },
 ];
 
@@ -1037,15 +1448,23 @@ export const SPIRIT_UPDRAFTS: SpiritUpdraft[] = [
   { id: 'upd-outer-spirit-e', realmIndex: 1, x: pathCenterXAtZ(162) + 64, z: 162, radius: 6.5, height: 24, liftAccel: 28 },
   { id: 'upd-outer-xuan-e', realmIndex: 2, x: pathCenterXAtZ(-148) + 66, z: -148, radius: 6.5, height: 26, liftAccel: 28 },
   { id: 'upd-outer-immortal-w', realmIndex: 3, x: pathCenterXAtZ(-392) - 54, z: -392, radius: 7.2, height: 28, liftAccel: 30 },
+  // Upper-realm updrafts guiding players across Void Sea, Ember Wastes, Tribulation Peaks & Origin Sanctum
+  { id: 'upd-13', realmIndex: 5, x: pathCenterXAtZ(-880), z: -880, radius: 7.0, height: 28, liftAccel: 32 },
+  { id: 'upd-14', realmIndex: 5, x: pathCenterXAtZ(-1040), z: -1040, radius: 7.0, height: 28, liftAccel: 32 },
+  { id: 'upd-15', realmIndex: 6, x: pathCenterXAtZ(-1160), z: -1160, radius: 7.0, height: 30, liftAccel: 34 },
+  { id: 'upd-16', realmIndex: 6, x: pathCenterXAtZ(-1390), z: -1390, radius: 7.2, height: 32, liftAccel: 34 },
+  { id: 'upd-17', realmIndex: 7, x: pathCenterXAtZ(-1440), z: -1440, radius: 7.4, height: 32, liftAccel: 35 },
+  { id: 'upd-18', realmIndex: 7, x: pathCenterXAtZ(-1685), z: -1685, radius: 7.8, height: 34, liftAccel: 36 },
+  { id: 'upd-19', realmIndex: 8, x: pathCenterXAtZ(-1800), z: -1800, radius: 8.5, height: 38, liftAccel: 36 },
 ];
 
 /**
- * Generates subtle high-drifting meandering waypoints for the Soul Stream from Mortal Spawn to Divine Apex.
+ * Generates subtle high-drifting meandering waypoints for the Soul Stream from Mortal Spawn to Origin Lotus Altar.
  * Sweeps overhead and gently curves across valleys/passes so it guides without cutting down screen center.
  */
 export function buildSoulStreamWaypoints(): PathWaypoint[] {
   const pts: PathWaypoint[] = [];
-  for (let z = 552; z >= -844; z -= 14) {
+  for (let z = 552; z >= -1940; z -= 20) {
     const cx = pathCenterXAtZ(z);
     const groundY = groundHeightAt(cx, z);
     // Gentle lateral S-curves weaving across mountain flanks while staying visible in the distance
@@ -1059,7 +1478,7 @@ export function buildSoulStreamWaypoints(): PathWaypoint[] {
   }
   const apexY = groundHeightAt(APEX_ALTAR_X, APEX_ALTAR_Z);
   pts.push({ x: APEX_ALTAR_X, y: apexY + 9.5, z: APEX_ALTAR_Z });
-  pts.push({ x: APEX_ALTAR_X, y: apexY + 26, z: APEX_ALTAR_Z - 4 });
+  pts.push({ x: APEX_ALTAR_X, y: apexY + 28, z: APEX_ALTAR_Z - 4 });
   return pts;
 }
 

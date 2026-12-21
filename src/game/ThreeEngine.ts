@@ -27,7 +27,9 @@ import { createWeatherParticles } from './weatherParticles';
 import { buildFiveRealmsWorld } from './worldBuilder';
 import { buildWorldInteractions } from './worldInteractions';
 import {
+  APEX_ALTAR_Z,
   REALMS,
+  RELIC_SECRETS,
   SPIRIT_UPDRAFTS,
   findNearestUndiscoveredRelic,
   getRealmBlendAtZ,
@@ -896,8 +898,22 @@ export class ThreeEngine {
         this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0xffe08a);
         this.trauma = Math.min(1, this.trauma + 0.18);
         saveProgressToStorage(this.sim);
+      } else if (ev.type === 'spatialFold') {
+        this.audio.playSpatialFold();
+        this.soulStream.triggerPulseWave(this.sim.x, this.sim.y + 1.2, this.sim.z, 0x67e8f9);
+        this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.2, this.sim.z, 0x7ef9ff, 22);
+        this.trauma = Math.min(1, this.trauma + 0.24);
+      } else if (ev.type === 'thermalBoost') {
+        this.audio.playThermalLaunch();
+        this.soulStream.spawnBurst(this.sim.x, this.sim.y + 0.8, this.sim.z, 0xffa64d, 20);
+        this.trauma = Math.min(1, this.trauma + 0.16);
+      } else if (ev.type === 'tribulationSurge') {
+        this.audio.playTribulationChord();
+        this.soulStream.triggerPulseWave(this.sim.x, this.sim.y + 1.4, this.sim.z, 0xc4b5fd);
+        this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.6, this.sim.z, 0xe9d5ff, 26);
+        this.trauma = Math.min(1, this.trauma + 0.28);
       } else if (ev.type === 'victory') {
-        this.audio.playRealmAscension(4);
+        this.audio.playRealmAscension(REALMS.length - 1);
         this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0xffe49e);
         clearSavedProgress();
         this.exitCanvasPointerLock();
@@ -1193,7 +1209,10 @@ export class ThreeEngine {
     document.body.dataset.camPitch = this.cameraPitch.toFixed(3);
 
     const realm = REALMS[this.sim.realmIndex];
-    const progressPercent = Math.max(0, Math.min(100, ((545 - this.sim.z) / (545 - -840)) * 100));
+    const progressPercent = Math.max(
+      0,
+      Math.min(100, ((545 - this.sim.z) / (545 - APEX_ALTAR_Z)) * 100)
+    );
 
     this.callbacks.onHudUpdate({
       phase: this.sim.phase,
@@ -1207,7 +1226,7 @@ export class ThreeEngine {
       qi: Math.round(this.sim.qi),
       maxQi: Math.round(this.sim.maxQi),
       discoveredCount: this.sim.discoveredRelicIds.length,
-      totalRelics: 15,
+      totalRelics: RELIC_SECRETS.length,
       discoveredRelicIds: [...this.sim.discoveredRelicIds],
       discoveredClueIds: [...this.sim.discoveredClueIds],
       discoveredSightingIds: [...this.sim.discoveredSightingIds],

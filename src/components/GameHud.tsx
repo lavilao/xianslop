@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { getRealmMechanic } from '../game/realmMechanics';
 import type { HudSnapshot } from '../game/ThreeEngine';
 
 interface GameHudProps {
@@ -19,9 +20,16 @@ export const GameHud: React.FC<GameHudProps> = ({
   onCycleDisplayMode,
 }) => {
   const prevStageRef = useRef<number>(hud.cultivationStageIndex);
+  const prevRealmRef = useRef<number>(hud.realmIndex);
   const [stageWhisper, setStageWhisper] = useState<{
     name: string;
     chinese: string;
+  } | null>(null);
+  const [realmWhisper, setRealmWhisper] = useState<{
+    name: string;
+    chinese: string;
+    mechanicTitle: string;
+    mechanicCue: string;
   } | null>(null);
 
   useEffect(() => {
@@ -36,6 +44,21 @@ export const GameHud: React.FC<GameHudProps> = ({
     }
     prevStageRef.current = hud.cultivationStageIndex;
   }, [hud.cultivationStageIndex, hud.cultivationStageName, hud.cultivationChinese]);
+
+  useEffect(() => {
+    if (hud.realmIndex !== prevRealmRef.current) {
+      const m = getRealmMechanic(hud.realmIndex);
+      setRealmWhisper({
+        name: m.name,
+        chinese: m.chinese,
+        mechanicTitle: m.mechanicTitle,
+        mechanicCue: m.mechanicCue,
+      });
+      const timer = window.setTimeout(() => setRealmWhisper(null), 5600);
+      prevRealmRef.current = hud.realmIndex;
+      return () => window.clearTimeout(timer);
+    }
+  }, [hud.realmIndex]);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4 md:p-6">
@@ -135,10 +158,33 @@ export const GameHud: React.FC<GameHudProps> = ({
       <div className="relative flex items-end justify-between gap-4">
         <div className="w-24" aria-hidden="true" />
 
-        {/* Centered transient calligraphy whispers (Relic Awakened or Cultivation Deepens) */}
+        {/* Centered transient calligraphy whispers (Relic Awakened, Realm Entered, or Cultivation Deepens) */}
         <div className="pointer-events-none flex flex-col items-center gap-2 text-center">
-          {!hud.activeRelicToast && stageWhisper && (
-            <div className="hud-text-shadow px-4 py-1 transition-opacity duration-700">
+          {!hud.activeRelicToast && realmWhisper && (
+            <div
+              className="max-w-xl hud-text-shadow px-12 py-3 transition-opacity duration-700"
+              style={{
+                background:
+                  'radial-gradient(ellipse closest-side at center, rgba(7,11,20,0.44) 0%, rgba(7,11,20,0.16) 62%, rgba(7,11,20,0) 100%)',
+              }}
+            >
+              <div className="font-display text-[11px] tracking-[0.26em] text-[#ffe6a3] uppercase">
+                {realmWhisper.name} · {realmWhisper.chinese}
+              </div>
+              <div className="mt-0.5 font-serif-lore text-sm italic text-[#befded]">
+                {realmWhisper.mechanicTitle} — {realmWhisper.mechanicCue}
+              </div>
+            </div>
+          )}
+
+          {!hud.activeRelicToast && !realmWhisper && stageWhisper && (
+            <div
+              className="hud-text-shadow px-8 py-2 transition-opacity duration-700"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(7,11,20,0.48) 0%, rgba(7,11,20,0) 80%)',
+              }}
+            >
               <div className="font-display text-[11px] tracking-[0.26em] text-[#9efbe6] uppercase">
                 Dao Attunement · {stageWhisper.name}
               </div>
@@ -149,7 +195,13 @@ export const GameHud: React.FC<GameHudProps> = ({
           )}
 
           {hud.activeRelicToast && (
-            <div className="max-w-xl hud-text-shadow px-6 py-2">
+            <div
+              className="max-w-xl hud-text-shadow px-8 py-2.5"
+              style={{
+                background:
+                  'radial-gradient(ellipse at center, rgba(7,11,20,0.56) 0%, rgba(7,11,20,0.24) 58%, rgba(7,11,20,0) 85%)',
+              }}
+            >
               <div className="font-display text-[11px] tracking-[0.24em] text-[#ffe39c] uppercase">
                 {hud.activeRelicToast.title}
               </div>

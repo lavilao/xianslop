@@ -1,4 +1,13 @@
-export type WeatherKind = 'clear' | 'mist' | 'petal_drift' | 'spirit_rain' | 'ember_drift' | 'star_dust';
+export type WeatherKind =
+  | 'clear'
+  | 'mist'
+  | 'petal_drift'
+  | 'spirit_rain'
+  | 'ember_drift'
+  | 'star_dust'
+  | 'void_aurora'
+  | 'thunder_arc'
+  | 'lotus_drift';
 
 export interface AtmosphereState {
   weather: WeatherKind;
@@ -60,10 +69,27 @@ export function evaluateAtmosphere(elapsed: number, realmIndex: number): Atmosph
     weather = 'star_dust';
     weatherIntensity = 0.68;
     fogMultiplier = 0.92;
-  } else {
+  } else if (realmIndex === 4) {
     weather = wCycle < 0.6 ? 'petal_drift' : 'star_dust';
     weatherIntensity = 0.5;
     fogMultiplier = 0.95;
+  } else if (realmIndex === 5) {
+    weather = 'void_aurora';
+    weatherIntensity = 0.78;
+    fogMultiplier = 0.9;
+  } else if (realmIndex === 6) {
+    weather = 'ember_drift';
+    weatherIntensity = 0.9;
+    fogMultiplier = 1.14;
+  } else if (realmIndex === 7) {
+    weather = wCycle < 0.7 ? 'thunder_arc' : 'spirit_rain';
+    weatherIntensity = 0.85;
+    fogMultiplier = 1.1;
+    rainGain = weather === 'spirit_rain' ? 0.55 : 0.22;
+  } else {
+    weather = 'lotus_drift';
+    weatherIntensity = 0.76;
+    fogMultiplier = 0.88;
   }
 
   const windAngle = Math.sin(elapsed * 0.08) * 1.15 + 0.4;

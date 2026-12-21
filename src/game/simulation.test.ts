@@ -100,7 +100,7 @@ test('starting directly in Shattered Immortal Cosmos initializes Nascent Soul st
   assert.ok(sim.maxQi >= 175);
 });
 
-test('reaching the Divine Apex Altar triggers victory and transitions to gameover phase', () => {
+test('reaching the Origin Lotus Altar triggers victory and crowns Dao Ancestor', () => {
   const sim = createInitialSimulation('playing');
   sim.x = 0;
   sim.z = APEX_ALTAR_Z;
@@ -108,7 +108,7 @@ test('reaching the Divine Apex Altar triggers victory and transitions to gameove
   sim.grounded = true;
   const events = stepSimulation(sim, idleInput(), 0.016);
   assert.equal(sim.ascendedDivine, true);
-  assert.equal(sim.cultivationStageName, 'Almighty Sovereign');
+  assert.equal(sim.cultivationStageName, 'Dao Ancestor');
   assert.equal(sim.phase, 'gameover');
   assert.ok(events.some((e) => e.type === 'victory'));
 });

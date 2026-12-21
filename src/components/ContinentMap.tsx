@@ -61,7 +61,17 @@ export const ContinentMap: React.FC<ContinentMapProps> = ({
     return pts.join(' ');
   }, []);
 
-  const bandColors = ['#2d3c2b', '#1c3b34', '#221d38', '#182442', '#3a334e'];
+  const bandColors = [
+    '#2d3c2b', // 0 Mortal Valley
+    '#1c3b34', // 1 Spiritual Mountain
+    '#221d38', // 2 Xuan Abyss
+    '#182442', // 3 Shattered Immortal Cosmos
+    '#3a334e', // 4 Divine Apex
+    '#153852', // 5 Void-Refining Star Sea
+    '#4a2118', // 6 Ember Wastes
+    '#2f2152', // 7 Tribulation Peaks
+    '#4a4459', // 8 Origin Sanctum
+  ];
 
   return (
     <div className="space-y-2.5">
@@ -71,7 +81,7 @@ export const ContinentMap: React.FC<ContinentMapProps> = ({
           {LOST_CIVILIZATION_CANON.pinyin} ({LOST_CIVILIZATION_CANON.chinese})
         </span>
         <span className="tabular-nums text-[#9efbe6]">
-          280m × 1,420m · {EXPLORATION_SITES.length} sites
+          280m × 2,540m · {REALMS.length} realms · {EXPLORATION_SITES.length} sites
         </span>
       </div>
 
@@ -80,7 +90,7 @@ export const ContinentMap: React.FC<ContinentMapProps> = ({
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
           className="block h-auto w-full"
           role="img"
-          aria-label="Interactive Five-Realms Continent Map"
+          aria-label="Interactive Nine-Realms Continent Map"
         >
           {/* Five Realm Atmospheric Bands */}
           {REALMS.map((realm, idx) => {

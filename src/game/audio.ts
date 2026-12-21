@@ -498,7 +498,7 @@ export class XianxiaAudioEngine {
   }
 
   public setRealm(realmIndex: number): void {
-    this.currentRealm = Math.max(0, Math.min(4, realmIndex));
+    this.currentRealm = Math.max(0, Math.min(REALM_MUSIC_PROFILES.length - 1, realmIndex));
     if (!this.ctx || !this.padOscA || !this.padOscB || !this.padOscC) return;
     const now = this.ctx.currentTime;
     const root = REALM_MUSIC_PROFILES[this.currentRealm].rootHz;
@@ -506,7 +506,8 @@ export class XianxiaAudioEngine {
     this.padOscB.frequency.setTargetAtTime(root * 1.5, now, 1.8);
     this.padOscC.frequency.setTargetAtTime(root * 2.004, now, 1.8);
     if (this.padFilter) {
-      const targetCutoff = this.currentRealm === 2 ? 320 : this.currentRealm === 4 ? 760 : 500;
+      const targetCutoff =
+        this.currentRealm === 2 ? 320 : this.currentRealm === 4 || this.currentRealm === 8 ? 780 : 520;
       this.padFilter.frequency.setTargetAtTime(targetCutoff, now, 1.8);
     }
   }
@@ -769,13 +770,60 @@ export class XianxiaAudioEngine {
   public playRealmAscension(realmIndex: number): void {
     this.setRealm(realmIndex);
     if (!this.ctx || this.muted) return;
-    const profile = REALM_MUSIC_PROFILES[Math.min(4, realmIndex)];
+    const profile = REALM_MUSIC_PROFILES[Math.max(0, Math.min(REALM_MUSIC_PROFILES.length - 1, realmIndex))];
     const now = this.ctx.currentTime;
     this.triggerBronzeBell(profile.rootHz, now, 5.5, 0.85);
     [2, 3, 5, 6, 8, 9].forEach((idx, i) => {
       this.triggerGuzhengNote(profile.scale[idx], now + i * 0.11, 3.0, 0.7);
     });
     this.triggerXiaoNote(profile.scale[7], now + 0.35, 3.4, 0.72, 0.95);
+  }
+
+  /** Shimmering spatial fold portal warp chime (Realm 5: Void-Refining Star Sea) */
+  public playSpatialFold(): void {
+    if (!this.ctx || this.muted) return;
+    const scale = REALM_MUSIC_PROFILES[this.currentRealm].scale;
+    const now = this.ctx.currentTime;
+    this.triggerXiaoNote(scale[4], now, 1.6, 0.68, 0.82);
+    this.triggerGuzhengNote(scale[7], now + 0.05, 2.2, 0.74);
+    this.triggerGuzhengNote(scale[9], now + 0.11, 2.5, 0.72);
+    this.triggerBronzeBell(scale[8], now, 3.2, 0.55);
+  }
+
+  /** Warm roaring thermal plume lift (Realm 6: Body-Integration Ember Wastes) */
+  public playThermalLaunch(): void {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(190, now);
+      bp.frequency.exponentialRampToValueAtTime(820, now + 0.55);
+      bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.dryBus ?? this.ctx.destination);
+      src.start(now, 0, 0.7);
+    }
+    const scale = REALM_MUSIC_PROFILES[this.currentRealm].scale;
+    this.triggerBronzeBell(scale[1], now, 2.4, 0.45);
+  }
+
+  /** Electric resonance chord when absorbing heavenly lightning at a Tribulation Spire (Realm 7) */
+  public playTribulationChord(): void {
+    if (!this.ctx || this.muted) return;
+    const scale = REALM_MUSIC_PROFILES[this.currentRealm].scale;
+    const now = this.ctx.currentTime;
+    this.triggerBronzeBell(scale[0], now, 4.4, 0.85);
+    this.triggerBronzeBell(scale[4], now + 0.04, 3.8, 0.68);
+    this.triggerGuzhengNote(scale[8], now + 0.02, 2.6, 0.82);
+    this.triggerXiaoNote(scale[9], now + 0.08, 2.5, 0.72, 1.06);
   }
 
   public dispose(): void {

@@ -40,6 +40,7 @@ interface DragonActor {
   foreLimbGroup: THREE.Group;
   hindLimbGroup: THREE.Group;
   tailFinMesh: THREE.Mesh;
+  pearlGroup: THREE.Group;
   accumProgress: number;
 }
 
@@ -87,82 +88,92 @@ interface JinliActor {
   arcHeight: number;
 }
 
-const DRAGON_RINGS = 34;
-const DRAGON_RADIAL = 12;
+const DRAGON_RINGS = 42;
+const DRAGON_RADIAL = 16;
 const FEATHER_MOTES = 72;
 
-export function createMythicSkyAndEvents(): MythicSkySystem {
+export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySystem {
   const group = new THREE.Group();
   const disposables: { dispose: () => void }[] = [];
 
   // Shared calibrated materials
   const azureDragonMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.72,
-    metalness: 0.08,
-    envMapIntensity: 0.28,
+    roughness: 0.62,
+    metalness: 0.14,
+    envMapIntensity: 0.34,
+    bumpMap: scaleBump ?? null,
+    bumpScale: scaleBump ? 0.14 : 0,
   });
-  applyRimLitOrganicShader(azureDragonMat, 0x7ef9e0, 0.48);
+  applyRimLitOrganicShader(azureDragonMat, 0x7ef9e0, 0.52);
 
   const goldDragonMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.54,
-    metalness: 0.36,
-    envMapIntensity: 0.38,
+    roughness: 0.44,
+    metalness: 0.42,
+    envMapIntensity: 0.46,
+    bumpMap: scaleBump ?? null,
+    bumpScale: scaleBump ? 0.14 : 0,
   });
-  applyRimLitOrganicShader(goldDragonMat, 0xffe49c, 0.44);
+  applyRimLitOrganicShader(goldDragonMat, 0xffe49c, 0.48);
 
   const fenghuangMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.68,
-    metalness: 0.12,
-    envMapIntensity: 0.3,
+    roughness: 0.58,
+    metalness: 0.18,
+    envMapIntensity: 0.34,
   });
-  applyRimLitOrganicShader(fenghuangMat, 0xffb36b, 0.45);
+  applyRimLitOrganicShader(fenghuangMat, 0xffb36b, 0.48);
 
   const huangMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.66,
-    metalness: 0.14,
-    envMapIntensity: 0.3,
+    roughness: 0.56,
+    metalness: 0.2,
+    envMapIntensity: 0.34,
   });
-  applyRimLitOrganicShader(huangMat, 0x7ef9e0, 0.46);
+  applyRimLitOrganicShader(huangMat, 0x7ef9e0, 0.5);
 
   const qilinMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.68,
-    metalness: 0.16,
-    envMapIntensity: 0.34,
+    roughness: 0.6,
+    metalness: 0.22,
+    envMapIntensity: 0.38,
     transparent: true,
     opacity: 1.0,
+    bumpMap: scaleBump ?? null,
+    bumpScale: scaleBump ? 0.1 : 0,
   });
-  applyRimLitOrganicShader(qilinMat, 0x9efbe6, 0.42);
+  applyRimLitOrganicShader(qilinMat, 0x9efbe6, 0.46);
 
   const jinliMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.5,
-    metalness: 0.26,
-    envMapIntensity: 0.34,
+    roughness: 0.42,
+    metalness: 0.32,
+    envMapIntensity: 0.42,
+    bumpMap: scaleBump ?? null,
+    bumpScale: scaleBump ? 0.08 : 0,
   });
-  applyRimLitOrganicShader(jinliMat, 0xffcf70, 0.46);
+  applyRimLitOrganicShader(jinliMat, 0xffcf70, 0.5);
 
   const xuanwuMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.9,
-    metalness: 0.06,
-    envMapIntensity: 0.18,
+    roughness: 0.84,
+    metalness: 0.08,
+    envMapIntensity: 0.22,
+    bumpMap: scaleBump ?? null,
+    bumpScale: scaleBump ? 0.16 : 0,
   });
-  applyRimLitOrganicShader(xuanwuMat, 0x3eb59e, 0.24);
+  applyRimLitOrganicShader(xuanwuMat, 0x3eb59e, 0.28);
 
   const kunMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.62,
-    metalness: 0.18,
-    envMapIntensity: 0.3,
+    roughness: 0.54,
+    metalness: 0.24,
+    envMapIntensity: 0.36,
     transparent: true,
     opacity: 0.88,
   });
-  applyRimLitOrganicShader(kunMat, 0x70e4ff, 0.56);
+  applyRimLitOrganicShader(kunMat, 0x70e4ff, 0.62);
 
   const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe89e });
   const tribulationCloudMat = new THREE.MeshBasicMaterial({
@@ -235,20 +246,21 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       12
     );
     for (const sx of [-1, 1]) {
+      // Swept primary stag antler + two forked tines
       b.addTube(
         [
           new THREE.Vector3(sx * 0.42, 0.56, -0.15),
-          new THREE.Vector3(sx * 1.12, 1.48, -1.25),
-          new THREE.Vector3(sx * 1.55, 2.28, -2.45),
+          new THREE.Vector3(sx * 1.15, 1.54, -1.25),
+          new THREE.Vector3(sx * 1.68, 2.52, -2.65),
         ],
-        (t) => 0.17 * (1 - t * 0.74),
+        (t) => 0.18 * (1 - t * 0.72),
         (_t, _a, out) => out.setHex(hornHex),
-        6
+        7
       );
       b.addTube(
         [
           new THREE.Vector3(sx * 0.92, 1.25, -0.9),
-          new THREE.Vector3(sx * 1.42, 1.92, -0.68),
+          new THREE.Vector3(sx * 1.48, 2.04, -0.64),
         ],
         (t) => 0.11 * (1 - t * 0.68),
         (_t, _a, out) => out.setHex(hornHex),
@@ -256,25 +268,83 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       );
       b.addTube(
         [
-          new THREE.Vector3(sx * 0.38, 0.02, 1.95),
-          new THREE.Vector3(sx * 1.45, -0.2, 1.5),
-          new THREE.Vector3(sx * 2.45, -0.65, 0.25),
+          new THREE.Vector3(sx * 1.32, 1.88, -1.78),
+          new THREE.Vector3(sx * 2.05, 2.48, -1.62),
         ],
-        (t) => 0.075 * (1 - t * 0.78),
+        (t) => 0.095 * (1 - t * 0.72),
         (_t, _a, out) => out.setHex(hornHex),
         5
       );
+      // Long flowing S-curved whiskers/barbels
+      b.addTube(
+        [
+          new THREE.Vector3(sx * 0.38, 0.02, 2.0),
+          new THREE.Vector3(sx * 1.45, -0.22, 1.58),
+          new THREE.Vector3(sx * 2.25, -0.58, 0.45),
+          new THREE.Vector3(sx * 2.95, -0.82, -0.85),
+        ],
+        (t) => 0.08 * (1 - t * 0.78),
+        (_t, _a, out) => out.setHex(hornHex),
+        5
+      );
+      // Flame cheek mane tufts flanking the skull
+      b.addCurvedRibOrBlade(
+        [
+          new THREE.Vector3(sx * 0.64, 0.12, 0.35),
+          new THREE.Vector3(sx * 1.35, 0.25, -0.75),
+          new THREE.Vector3(sx * 1.78, 0.08, -1.95),
+        ],
+        (t) => 0.32 * (1 - t * 0.48),
+        () => 0.07,
+        new THREE.Vector3(0, 1, 0),
+        (t, out) => out.setHex(maneHex).lerp(new THREE.Color(hornHex), t * 0.65)
+      );
+      // Heavy brow ridge over glowing eyes
+      b.addCurvedRibOrBlade(
+        [
+          new THREE.Vector3(sx * 0.22, 0.42, 1.32),
+          new THREE.Vector3(sx * 0.56, 0.48, 0.92),
+          new THREE.Vector3(sx * 0.78, 0.34, 0.32),
+        ],
+        (t) => 0.14 * (1 - t * 0.35),
+        () => 0.06,
+        new THREE.Vector3(0, 1, 0),
+        (t, out) => out.setHex(primaryHex).lerp(new THREE.Color(maneHex), t * 0.8)
+      );
     }
+    // Lower jaw & beard tuft
+    b.addTube(
+      [
+        new THREE.Vector3(0, -0.28, -0.25),
+        new THREE.Vector3(0, -0.34, 0.75),
+        new THREE.Vector3(0, -0.26, 1.88),
+      ],
+      (t) => 0.48 * (1 - t * 0.52),
+      (_t, _a, out) => out.setHex(maneHex),
+      8
+    );
     b.addCurvedRibOrBlade(
       [
-        new THREE.Vector3(0, 0.68, 0.15),
-        new THREE.Vector3(0, 1.12, -0.75),
-        new THREE.Vector3(0, 0.88, -1.75),
+        new THREE.Vector3(0, -0.46, 0.85),
+        new THREE.Vector3(0, -0.95, 0.12),
+        new THREE.Vector3(0, -1.18, -0.92),
       ],
-      (t) => 0.38 * (1 - t * 0.35),
-      () => 0.12,
+      (t) => 0.32 * (1 - t * 0.42),
+      () => 0.07,
       new THREE.Vector3(1, 0, 0),
       (t, out) => out.setHex(maneHex).lerp(new THREE.Color(hornHex), t * 0.5)
+    );
+    // Triple serrated crown flame crest
+    b.addCurvedRibOrBlade(
+      [
+        new THREE.Vector3(0, 0.68, 0.2),
+        new THREE.Vector3(0, 1.28, -0.78),
+        new THREE.Vector3(0, 1.02, -2.05),
+      ],
+      (t) => 0.46 * (1 - t * 0.32),
+      () => 0.1,
+      new THREE.Vector3(1, 0, 0),
+      (t, out) => out.setHex(maneHex).lerp(new THREE.Color(hornHex), t * 0.55)
     );
     return b.build();
   }
@@ -285,20 +355,33 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       b.addTube(
         [
           new THREE.Vector3(sx * 0.35, -0.15, 0.15),
-          new THREE.Vector3(sx * 1.15, -0.78, -0.22),
-          new THREE.Vector3(sx * 1.48, -1.25, 0.32),
+          new THREE.Vector3(sx * 1.18, -0.76, -0.22),
+          new THREE.Vector3(sx * 1.52, -1.28, 0.34),
         ],
-        (t) => 0.24 * (1 - t * 0.58),
-        (t, _a, out) => out.setHex(primaryHex).lerp(new THREE.Color(clawHex), t * 0.72),
-        6
+        (t) => 0.26 * (1 - t * 0.55),
+        (t, _a, out) => out.setHex(primaryHex).lerp(new THREE.Color(clawHex), t * 0.68),
+        7
       );
-      for (const tz of [-0.14, 0.0, 0.14]) {
+      // Elbow flame-wisp plume
+      b.addCurvedRibOrBlade(
+        [
+          new THREE.Vector3(sx * 1.15, -0.74, -0.24),
+          new THREE.Vector3(sx * 1.58, -0.68, -0.95),
+          new THREE.Vector3(sx * 1.72, -0.52, -1.45),
+        ],
+        (t) => 0.16 * (1 - t * 0.5),
+        () => 0.04,
+        new THREE.Vector3(0, 1, 0),
+        (t, out) => out.setHex(primaryHex).lerp(new THREE.Color(clawHex), t * 0.85)
+      );
+      // Five imperial golden claws
+      for (const tz of [-0.22, -0.11, 0.0, 0.11, 0.22]) {
         b.addTube(
           [
-            new THREE.Vector3(sx * 1.48, -1.25, 0.32 + tz),
-            new THREE.Vector3(sx * 1.68, -1.42, 0.62 + tz * 1.4),
+            new THREE.Vector3(sx * 1.52, -1.28, 0.34 + tz),
+            new THREE.Vector3(sx * 1.78, -1.52, 0.68 + tz * 1.55),
           ],
-          (t) => 0.07 * (1 - t * 0.75),
+          (t) => 0.068 * (1 - t * 0.78),
           (_t, _a, out) => out.setHex(clawHex),
           4
         );
@@ -309,13 +392,19 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
 
   function buildDragonTailFinGeo(primaryHex: number, finHex: number): THREE.BufferGeometry {
     const b = new OrganicMeshBuilder();
-    b.addCurvedRibOrBlade(
-      [new THREE.Vector3(0, 0, 0.2), new THREE.Vector3(0, 0.2, -1.5), new THREE.Vector3(0, 0.45, -3.2)],
-      (t) => 0.95 * Math.sin(t * Math.PI * 0.88 + 0.12),
-      () => 0.07,
-      new THREE.Vector3(0, 1, 0),
-      (t, out) => out.setHex(primaryHex).lerp(new THREE.Color(finHex), t)
-    );
+    for (const s of [-0.25, 0, 0.25]) {
+      b.addCurvedRibOrBlade(
+        [
+          new THREE.Vector3(0, 0, 0.2),
+          new THREE.Vector3(s * 1.4, 0.22, -1.65),
+          new THREE.Vector3(s * 2.6, 0.52, -3.55),
+        ],
+        (t) => (s === 0 ? 1.12 : 0.62) * Math.sin(t * Math.PI * 0.86 + 0.14),
+        () => 0.065,
+        new THREE.Vector3(0, 1, 0),
+        (t, out) => out.setHex(primaryHex).lerp(new THREE.Color(finHex), t)
+      );
+    }
     return b.build();
   }
 
@@ -327,6 +416,7 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     const stride = DRAGON_RADIAL + 1;
     const vertCount = DRAGON_RINGS * stride;
     const positions = new Float32Array(vertCount * 3);
+    const uvs = new Float32Array(vertCount * 2);
     const colors = new Float32Array(vertCount * 3);
     const indices: number[] = [];
 
@@ -340,13 +430,16 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       for (let s = 0; s <= DRAGON_RADIAL; s++) {
         const ang = (s / DRAGON_RADIAL) * Math.PI * 2;
         const idx = (r * stride + s) * 3;
+        const uvIdx = (r * stride + s) * 2;
+        uvs[uvIdx] = (s / DRAGON_RADIAL) * 2.0;
+        uvs[uvIdx + 1] = t * 14.0;
         const sinA = Math.sin(ang);
         if (sinA > 0.86) {
           cTmp.copy(cCrest);
         } else if (sinA < -0.3) {
-          cTmp.copy(cBelly).lerp(cPrimary, t * 0.25);
+          cTmp.copy(cBelly).lerp(cPrimary, t * 0.2);
         } else {
-          const scaleShimmer = 0.92 + 0.08 * Math.sin(r * 2.2 + s * 1.4);
+          const scaleShimmer = 0.9 + 0.1 * Math.sin(r * 2.4 + s * 1.5);
           cTmp.copy(cPrimary).multiplyScalar(scaleShimmer);
         }
         colors[idx] = cTmp.r;
@@ -367,6 +460,7 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.setIndex(indices);
     return geo;
@@ -439,8 +533,31 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     group.add(hindLimbGroup);
 
     const tailFinMesh = new THREE.Mesh(tGeo, mat);
-    tailFinMesh.scale.setScalar(scale * 0.92);
+    tailFinMesh.scale.setScalar(scale * 0.96);
     group.add(tailFinMesh);
+
+    // Orbiting luminous Dragon Pearl (龙珠) drifting ahead of the snout
+    const pearlGroup = new THREE.Group();
+    const pearlCoreMat = new THREE.MeshBasicMaterial({
+      color: isGold ? 0xfff5c2 : 0xa8ffea,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const pearlGeo = new THREE.SphereGeometry(0.46 * scale, 12, 10);
+    const pearlHaloGeo = new THREE.TorusGeometry(0.76 * scale, 0.06 * scale, 6, 20);
+    const pearlHaloMat = new THREE.MeshBasicMaterial({
+      color: isGold ? 0xffd26b : 0x62f7d4,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    pearlGroup.add(new THREE.Mesh(pearlGeo, pearlCoreMat));
+    pearlGroup.add(new THREE.Mesh(pearlHaloGeo, pearlHaloMat));
+    group.add(pearlGroup);
+    disposables.push(pearlCoreMat, pearlGeo, pearlHaloGeo, pearlHaloMat);
 
     const ringCenters: THREE.Vector3[] = [];
     const ringTangents: THREE.Vector3[] = [];
@@ -454,8 +571,8 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       speed,
       phase,
       scale,
-      ringSpacing: 0.0044 * (scale / 1.55),
-      swayAmp: 1.2 * scale,
+      ringSpacing: 0.0038 * (scale / 1.55),
+      swayAmp: 1.25 * scale,
       swayFreq: 2.6,
       anchorX,
       anchorZ,
@@ -466,6 +583,7 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       foreLimbGroup,
       hindLimbGroup,
       tailFinMesh,
+      pearlGroup,
       accumProgress: phase,
     });
   }
@@ -509,6 +627,24 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     -815
   );
 
+  // 1C. Origin Golden Sovereign Dragon circling high above the Grand Dao Origin Sanctum (Z = -1890)
+  const originApexY = groundHeightAt(0, -1890);
+  spawnCelestialDragon(
+    [
+      new THREE.Vector3(-42, originApexY + 26, -1815),
+      new THREE.Vector3(44, originApexY + 34, -1855),
+      new THREE.Vector3(38, originApexY + 38, -1935),
+      new THREE.Vector3(-40, originApexY + 30, -1928),
+      new THREE.Vector3(-48, originApexY + 22, -1868),
+    ],
+    2.05,
+    0.021,
+    0.72,
+    true,
+    0,
+    -1885
+  );
+
   // =========================================================================
   // 2. PAIRED AUSPICIOUS FENGHUANG (凤 & 凰) + LUMINOUS FEATHER TRAIL
   // =========================================================================
@@ -539,17 +675,19 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
 
   function buildFenghuangWingGeo(side: number, baseHex: number, tipHex: number): THREE.BufferGeometry {
     const wb = new OrganicMeshBuilder();
-    for (let f = 0; f < 3; f++) {
-      const zOff = -f * 0.28;
-      const span = 2.65 - f * 0.45;
+    // 5 scalloped layered primary/secondary feather blades per wing
+    for (let f = 0; f < 5; f++) {
+      const zOff = -f * 0.22;
+      const span = 2.95 - f * 0.36;
+      const lift = f < 2 ? 0.42 : 0.24;
       wb.addCurvedRibOrBlade(
         [
-          new THREE.Vector3(side * 0.2, 0.1, 0.35 + zOff),
-          new THREE.Vector3(side * (span * 0.55), 0.35, 0.15 + zOff),
-          new THREE.Vector3(side * span, 0.12, -0.45 + zOff),
+          new THREE.Vector3(side * 0.18, 0.1, 0.42 + zOff),
+          new THREE.Vector3(side * (span * 0.52), lift, 0.22 + zOff),
+          new THREE.Vector3(side * span, 0.08 - f * 0.04, -0.52 + zOff * 1.15),
         ],
-        (t) => 0.38 * (1 - t * 0.52),
-        () => 0.04,
+        (t) => 0.34 * (1 - t * 0.46),
+        () => 0.036,
         new THREE.Vector3(0, 1, 0),
         (t, out) => out.setHex(baseHex).lerp(new THREE.Color(tipHex), t)
       );
@@ -562,15 +700,17 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     plumeB.addCurvedRibOrBlade(
       [
         new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0, 0.18, -1.6),
-        new THREE.Vector3(0, -0.1, -3.4),
-        new THREE.Vector3(0, 0.14, -4.8),
+        new THREE.Vector3(0, 0.2, -1.7),
+        new THREE.Vector3(0, -0.14, -3.5),
+        new THREE.Vector3(0, 0.18, -5.2),
       ],
-      (t) => 0.18 * (0.4 + Math.sin(t * Math.PI) * 0.8),
-      () => 0.03,
+      (t) => 0.18 * (0.38 + Math.sin(t * Math.PI) * 0.86),
+      () => 0.028,
       new THREE.Vector3(0, 1, 0),
       (t, out) => out.setHex(baseHex).lerp(new THREE.Color(tipHex), t)
     );
+    // Ocellated phoenix eye-disc tip
+    plumeB.addSculptedBoulder(new THREE.Vector3(0, 0.2, -5.25), 0.24, 0.06, 0.32, 0.04, tipHex, 0xfff5c0, 1, 3.1);
     return plumeB.build();
   }
 
@@ -955,6 +1095,18 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
   baihuHeadBuilder.addSculptedBoulder(new THREE.Vector3(0, 0.2, 0.45), 0.52, 0.44, 0.62, 0.14, 0xd2dce8, 0xf7fbff, 2, 11.4);
   for (const sx of [-1, 1]) {
     baihuHeadBuilder.addSculptedBoulder(new THREE.Vector3(sx * 0.34, 0.6, 0.25), 0.15, 0.16, 0.1, 0.08, 0x2d3442, 0xeef5fc, 1, 2.2);
+    // Flared white-silver jaw ruff blades
+    baihuHeadBuilder.addCurvedRibOrBlade(
+      [
+        new THREE.Vector3(sx * 0.42, 0.12, 0.36),
+        new THREE.Vector3(sx * 0.72, 0.05, 0.08),
+        new THREE.Vector3(sx * 0.64, -0.06, -0.26),
+      ],
+      (t) => 0.18 * (1 - t * 0.4),
+      () => 0.06,
+      new THREE.Vector3(0, 1, 0),
+      (t, out) => out.setHex(0xeef5fc).lerp(new THREE.Color(0x8aa2bf), t * 0.45)
+    );
   }
   const baihuHeadGeo = baihuHeadBuilder.build();
   const baihuLegGeo = new THREE.CylinderGeometry(0.16, 0.11, 1.12, 8);
@@ -1045,21 +1197,40 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     },
     8
   );
-  // Forked fan tail & dorsal fin
+  // Forked fan tail, arched silk dorsal fin, pectoral veil fins & carp barbels
   carpBuilder.addCurvedRibOrBlade(
-    [new THREE.Vector3(0, 0.0, -0.62), new THREE.Vector3(0, 0.15, -1.05), new THREE.Vector3(0, 0.32, -1.35)],
-    (t) => 0.28 * (0.35 + t * 0.75),
-    () => 0.025,
+    [new THREE.Vector3(0, 0.0, -0.62), new THREE.Vector3(0, 0.16, -1.08), new THREE.Vector3(0, 0.36, -1.48)],
+    (t) => 0.32 * (0.35 + t * 0.8),
+    () => 0.022,
     new THREE.Vector3(0, 1, 0),
     (t, out) => out.setHex(0xffb84d).lerp(new THREE.Color(0xfff0c2), t)
   );
   carpBuilder.addCurvedRibOrBlade(
-    [new THREE.Vector3(0, 0.18, 0.2), new THREE.Vector3(0, 0.32, -0.2)],
-    () => 0.16,
-    () => 0.02,
+    [new THREE.Vector3(0, 0.18, 0.25), new THREE.Vector3(0, 0.38, -0.22), new THREE.Vector3(0, 0.28, -0.58)],
+    (t) => 0.2 * (1 - t * 0.4),
+    () => 0.018,
     new THREE.Vector3(1, 0, 0),
     (_t, out) => out.setHex(0xffd26b)
   );
+  for (const sx of [-1, 1]) {
+    carpBuilder.addCurvedRibOrBlade(
+      [
+        new THREE.Vector3(sx * 0.18, -0.06, 0.24),
+        new THREE.Vector3(sx * 0.46, -0.14, 0.02),
+        new THREE.Vector3(sx * 0.62, -0.16, -0.32),
+      ],
+      (t) => 0.16 * (1 - t * 0.35),
+      () => 0.015,
+      new THREE.Vector3(0, 1, 0),
+      (t, out) => out.setHex(0xffd675).lerp(new THREE.Color(0xfff5d4), t)
+    );
+    carpBuilder.addTube(
+      [new THREE.Vector3(sx * 0.08, -0.02, 0.68), new THREE.Vector3(sx * 0.28, -0.12, 0.56)],
+      (t) => 0.024 * (1 - t * 0.65),
+      (_t, _a, out) => out.setHex(0xffe08a),
+      4
+    );
+  }
   const carpGeo = carpBuilder.build();
   const carpRippleGeo = new THREE.RingGeometry(0.35, 0.85, 20);
   carpRippleGeo.rotateX(-Math.PI / 2);
@@ -1114,7 +1285,7 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
   xuanwuGroup.position.set(xuanX, xuanBaseY, xuanZ);
 
   const xuanBuilder = new OrganicMeshBuilder();
-  // Domed ancient basalt-jade tortoise carapace
+  // Domed ancient basalt-jade tortoise carapace with raised hexagonal keel scutes
   xuanBuilder.addSculptedBoulder(
     new THREE.Vector3(0, 0.8, 0),
     6.4,
@@ -1127,6 +1298,25 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     170.2,
     true
   );
+  for (let sr = -1; sr <= 1; sr++) {
+    for (let sc = -1; sc <= 1; sc++) {
+      const sx = sc * 2.55;
+      const sz = sr * 2.85;
+      const domeY = 3.55 - (Math.abs(sc) * 0.55 + Math.abs(sr) * 0.45);
+      xuanBuilder.addSculptedBoulder(
+        new THREE.Vector3(sx, domeY, sz),
+        1.45,
+        0.52,
+        1.6,
+        0.08,
+        0x173432,
+        0x52a691,
+        1,
+        24 + sr * 7 + sc * 3,
+        true
+      );
+    }
+  }
   // Horned tortoise head emerging south-west toward the Naihe overlook
   xuanBuilder.addTube(
     [
@@ -1190,11 +1380,16 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
     },
     (t, ang, out) => {
       const belly = Math.sin(ang) < -0.25;
-      out
-        .setHex(belly ? 0x62d9f7 : 0x16244f)
-        .lerp(new THREE.Color(0x9be6ff), t * 0.38);
+      const starRib = Math.abs(Math.sin(t * 22.0)) > 0.94 && Math.sin(ang) > 0.05;
+      if (starRib) {
+        out.setHex(0xd6f9ff);
+      } else {
+        out
+          .setHex(belly ? 0x62d9f7 : 0x16244f)
+          .lerp(new THREE.Color(0x9be6ff), t * 0.38);
+      }
     },
-    12
+    14
   );
   // Sweeping celestial wing-pectorals + wide whale-fluke tail
   for (const sx of [-1, 1]) {
@@ -1415,9 +1610,11 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
         dr.foreLimbGroup.visible = false;
         dr.hindLimbGroup.visible = false;
         dr.tailFinMesh.visible = false;
+        dr.pearlGroup.visible = false;
         continue;
       }
       dr.headObj.visible = true;
+      dr.pearlGroup.visible = true;
       const fullDetail = life.detailTier === 'full';
       dr.foreLimbGroup.visible = fullDetail;
       dr.hindLimbGroup.visible = fullDetail;
@@ -1492,13 +1689,21 @@ export function createMythicSkyAndEvents(): MythicSkySystem {
       _look.copy(dr.ringCenters[0]).add(dr.ringTangents[0]);
       dr.headObj.lookAt(_look);
 
+      // Orbit the glowing Dragon Pearl gracefully ahead of the dragon snout
+      dr.pearlGroup.position
+        .copy(dr.ringCenters[0])
+        .addScaledVector(dr.ringTangents[0], 5.6 * dr.scale);
+      dr.pearlGroup.position.y += Math.sin(elapsed * 2.1 + dr.phase * 5) * 0.9;
+      dr.pearlGroup.rotation.y = elapsed * 1.4;
+      dr.pearlGroup.rotation.x = elapsed * 0.8;
+
       if (fullDetail) {
-        dr.foreLimbGroup.position.copy(dr.ringCenters[8]);
-        _look.copy(dr.ringCenters[8]).add(dr.ringTangents[8]);
+        dr.foreLimbGroup.position.copy(dr.ringCenters[10]);
+        _look.copy(dr.ringCenters[10]).add(dr.ringTangents[10]);
         dr.foreLimbGroup.lookAt(_look);
 
-        dr.hindLimbGroup.position.copy(dr.ringCenters[20]);
-        _look.copy(dr.ringCenters[20]).add(dr.ringTangents[20]);
+        dr.hindLimbGroup.position.copy(dr.ringCenters[24]);
+        _look.copy(dr.ringCenters[24]).add(dr.ringTangents[24]);
         dr.hindLimbGroup.lookAt(_look);
 
         dr.tailFinMesh.position.copy(dr.ringCenters[DRAGON_RINGS - 2]);

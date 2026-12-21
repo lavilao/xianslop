@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { REALMS, buildSoulStreamWaypoints, getRealmIndexAtZ } from './worldData';
+import { REALMS, buildSoulStreamWaypoints, getRealmIndexAtZ, groundHeightAt } from './worldData';
 
 export interface SoulStreamSystem {
   group: THREE.Group;
@@ -295,13 +295,22 @@ export function createSoulStreamSystem(): SoulStreamSystem {
     burstGeo.attributes.color.needsUpdate = true;
   }
 
+  const _upAxis = new THREE.Vector3(0, 1, 0);
+  const _slopeNormal = new THREE.Vector3();
+
   function triggerPulseWave(x: number, y: number, z: number, colorHex: number) {
     streamMat.uniforms.uPulseOrigin.value.set(x, y + 1, z);
     streamMat.uniforms.uPulseAge.value = 0;
-    pulseRing.position.set(x, y + 0.35, z);
+    const hL = groundHeightAt(x - 1.5, z);
+    const hR = groundHeightAt(x + 1.5, z);
+    const hB = groundHeightAt(x, z - 1.5);
+    const hF = groundHeightAt(x, z + 1.5);
+    _slopeNormal.set(hL - hR, 3.0, hB - hF).normalize();
+    pulseRing.quaternion.setFromUnitVectors(_upAxis, _slopeNormal);
+    pulseRing.position.set(x, y + 0.55, z);
     pulseRing.scale.setScalar(1);
     ringMat.uniforms.uColor.value.setHex(colorHex);
-    ringMat.uniforms.uOpacity.value = 0.92;
+    ringMat.uniforms.uOpacity.value = 0.88;
     pulseRing.visible = true;
     activeRingTimer = 1.1;
     spawnBurst(x, y + 0.6, z, colorHex, 18);

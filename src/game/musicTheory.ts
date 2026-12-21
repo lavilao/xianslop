@@ -89,6 +89,46 @@ export const REALM_MUSIC_PROFILES: RealmMusicProfile[] = [
     phraseIntervalMax: 9.0,
     weights: { guzheng: 0.82, xiao: 0.92, bell: 1.0, pad: 1.0 },
   },
+  // 5 Void-Refining Star Sea — glassy ethereal B minor pentatonic, bell shimmer & airy zither
+  {
+    index: 5,
+    name: 'Void-Refining Star Sea',
+    rootHz: 185.0,
+    scale: [246.94, 293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77],
+    phraseIntervalMin: 5.8,
+    phraseIntervalMax: 9.6,
+    weights: { guzheng: 0.92, xiao: 0.84, bell: 0.96, pad: 0.94 },
+  },
+  // 6 Body-Integration Ember Wastes — warm dramatic F# minor pentatonic, resonant bronze & low flute
+  {
+    index: 6,
+    name: 'Body-Integration Ember Wastes',
+    rootHz: 185.0,
+    scale: [185.0, 220.0, 246.94, 277.18, 329.63, 369.99, 440.0, 493.88, 554.37, 659.25, 739.99],
+    phraseIntervalMin: 5.0,
+    phraseIntervalMax: 8.4,
+    weights: { guzheng: 0.88, xiao: 0.78, bell: 0.94, pad: 0.88 },
+  },
+  // 7 Nine-Calamity Tribulation Peaks — electric solemn D minor pentatonic, deep bells & sharp arpeggios
+  {
+    index: 7,
+    name: 'Nine-Calamity Tribulation Peaks',
+    rootHz: 146.83,
+    scale: [174.61, 220.0, 261.63, 293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99],
+    phraseIntervalMin: 4.8,
+    phraseIntervalMax: 8.2,
+    weights: { guzheng: 0.94, xiao: 0.86, bell: 1.0, pad: 0.96 },
+  },
+  // 8 Grand Dao Origin Sanctum — luminous timeless C major pentatonic, soaring Xiao & temple harmonic choir
+  {
+    index: 8,
+    name: 'Grand Dao Origin Sanctum',
+    rootHz: 130.81,
+    scale: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5],
+    phraseIntervalMin: 6.2,
+    phraseIntervalMax: 10.4,
+    weights: { guzheng: 0.9, xiao: 1.0, bell: 1.0, pad: 1.0 },
+  },
 ];
 
 function fracNoise(seed: number): number {
@@ -104,7 +144,7 @@ export function pickGuzhengArpeggio(
   seed: number,
   energy: number
 ): MelodyNote[] {
-  const profile = REALM_MUSIC_PROFILES[Math.max(0, Math.min(4, realmIndex))];
+  const profile = REALM_MUSIC_PROFILES[Math.max(0, Math.min(REALM_MUSIC_PROFILES.length - 1, realmIndex))];
   const scale = profile.scale;
   const count = Math.max(3, Math.min(6, Math.round(3 + fracNoise(seed + 1.3) * 2 + energy * 1.4)));
   const ascending = fracNoise(seed + 4.7) > 0.35;
@@ -131,7 +171,7 @@ export function pickGuzhengArpeggio(
  * Generates a slow, lyrical Xiao/Dizi bamboo flute phrase with natural breathing rests.
  */
 export function pickXiaoPhrase(realmIndex: number, seed: number): MelodyNote[] {
-  const profile = REALM_MUSIC_PROFILES[Math.max(0, Math.min(4, realmIndex))];
+  const profile = REALM_MUSIC_PROFILES[Math.max(0, Math.min(REALM_MUSIC_PROFILES.length - 1, realmIndex))];
   const scale = profile.scale;
   const count = 2 + Math.floor(fracNoise(seed + 9.4) * 3); // 2..4 notes
   let idx = 3 + Math.floor(fracNoise(seed + 3.2) * Math.max(1, scale.length - 6));
@@ -184,7 +224,8 @@ export function resolveFootstepSurface(
     if (z > -160 && z < -130 && x > 10) return 'water';
     return 'stone';
   }
-  if (realmIndex === 3) return 'void';
+  if (realmIndex === 3 || realmIndex === 5) return 'void';
+  if (realmIndex === 6 || realmIndex === 7) return 'stone';
   return 'jade';
 }
 

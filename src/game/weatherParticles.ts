@@ -80,6 +80,9 @@ export function createWeatherParticles(): WeatherParticlesSystem {
     const isEmber = atmo.weather === 'ember_drift';
     const isStar = atmo.weather === 'star_dust';
     const isPetal = atmo.weather === 'petal_drift';
+    const isAurora = atmo.weather === 'void_aurora';
+    const isThunder = atmo.weather === 'thunder_arc';
+    const isLotus = atmo.weather === 'lotus_drift';
 
     if (isRain) {
       mat.color.setHex(0xbdeef5);
@@ -90,6 +93,15 @@ export function createWeatherParticles(): WeatherParticlesSystem {
     } else if (isStar) {
       mat.color.setHex(0xbfefff);
       mat.size = 0.44;
+    } else if (isAurora) {
+      mat.color.setHex(0x67e8f9);
+      mat.size = 0.56;
+    } else if (isThunder) {
+      mat.color.setHex(0xc4b5fd);
+      mat.size = 0.38;
+    } else if (isLotus) {
+      mat.color.setHex(0xa8ffea);
+      mat.size = 0.52;
     } else if (isPetal) {
       mat.color.setHex(0xffcddb);
       mat.size = 0.48;
@@ -98,10 +110,10 @@ export function createWeatherParticles(): WeatherParticlesSystem {
       mat.size = 0.35;
     }
 
-    mat.opacity = Math.min(0.75, atmo.weatherIntensity * 0.65 * brightnessScale);
+    mat.opacity = Math.min(0.78, atmo.weatherIntensity * 0.65 * brightnessScale);
 
-    const fallVel = isRain ? -14.5 : isEmber ? 1.8 : isStar ? -0.45 : -2.2;
-    const windScale = isRain ? 4.8 : 3.2;
+    const fallVel = isRain ? -14.5 : isEmber ? 2.1 : isThunder ? -3.8 : isLotus ? 0.65 : isAurora ? 0.45 : isStar ? -0.45 : -2.2;
+    const windScale = isRain ? 4.8 : isThunder ? 5.2 : 3.2;
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const idx = i * 3;

@@ -9,7 +9,7 @@ import {
 } from './organicGeo';
 import {
   APEX_ALTAR_X,
-  APEX_ALTAR_Z,
+  DIVINE_COURT_Z,
   EXPLORATION_SITES,
   RELIC_SECRETS,
   SPIRIT_UPDRAFTS,
@@ -21,11 +21,13 @@ import {
   buildBambooClumpGeo,
   buildChineseRoofGeo,
   buildGnarledTreeGeos,
+  buildRelicShrineDetails,
   buildStoneArchBridgeGroup,
   buildTraditionalHouseGroup,
 } from './xianxiaModels';
 import { buildRegionalCivilizations } from './civilizationsBuilder';
 import { buildOuterContinent } from './continentBuilder';
+import { createExpandedRealms } from './expandedRealmsBuilder';
 import { buildLivingWorld } from './livingWorld';
 import { buildMortalAntiquity } from './mortalAntiquityBuilder';
 import { buildMortalLifeExtensions } from './mortalLifeBuilder';
@@ -175,6 +177,16 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   });
   applyRimLitOrganicShader(organicFoliageMat, 0xffd4a6, 0.24);
 
+  const roofTileMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: textures.roofTileMap,
+    bumpMap: textures.roofTileBump,
+    bumpScale: 0.14,
+    roughness: 0.44,
+    metalness: 0.22,
+    envMapIntensity: 0.42,
+  });
+
   disposables.push(
     stoneMat,
     darkStoneMat,
@@ -191,7 +203,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     lanternGlowMat,
     contactShadowMat,
     organicVertexMat,
-    organicFoliageMat
+    organicFoliageMat,
+    roofTileMat
   );
 
   // Coiling Golden Dragon helical ornament geometry for Divine Court / Jade Palace pillars
@@ -423,7 +436,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
         woodMat,
         crimsonMat: crimsonLacquerMat,
         warmPaperMat,
-        roofMat: organicVertexMat,
+        roofMat: roofTileMat,
         lanternMat: lanternGlowMat,
       },
       {
@@ -561,59 +574,17 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     return g;
   }
 
-  // Helper: Sculpted Relic Shrine
+  // Helper: Sculpted Ornate Relic Shrine (Xumizuo lotus plinth, dragon pillars, canopy eave, brazier)
   function createRelicShrine(relicId: string, x: number, z: number): THREE.Group {
     const g = new THREE.Group();
     const y = groundHeightAt(x, z);
     g.position.set(x, y - 0.05, z);
 
-    const rb = new OrganicMeshBuilder();
-    rb.addSculptedBoulder(new THREE.Vector3(0, 0.15, 0), 1.85, 0.48, 1.85, 0.18, 0x3b404d, 0x727885, 2, x + z, true);
-    rb.addTube(
-      [new THREE.Vector3(0, 0.3, 0), new THREE.Vector3(0, 1.6, 0), new THREE.Vector3(0, 2.75, 0)],
-      (t) => 0.62 - t * 0.18,
-      (t, _a, out) => out.setHex(0x283242).lerp(new THREE.Color(0x526575), t),
-      8
-    );
-    const shrineGeo = rb.build();
-    disposables.push(shrineGeo);
-    const shrineMesh = new THREE.Mesh(shrineGeo, organicVertexMat);
-    shrineMesh.castShadow = true;
-    shrineMesh.receiveShadow = true;
-    g.add(shrineMesh);
-
-    const plate = new THREE.Mesh(boxGeo, jadeMat);
-    plate.scale.set(0.65, 1.75, 0.46);
-    plate.position.y = 1.65;
-    g.add(plate);
-
-    const orbGeo = new THREE.OctahedronGeometry(0.46, 1);
-    const orbMat = new THREE.MeshStandardMaterial({
-      color: 0x7ef9e0,
-      emissive: new THREE.Color(0x38f2c8),
-      emissiveIntensity: 1.4,
-      roughness: 0.25,
-      metalness: 0.15,
-    });
-    disposables.push(orbGeo, orbMat);
-    const orb = new THREE.Mesh(orbGeo, orbMat);
-    orb.position.y = 3.55;
-    g.add(orb);
-
-    const ringGeo = new THREE.TorusGeometry(0.75, 0.05, 8, 28);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x9efbe6,
-      transparent: true,
-      opacity: 0.85,
-    });
-    disposables.push(ringGeo, ringMat);
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.y = 3.55;
-    g.add(ring);
+    const { orb, ring } = buildRelicShrineDetails(g, stoneMat, jadeMat, bronzeMat, goldGlowMat, disposables);
 
     const cs = new THREE.Mesh(shadowDiscGeo, contactShadowMat);
-    cs.scale.set(2.0, 1, 2.0);
-    cs.position.y = 0.08;
+    cs.scale.set(2.35, 1, 2.35);
+    cs.position.y = 0.06;
     g.add(cs);
 
     relicMeshes.set(relicId, { group: g, orb, ring });
@@ -1293,7 +1264,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   for (let i = 0; i < clumpCount; i++) {
     const bz = 14 + ((i * 79) % 256);
     const side = i % 2 === 0 ? -1 : 1;
-    const offset = 8.2 + ((i * 37) % 22);
+    const offset = 11.4 + ((i * 37) % 24);
     const bx = pathCenterXAtZ(bz) + side * offset;
     const by = groundHeightAt(bx, bz);
     dummy.position.set(bx, by - 0.25, bz);
@@ -1664,7 +1635,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
 
   // --- POPULATE REALM 4: THE DIVINE COURT (TIANTING 天庭), NANTIANMEN & JADE PALACE (z = -560..-860) ---
   group.add(createRealmGate(-560, false, true));
-  addGodRay(APEX_ALTAR_X, 195, APEX_ALTAR_Z, 5.5, 25.0, 96, 0xffe8a6, 0.2, 0.15, -0.1);
+  addGodRay(APEX_ALTAR_X, 195, DIVINE_COURT_Z, 5.5, 25.0, 96, 0xffe8a6, 0.2, 0.15, -0.1);
 
   // Polished Slope-Aligned White-Jade Ceremonial Pavement (z = -564..-832)
   const jadePaverGeo = new THREE.BoxGeometry(10.8, 0.26, 7.2);
@@ -1925,9 +1896,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   // =========================================================================
   // THE GRAND JADE PALACE (玉皇殿) & LINGXIAO BAODIAN (凌霄宝殿) AT THE APEX
   // =========================================================================
-  const apexY = groundHeightAt(APEX_ALTAR_X, APEX_ALTAR_Z);
+  const apexY = groundHeightAt(APEX_ALTAR_X, DIVINE_COURT_Z);
   const apexGroup = new THREE.Group();
-  apexGroup.position.set(APEX_ALTAR_X, apexY - 0.1, APEX_ALTAR_Z);
+  apexGroup.position.set(APEX_ALTAR_X, apexY - 0.1, DIVINE_COURT_Z);
 
   // Grand White-Jade Yutai Courtyard Terrace flanking the Ascension Altar (walkable central path clear!)
   for (const side of [-1, 1]) {
@@ -1942,7 +1913,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     rail.position.set(side * 11.8, 1.85, 2.0);
     apexGroup.add(rail);
 
-    createHeavenlySidePalace(side * 21.5, apexY + 1.2, APEX_ALTAR_Z + 4.0, side * -Math.PI * 0.5, 2);
+    createHeavenlySidePalace(side * 21.5, apexY + 1.2, DIVINE_COURT_Z + 4.0, side * -Math.PI * 0.5, 2);
   }
 
   // LINGXIAO BAODIAN (凌霄宝殿) — Towering Triple-Eaved Concave Golden Sanctum (z = -853)
@@ -2325,8 +2296,12 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const livingWorld = buildLivingWorld();
   group.add(livingWorld.group);
 
-  const mythicSky = createMythicSkyAndEvents();
+  const mythicSky = createMythicSkyAndEvents(textures.scaleBump);
   group.add(mythicSky.group);
+
+  // --- EXPANDED UPPER REALMS 5–8 (VOID SEA, EMBER WASTES, TRIBULATION PEAKS, ORIGIN SANCTUM) ---
+  const expandedRealms = createExpandedRealms(textures);
+  group.add(expandedRealms.group);
 
   function update(
     elapsed: number,
@@ -2346,6 +2321,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     worldEventsSys.update(elapsed, brightnessScale, playerX, playerZ, civilizations.sealedChainMeshes);
     livingWorld.update(elapsed, brightnessScale, playerX, playerZ, pulseWaveTimer);
     mythicSky.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, playerDashing);
+    expandedRealms.update(elapsed, brightnessScale);
 
     for (let i = 0; i < godRayMats.length; i++) {
       godRayMats[i].uniforms.uTime.value = elapsed;
@@ -2363,7 +2339,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     relicMeshes.forEach((entry, id) => {
       const discovered = discoveredIds.includes(id);
       entry.orb.rotation.y = elapsed * (discovered ? 1.8 : 0.9);
-      entry.orb.position.y = 3.55 + Math.sin(elapsed * 2.2 + id.length) * 0.25;
+      entry.orb.position.y = 4.05 + Math.sin(elapsed * 2.2 + id.length) * 0.25;
+      entry.ring.position.y = entry.orb.position.y;
       entry.ring.rotation.x = Math.PI / 2 + Math.sin(elapsed * 1.4) * 0.35;
       entry.ring.rotation.y = elapsed * 1.2;
 
@@ -2416,6 +2393,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       worldEventsSys.dispose();
       livingWorld.dispose();
       mythicSky.dispose();
+      expandedRealms.dispose();
       disposables.forEach((d) => d.dispose());
     },
   };

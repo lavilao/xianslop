@@ -42,7 +42,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Chronicle of the Five Realms"
+          aria-label="Chronicle of the Nine Realms"
           className="flex max-h-[84vh] w-full max-w-2xl flex-col border border-[#e6c87a]/55 bg-[#0e141f]/95 p-6 text-[#f4ebd9]"
         >
           <div className="flex items-center justify-between gap-4 border-b border-[#e6c87a]/25 pb-4">
@@ -51,7 +51,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
                 Chronicle of Secrets
               </div>
               <h2 className="mt-1 font-display text-2xl font-bold tracking-wider text-[#fdf4e3]">
-                Inscriptions of the Five Realms ({hud.discoveredCount}/{hud.totalRelics})
+                Inscriptions of the Nine Realms ({hud.discoveredCount}/{hud.totalRelics})
               </h2>
             </div>
             <button
@@ -67,7 +67,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
             <div className="border border-[#e6c87a]/30 bg-[#131b29]/90 p-4">
               <div className="flex items-baseline justify-between">
                 <span className="font-display text-sm font-semibold tracking-wider text-[#ffe39c]">
-                  Five-Realms Continent Atlas · 五界舆图
+                  Nine-Realms Continent Atlas · 九界舆图
                 </span>
                 <span className="text-xs text-[#9efbe6] tabular-nums">
                   {EXPLORATION_SITES.length} sites
