@@ -158,6 +158,22 @@ export interface AncientClue {
 }
 
 export const WORLD_Z_MAX = 560;
+export const CONTINENT_HALF_WIDTH = 140; // ~280m east–west × 1,420m north–south playable non-linear continent
+
+export const LOST_CIVILIZATION_CANON = {
+  english: 'Nine-Ring Court',
+  pinyin: 'Jiuhuan Chao',
+  chinese: '九环朝',
+  summary:
+    'A pre-sect bronze-and-jade astronomical court whose nine-ring star-script, hydraulic works, and armillary shrines bridge Mortal Valley, the Shattered Cosmos, and the Divine Court. Why its builders sealed their western tomb from within remains unspoken.',
+} as const;
+
+export interface ContinentalRoute {
+  id: string;
+  from: string;
+  to: string;
+  kind: 'main' | 'spur' | 'outer_loop';
+}
 export const WORLD_Z_MIN = -860;
 export const APEX_ALTAR_Z = -840;
 export const APEX_ALTAR_X = 0;
@@ -516,6 +532,83 @@ export const EXPLORATION_SITES: ExplorationSite[] = [
     radius: 16,
     elevationDelta: 0.4,
   },
+  // --- OUTER-CONTINENT NON-LINEAR PROVINCES (beyond the old ±74m corridor) ---
+  {
+    id: 'mortal-east-terraces',
+    realmIndex: 0,
+    name: 'Cloud-Step Rice Hamlets',
+    x: pathCenterXAtZ(406) + 96,
+    z: 406,
+    radius: 18,
+    elevationDelta: 2.2,
+  },
+  {
+    id: 'mortal-west-pass',
+    realmIndex: 0,
+    name: 'Jiuhuan Chao Outer Watchtower',
+    x: pathCenterXAtZ(362) - 96,
+    z: 362,
+    radius: 17,
+    elevationDelta: 3.8,
+  },
+  {
+    id: 'spiritual-east-beastwood',
+    realmIndex: 1,
+    name: 'Spirit-Mist Beastwood Sanctuary',
+    x: pathCenterXAtZ(162) + 94,
+    z: 162,
+    radius: 20,
+    elevationDelta: 2.6,
+  },
+  {
+    id: 'spiritual-west-cave',
+    realmIndex: 1,
+    name: 'Cliffside Cave of Enlightenment',
+    x: pathCenterXAtZ(92) - 92,
+    z: 92,
+    radius: 17,
+    elevationDelta: 5.2,
+  },
+  {
+    id: 'xuan-east-lantern-field',
+    realmIndex: 2,
+    name: 'Lantern Marsh & Ferryman Hamlet',
+    x: pathCenterXAtZ(-148) + 92,
+    z: -148,
+    radius: 18,
+    elevationDelta: -2.6,
+  },
+  {
+    id: 'immortal-west-archipelago',
+    realmIndex: 3,
+    name: 'Broken Sovereign Observatory Isle',
+    x: pathCenterXAtZ(-392) - 90,
+    z: -392,
+    radius: 18,
+    elevationDelta: 2.0,
+  },
+];
+
+export const CONTINENTAL_ROUTES: ContinentalRoute[] = [
+  { id: 'r-mortal-market', from: 'mortal-market-town', to: 'mortal-buried-city', kind: 'spur' },
+  { id: 'r-mortal-east-1', from: 'mortal-ancient-aqueduct', to: 'mortal-east-terraces', kind: 'outer_loop' },
+  { id: 'r-mortal-east-2', from: 'mortal-east-terraces', to: 'spiritual-herb-hermitage', kind: 'outer_loop' },
+  { id: 'r-mortal-west-1', from: 'mortal-buried-city', to: 'mortal-west-pass', kind: 'outer_loop' },
+  { id: 'r-mortal-west-2', from: 'mortal-west-pass', to: 'mortal-sealed-necropolis', kind: 'spur' },
+  { id: 'r-mortal-obs', from: 'mortal-buried-city', to: 'mortal-sunken-observatory', kind: 'spur' },
+  { id: 'r-mortal-tomb', from: 'mortal-sunken-observatory', to: 'mortal-sealed-necropolis', kind: 'spur' },
+  { id: 'r-mortal-west-north', from: 'mortal-west-pass', to: 'spiritual-alchemy-court', kind: 'outer_loop' },
+  { id: 'r-spirit-east', from: 'spiritual-herb-hermitage', to: 'spiritual-east-beastwood', kind: 'outer_loop' },
+  { id: 'r-spirit-west', from: 'spiritual-sword-sect', to: 'spiritual-west-cave', kind: 'outer_loop' },
+  { id: 'r-spirit-to-xuan-e', from: 'spiritual-east-beastwood', to: 'xuan-spirit-market', kind: 'outer_loop' },
+  { id: 'r-xuan-east', from: 'xuan-spirit-market', to: 'xuan-east-lantern-field', kind: 'outer_loop' },
+  { id: 'r-xuan-east-n', from: 'xuan-east-lantern-field', to: 'xuan-judgment-court', kind: 'outer_loop' },
+  { id: 'r-xuan-west', from: 'xuan-memory-lake', to: 'xuan-soul-pier', kind: 'spur' },
+  { id: 'r-xuan-west-n', from: 'xuan-soul-pier', to: 'xuan-chained-peak', kind: 'spur' },
+  { id: 'r-immortal-west', from: 'xuan-chained-peak', to: 'immortal-west-archipelago', kind: 'outer_loop' },
+  { id: 'r-immortal-east', from: 'immortal-sanctuary-isle', to: 'immortal-star-archive', kind: 'outer_loop' },
+  { id: 'r-divine-w', from: 'divine-archives-w', to: 'divine-star-garden-w', kind: 'spur' },
+  { id: 'r-divine-e', from: 'divine-archives-e', to: 'divine-star-garden-e', kind: 'spur' },
 ];
 
 export const ANCIENT_CLUES: AncientClue[] = [
@@ -553,9 +646,9 @@ export const ANCIENT_CLUES: AncientClue[] = [
     id: 'clue-buried-city-altar',
     realmIndex: 0,
     siteId: 'mortal-buried-city',
-    title: 'Bronze Mask & Unread Script',
+    title: 'Bronze Mask of the Nine-Ring Court',
     observation:
-      'Twin square-browed bronze masks stare from a sunken court predating Shendao and Sect alike; no living scholar can read the script on the fractured ding.',
+      'Twin square-browed bronze masks stare from a sunken court of the Jiuhuan Chao (九环朝), predating Shendao and Sect alike; the bronze ding still carries unreadable celestial counts.',
     x: pathCenterXAtZ(432) - 44,
     z: 432,
   },
@@ -565,7 +658,7 @@ export const ANCIENT_CLUES: AncientClue[] = [
     siteId: 'mortal-sealed-necropolis',
     title: 'Chiseled-Flat Guardians',
     observation:
-      'Six processional statues stand in silent ranks along the western ridge; every face and chest crest was deliberately hammered smooth before moss claimed them.',
+      'Six processional statues stand in silent ranks along the western ridge; every face and chest crest of the Jiuhuan Chao was deliberately hammered smooth before moss claimed them.',
     x: pathCenterXAtZ(336) - 27,
     z: 342,
   },
@@ -573,9 +666,9 @@ export const ANCIENT_CLUES: AncientClue[] = [
     id: 'clue-sealed-tomb-gate',
     realmIndex: 0,
     siteId: 'mortal-sealed-necropolis',
-    title: 'Portal Sealed from Within',
+    title: 'Nine-Ring Vault Sealed from Within',
     observation:
-      'Under spirit resonance, nine-ringed star-glyphs wake across the basalt lintel—yet massive bronze locking bolts wedge the vault door shut from the inside.',
+      'Under spirit resonance, nine-ringed star-glyphs of the Jiuhuan Chao wake across the basalt lintel—parting the stone seam onto a lantern-lit subterranean orrery chamber.',
     x: pathCenterXAtZ(336) - 44,
     z: 335,
   },
@@ -635,7 +728,7 @@ export const ANCIENT_CLUES: AncientClue[] = [
     siteId: 'immortal-star-archive',
     title: 'Intact Star-Chart Ring',
     observation:
-      'Though the surrounding heavens broke apart, this circular bronze armillary still aligns precisely with the sunken observatory far down in Mortal Valley.',
+      'Though the surrounding heavens broke apart, this circular bronze armillary still aligns precisely with the Jiuhuan Chao observatory far down in Mortal Valley.',
     x: pathCenterXAtZ(-468) + 30,
     z: -468,
   },
@@ -645,9 +738,60 @@ export const ANCIENT_CLUES: AncientClue[] = [
     siteId: 'divine-archives-e',
     title: 'Cardinal Alignment Plinth',
     observation:
-      'Four bronze-jade compass tablets mark Azure East, Vermilion South, White West, and Black North—repeating the very nine-ring cadence found beneath mortal mud.',
+      'Four bronze-jade compass tablets mark Azure East, Vermilion South, White West, and Black North—repeating the very nine-ring cadence of the Jiuhuan Chao.',
     x: pathCenterXAtZ(-668) + 29,
     z: -668,
+  },
+  // --- OUTER-CONTINENT NON-LINEAR CLUES ---
+  {
+    id: 'clue-east-terrace-sluice',
+    realmIndex: 0,
+    siteId: 'mortal-east-terraces',
+    title: 'Old-Channel Rice Stones',
+    observation:
+      'Farmers far east of the main road still plow straight along sunken Jiuhuan Chao irrigation lines that no valley elder remembers digging.',
+    x: pathCenterXAtZ(406) + 92,
+    z: 406,
+  },
+  {
+    id: 'clue-west-watchtower',
+    realmIndex: 0,
+    siteId: 'mortal-west-pass',
+    title: 'Beacon of the Nine-Ring Border',
+    observation:
+      'From this western basalt bastion, unbroken sightlines link the Sunken City, the outer tomb ridge, and the distant mountain cave north along one ancient meridian.',
+    x: pathCenterXAtZ(362) - 92,
+    z: 362,
+  },
+  {
+    id: 'clue-beastwood-moss',
+    realmIndex: 1,
+    siteId: 'spiritual-east-beastwood',
+    title: 'Antler-Scratched Boundary Stone',
+    observation:
+      'Outer sect disciples leave this misty eastern forest unharvested; wild Spirit Deer graze undisturbed beside moss-covered boundary chimes.',
+    x: pathCenterXAtZ(162) + 89,
+    z: 162,
+  },
+  {
+    id: 'clue-enlightenment-cave',
+    realmIndex: 1,
+    siteId: 'spiritual-west-cave',
+    title: 'Unfinished Meditation Mural',
+    observation:
+      'Faint ochre brushwork inside the western cave traces nine concentric rings turning around an empty center—signed only by a nameless wandering hermit.',
+    x: pathCenterXAtZ(92) - 88,
+    z: 92,
+  },
+  {
+    id: 'clue-immortal-west-orrery',
+    realmIndex: 3,
+    siteId: 'immortal-west-archipelago',
+    title: 'Sovereign Meridian Ring',
+    observation:
+      'Even snapped free of the central causeway, this western floating observatory still angles downward straight toward the Jiuhuan Chao border watchtower.',
+    x: pathCenterXAtZ(-392) - 86,
+    z: -392,
   },
 ];
 
@@ -888,6 +1032,11 @@ export const SPIRIT_UPDRAFTS: SpiritUpdraft[] = [
   { id: 'upd-10', realmIndex: 3, x: pathCenterXAtZ(-548), z: -548, radius: 6.5, height: 26, liftAccel: 30 },
   { id: 'upd-11', realmIndex: 4, x: pathCenterXAtZ(-660), z: -660, radius: 6.5, height: 26, liftAccel: 30 },
   { id: 'upd-12', realmIndex: 4, x: pathCenterXAtZ(-760), z: -760, radius: 6.5, height: 26, liftAccel: 30 },
+  // Outer-continent updrafts connecting non-linear regional loops effortlessly
+  { id: 'upd-outer-mortal-w', realmIndex: 0, x: pathCenterXAtZ(362) - 70, z: 362, radius: 6.2, height: 22, liftAccel: 26 },
+  { id: 'upd-outer-spirit-e', realmIndex: 1, x: pathCenterXAtZ(162) + 64, z: 162, radius: 6.5, height: 24, liftAccel: 28 },
+  { id: 'upd-outer-xuan-e', realmIndex: 2, x: pathCenterXAtZ(-148) + 66, z: -148, radius: 6.5, height: 26, liftAccel: 28 },
+  { id: 'upd-outer-immortal-w', realmIndex: 3, x: pathCenterXAtZ(-392) - 54, z: -392, radius: 7.2, height: 28, liftAccel: 30 },
 ];
 
 /**

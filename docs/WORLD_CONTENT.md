@@ -16,14 +16,14 @@ It is not an exhaustive asset-by-asset technical audit. Re-check the source befo
 
 ## Current world structure
 
-The current world data defines five macro-regions along a broad longitudinal valley with lateral plateaus and 19 branching exploration sites (`EXPLORATION_SITES` in `src/game/worldData.ts`):
-- Mortal Valley: Z 560 to 280 (`mortal-river-pier`, `mortal-ancient-aqueduct`, `mortal-market-town`, `mortal-buried-city`, `mortal-sunken-observatory`, `mortal-sealed-necropolis`).
-- Spiritual Mountain: Z 280 to 0 (`spiritual-alchemy-court`, `spiritual-herb-hermitage`, `spiritual-sword-sect`).
-- Xuan Abyss & Underworld: Z 0 to -280 (`xuan-spirit-market`, `xuan-memory-lake`, `xuan-soul-pier`, `xuan-judgment-court`, `xuan-chained-peak`).
-- Shattered Immortal Cosmos: Z -280 to -560 (`immortal-sanctuary-isle`, `immortal-star-archive`).
+The current world data defines five macro-regions across a **continuous non-linear continent** (`CONTINENT_HALF_WIDTH = 140`, ~280m east–west × 1,420m north–south) with **26 exploration sites (`EXPLORATION_SITES`)** linked by **19 continental spur and outer-loop routes (`CONTINENTAL_ROUTES`)** in `src/game/worldData.ts`:
+- Mortal Valley: Z 560 to 280 (`mortal-river-pier`, `mortal-ancient-aqueduct`, `mortal-market-town`, `mortal-buried-city`, `mortal-sunken-observatory`, `mortal-sealed-necropolis`, plus outer provinces `mortal-east-terraces` and `mortal-west-pass`).
+- Spiritual Mountain: Z 280 to 0 (`spiritual-alchemy-court`, `spiritual-herb-hermitage`, `spiritual-sword-sect`, plus outer provinces `spiritual-east-beastwood` and `spiritual-west-cave`).
+- Xuan Abyss & Underworld: Z 0 to -280 (`xuan-spirit-market`, `xuan-memory-lake`, `xuan-soul-pier`, `xuan-judgment-court`, `xuan-chained-peak`, plus outer province `xuan-east-lantern-field`).
+- Shattered Immortal Cosmos: Z -280 to -560 (`immortal-sanctuary-isle`, `immortal-star-archive`, plus outer floating isle `immortal-west-archipelago`).
 - Divine Apex: Z -560 to -860 (`divine-archives-w`, `divine-archives-e`, `divine-star-garden-w`, `divine-star-garden-e`).
 
-The terrain (`groundHeightAt` across a 260m-wide valley floor with ±74m exploration corridor bounds), meandering route (`pathCenterXAtZ`), and height profile are defined in `src/game/worldData.ts`. Lateral trails and plateaus widen access to side ruins, river banks, piers, herb hermitages, and floating sanctuaries, though the macro-layout remains a continuous south-to-north pilgrimage rather than a multi-biome open-world continent.
+The terrain mesh (`worldBuilder.ts`, `380m` wide × `1,420m` long) supports broad east–west loops, stone trail markers along `outer_loop` connections (`src/game/continentBuilder.ts`), floating-island void skirts for outer Immortal isles, and an interactive stylized SVG **Five-Realms Continent Map** (`src/components/ContinentMap.tsx`) inside Chronicle `[J]`.
 
 ## Verified current content by region
 
@@ -55,10 +55,11 @@ The terrain (`groundHeightAt` across a 260m-wide valley floor with ±74m explora
 
 - **Phase 2 Living Mortal Trade (`src/game/mortalLifeBuilder.ts`)**: Lantern-Crossroads Market Town (`mortal-market-town`, Z ~496, X -30) with tea house, inn, and awninged stalls; rotating wooden waterwheel and moored fishing skiff at Reed-Crossing Ferry (`mortal-river-pier`, Z ~468, X +38); moving trade caravan cart linking Market ↔ Village ↔ Pier; and a carved recessed Tomb Threshold Alcove framing the inside-sealed vault portal.
 
-**Not currently established**
-- Multi-village road networks spanning a broader non-linear continent.
-- Enterable subterranean tomb interiors beyond the recessed sealed portal alcove.
-- Resolution of the lost civilization's identity or fate (kept intentionally unresolved per `WORLD_BIBLE.md`).
+- **Non-Linear Outer Mortal Provinces & Enterable `Jiuhuan Chao` Vault (`src/game/continentBuilder.ts`)**:
+  - **Cloud-Step Rice Hamlets (`mortal-east-terraces`, Z ~406, X +96)**: Outer eastern terraced paddies with dwellings and an autonomous roaming Celestial Fox.
+  - **Jiuhuan Chao Outer Watchtower (`mortal-west-pass`, Z ~362, X -96)**: Remote border watchtower crowned by a slowly turning bronze astronomical ring.
+  - **Enterable Subterranean `Jiuhuan Chao` Vault Sanctuary**: Behind `mortal-sealed-necropolis` (`Z ~336`), an enclosed basalt chamber housing a glowing bronze-jade Nine-Ring Orrery Table, Founder's Cenotaph, warm bronze braziers, and local point lighting.
+  - **Canon name established**: **Nine-Ring Court · Jiuhuan Chao (九环朝)** (`LOST_CIVILIZATION_CANON`). Why its builders sealed their vault from within remains intentionally open.
 
 ### Spiritual Mountain
 
@@ -157,8 +158,8 @@ The terrain (`groundHeightAt` across a 260m-wide valley floor with ±74m explora
 - Ambient spiritual motes, feather-spark drops, low-lying valley mist shaders (`createDriftingMistMaterial`), and region-calibrated atmospheric settings (HDR/SDR).
 - **Phase 5 Autonomous World Events (`src/game/worldEvents.ts` + `src/game/worldEventsSystem.ts`)**: Four independent cyclical events (`dormant` / `approach` / `peak` / `aftermath` with distance tiers & visible aftermath): Mortal Lantern Procession, Spiritual Sect-Yao Boundary Flare, Xuan Abyssal Seal Surge, and Immortal Astral Star-Fall.
 - **Phase 6 Atmosphere, Weather, Wind & 3D Spatial Audio (`src/game/atmosphere.ts`, `src/game/weatherParticles.ts`, `src/game/audio.ts`)**: Rolling regional weather (`petal_drift`, `mist`, `spirit_rain`, `ember_drift`, `star_dust`), slow sunlight warmth/fog cycle, wind sway across lanterns/pennants/cloth, rain ambience bed, and 5 HRTF `PannerNode` emitters synced to the camera `AudioListener`.
-- **Progress Persistence & Atlas UI (`src/game/persistence.ts`, `src/components/StatusModal.tsx`)**: Throttled & event-driven `localStorage` auto-save/restore (`soulstream_pilgrimage_progress_v1`), regional Field Notes rendered across all five realms (`13` clues in `ANCIENT_CLUES`), and a Five-Realms Atlas (`五界舆图`) inside Chronicle `[J]`.
-- Fifteen relic/inscription shrines distributed across the five regions and twelve spirit updraft locations.
+- **Progress Persistence & Interactive Continent Atlas (`src/game/persistence.ts`, `src/components/StatusModal.tsx`, `src/components/ContinentMap.tsx`)**: Throttled & event-driven `localStorage` auto-save/restore (`soulstream_pilgrimage_progress_v1`), regional Field Notes rendered across all five realms (`18` clues in `ANCIENT_CLUES`), and an interactive stylized SVG **Five-Realms Continent Map (`五界舆图`)** inside Chronicle `[J]` plotting all 26 provinces, 19 `CONTINENTAL_ROUTES`, 15 relic shrines, 9 mythic sightings, `Jiuhuan Chao` canon summary, and the live pilgrim position.
+- Fifteen relic/inscription shrines distributed across the five regions and sixteen spirit updraft locations (including 4 outer-continent updrafts).
 - Procedural terrain, stratified karst spires, rocks, grass, sculpted architecture (`xianxiaModels.ts`), and organic Pilgrim robe/veil attire (`pilgrimBuilder.ts`).
 - Pilgrim movement including walking, jumping, mid-air Cloud-Step unlocked at Foundation Establishment, gliding, dash, Spirit Pulse, and focus-based mouse camera controls (Pointer Lock with hover-look fallback).
 - Cultivation-stage visual progression of the pilgrim.
@@ -181,11 +182,12 @@ The inspected current source contains:
   - Monumental **Ancient Xuanwu** (ribbed carapace tortoise entwined with an abyssal serpent) surfacing gently in Yellow Springs mist (`animated scene content`).
   - Luminous **Astral Void *Kun*** gliding serenely beneath the Shattered Immortal archipelago alongside **Four Symbols celestial constellations** etched into the upper vault (`animated scene content`).
   - Living **Baihu** (`src/game/mythicCreatures.ts`, Z ~-84, X -24, `sighting-baihu-ridge`) with calm pacing, pilgrim regard, Qi-restoring Spirit Pulse bow, and mist-fade retreat when rushed, plus a distant **migrating 7-bird crane V-formation** crossing valley skies.
-  - Seven Chronicle-tracked **Mythic Bestiary Sightings (`MYTHIC_SIGHTINGS`)** awakened via quiet proximity or Spirit Pulse `[F]` with custom harmonic overtone calls.
+  - **Autonomous Roaming Wildlife (`src/game/continentEcology.ts` + `src/game/continentBuilder.ts`, `implemented behavior`)**: A herd of **4 Spirit Deer** roaming `spiritual-east-beastwood` and **2 Celestial Foxes** roaming `mortal-east-terraces` and `spiritual-west-cave`, featuring grazing/wandering/curious/fleeing mood steering, inter-agent separation, home-habitat soft leashing, and distance-tiered LOD.
+  - Nine Chronicle-tracked **Mythic Bestiary Sightings (`MYTHIC_SIGHTINGS`)** awakened via quiet proximity or Spirit Pulse `[F]` with custom harmonic overtone calls.
 - Remains of giant Demon Gods and fallen Ancient Immortals, which are environmental landmarks rather than living creatures.
 
 The inspected current source does **not** contain implemented living creatures for:
-- Full cross-region ecosystem simulation (foraging, predator-prey territorial AI, dynamic flock splitting).
+- Full cross-region ecosystem simulation (predator-prey food webs, dynamic flock splitting across regions, persistent migration across load cycles).
 
 ## High-value content expansion catalogue
 
@@ -283,7 +285,10 @@ The primary files inspected for this inventory are:
 - src/game/simulation.ts
 - src/game/ThreeEngine.ts
 - src/game/pilgrimBuilder.ts
+- src/game/continentEcology.ts
+- src/game/continentBuilder.ts
 - src/components/GameHud.tsx
+- src/components/ContinentMap.tsx
 - src/components/StatusModal.tsx
 
 Re-check the source before treating this inventory as current after substantial implementation changes.

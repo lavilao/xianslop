@@ -1,6 +1,15 @@
 import { groundHeightAt, pathCenterXAtZ } from './worldData';
 
-export type MythicSymbol = 'Qinglong' | 'Fenghuang' | 'Qilin' | 'Jinli' | 'Xuanwu' | 'Kun' | 'Baihu';
+export type MythicSymbol =
+  | 'Qinglong'
+  | 'Fenghuang'
+  | 'Qilin'
+  | 'Jinli'
+  | 'Xuanwu'
+  | 'Kun'
+  | 'Baihu'
+  | 'SpiritDeer'
+  | 'CelestialFox';
 
 export type CreatureDetailTier = 'full' | 'silhouette' | 'dormant';
 
@@ -144,6 +153,34 @@ export const MYTHIC_SIGHTINGS: MythicSighting[] = [
     z: -84,
     observeRadius: 15,
     pulseRadius: 30,
+  },
+  {
+    id: 'sighting-spirit-deer',
+    symbol: 'SpiritDeer',
+    realmIndex: 1,
+    title: 'Mist-Antlered Spirit Deer Herd',
+    chineseTitle: '灵鹿栖岚',
+    habitat: 'Spirit-Mist Beastwood Sanctuary (Outer East)',
+    observation:
+      'Beyond the Jade Sect terraces, a herd of jade-antlered Spirit Deer roams the outer mistwood—scattering softly if rushed, grazing quietly when watched from afar.',
+    x: pathCenterXAtZ(162) + 94,
+    z: 162,
+    observeRadius: 18,
+    pulseRadius: 34,
+  },
+  {
+    id: 'sighting-celestial-fox',
+    symbol: 'CelestialFox',
+    realmIndex: 0,
+    title: 'Ivory Fox of the Old Terraces',
+    chineseTitle: '玉狐巡田',
+    habitat: 'Cloud-Step Rice Hamlets & Western Ridge Cave',
+    observation:
+      'A slender ivory-and-crimson fox pauses atop the outer irrigation walls, ears turned toward passing wind-chimes before slipping effortlessly into the high grass.',
+    x: pathCenterXAtZ(406) + 98,
+    z: 406,
+    observeRadius: 15,
+    pulseRadius: 28,
   },
 ];
 

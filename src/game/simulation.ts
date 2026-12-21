@@ -4,6 +4,7 @@ import {
   APEX_ALTAR_RADIUS,
   APEX_ALTAR_X,
   APEX_ALTAR_Z,
+  CONTINENT_HALF_WIDTH,
   CULTIVATION_STAGES,
   RELIC_SECRETS,
   REALMS,
@@ -353,9 +354,9 @@ export function stepSimulation(
   state.z += state.vz * dt;
   state.y += state.vy * dt;
 
-  // Wide valley & archipelago boundary soft push-back so branching plateaus/islands are freely explorable
+  // Wide non-linear continent boundary soft push-back so outer regional loops & provinces are freely explorable
   const pathCx = pathCenterXAtZ(state.z);
-  const maxCorridorOffset = 74;
+  const maxCorridorOffset = CONTINENT_HALF_WIDTH;
   if (state.x < pathCx - maxCorridorOffset) {
     state.x = pathCx - maxCorridorOffset;
     if (state.vx < 0) state.vx = 0;

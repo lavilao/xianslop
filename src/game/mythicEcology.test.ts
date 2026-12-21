@@ -13,7 +13,7 @@ import {
 import { WORLD_Z_MAX, WORLD_Z_MIN, groundHeightAt } from './worldData';
 
 test('Phase 3 mythic sightings span multiple realms on valid coordinates without inflating relic total', () => {
-  assert.equal(MYTHIC_SIGHTINGS.length, 7);
+  assert.equal(MYTHIC_SIGHTINGS.length, 9);
   const realms = new Set(MYTHIC_SIGHTINGS.map((s) => s.realmIndex));
   assert.ok(realms.has(0) && realms.has(1) && realms.has(2) && realms.has(3));
   for (const s of MYTHIC_SIGHTINGS) {

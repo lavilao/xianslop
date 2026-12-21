@@ -48,7 +48,7 @@ Possible site types:
 - Remote watchtowers, roads, bridges and border fortifications.
 - A subterranean complex whose original purpose is unclear.
 
-The lost civilization's identity, number of civilizations, age, technology, cultivation level and fate are **unresolved**. Do not invent a definitive name or explain its disappearance without proposing a coherent set of possibilities first.
+The lost civilization is now established as canon under the name **Nine-Ring Court · Jiuhuan Chao (九环朝)** — a pre-sect bronze-and-jade astronomical court whose nine-ring star-script, dry hydraulic aqueduct, bronze armillary shrines, and inside-sealed western vault connect Mortal Valley to the upper realms. Its **ultimate disappearance and why its builders barred their vault from within remain intentionally unresolved and poetic**.
 
 Mystery should be communicated through evidence:
 - Murals that contradict accepted history.
@@ -133,7 +133,7 @@ Do not assume the altar is the only meaningful location or that the region needs
 
 ## Mythical and spiritual bestiary
 
-A living mythical bestiary is a core part of the desired world. The current code includes spirit cranes (including a distant migrating V-formation), astral mantas, Yao-like beast warriors, continuous Chinese celestial dragons (*Long*), paired auspicious *Fenghuang*, reactive Jade *Qilin*, leaping Spirit Carp (*Jinli*), surfacing *Xuanwu*, an Astral Void *Kun*, and a living *Baihu*, though full emergent ecosystem AI remains future work.
+A living mythical bestiary is a core part of the desired world. The current code includes spirit cranes (including a distant migrating V-formation), astral mantas, Yao-like beast warriors, continuous Chinese celestial dragons (*Long*), paired auspicious *Fenghuang*, reactive Jade *Qilin*, leaping Spirit Carp (*Jinli*), surfacing *Xuanwu*, an Astral Void *Kun*, a living *Baihu*, and autonomous roaming **Spirit Deer** herds and **Celestial Foxes** (`continentEcology.ts`), though full cross-region food-web or flock-splitting AI remains future work.
 
 ### Chinese celestial dragons (Long)
 
@@ -220,16 +220,11 @@ The repository contains references to:
 
 These references are useful continuity anchors, but some occur only in inscription text or comments. Treat their detailed chronology, factions, metaphysics and causal connections as incomplete until reconciled in a dedicated lore pass.
 
-## Geography and world structure — unresolved
+## Geography and world structure — approved direction
 
-The current implementation is a mostly linear pilgrimage corridor running along world Z, with five consecutive atmosphere bands and scenery placed around the route.
+The project has moved from a narrow hybrid corridor (`±74m`) to a **continuous non-linear continent (~280m east–west × 1,420m north–south, `CONTINENT_HALF_WIDTH = 140`)** spanning all five macro-regions along the climbing terrain (`groundHeightAt`), widened with **26 named provinces (`EXPLORATION_SITES`)**, lateral outer-loop trail networks (`CONTINENTAL_ROUTES`), **18 regional archaeological clues (`ANCIENT_CLUES`)**, **9 mythic sightings**, and floating-archipelago void transitions in the Immortal Cosmos.
 
-The intended final geography has not yet been decided. Explore and compare at least these models:
-1. One continuous landmass with connected regions, branching paths and vertical routes.
-2. Distinct territories, dimensions or floating continents connected by gates, rivers, bridges, portals or celestial routes.
-3. A hybrid world: continuous geography in some regions, with explicit transitions into underworld, immortal or celestial domains.
-
-Evaluate each against travel continuity, visual scale, traversal abilities, loading/performance, world-map readability, optional exploration and the identity of the five macro-regions. Do not make the decision implicitly through implementation.
+The five macro-regions remain seamlessly walkable from south to north while allowing broad east/west detours, outer loop routes, an enterable subterranean `Jiuhuan Chao` vault sanctuary behind the sealed tomb portal, and an interactive stylized **Five-Realms Continent Map** inside Chronicle `[J]` (`ContinentMap.tsx`) that keeps the live gameplay viewport uncluttered.
 
 ## Historical storytelling principles
 

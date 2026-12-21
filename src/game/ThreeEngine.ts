@@ -63,6 +63,8 @@ export interface HudSnapshot {
   activeRealmBanner: { name: string; chineseTitle: string; subtitle: string; rank: string } | null;
   muted: boolean;
   progressPercent: number;
+  playerX: number;
+  playerZ: number;
   displayMode: DisplayModePreference;
   resolvedRange: ResolvedDynamicRange;
 }
@@ -935,7 +937,8 @@ export class ThreeEngine {
       this.sim.x,
       this.sim.z,
       this.sim.dashTimer > 0,
-      atmo.windStrength
+      atmo.windStrength,
+      dt
     );
     this.weatherParticles.update(
       dt,
@@ -1152,6 +1155,8 @@ export class ThreeEngine {
         : null,
       muted: this.audio.isMuted(),
       progressPercent: Math.round(progressPercent),
+      playerX: Math.round(this.sim.x),
+      playerZ: Math.round(this.sim.z),
       displayMode: this.displayPref,
       resolvedRange: this.rangeProfile.resolved,
     });

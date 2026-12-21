@@ -29,6 +29,8 @@ const INITIAL_HUD: HudSnapshot = {
   progressPercent: 0,
   displayMode: 'auto',
   resolvedRange: 'sdr',
+  playerX: 0,
+  playerZ: 545,
 };
 
 export default function App() {

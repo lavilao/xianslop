@@ -2,7 +2,14 @@ import React from 'react';
 import type { DisplayModePreference } from '../game/displayRange';
 import type { HudSnapshot } from '../game/ThreeEngine';
 import { MYTHIC_SIGHTINGS } from '../game/mythicEcology';
-import { ANCIENT_CLUES, EXPLORATION_SITES, REALMS, RELIC_SECRETS } from '../game/worldData';
+import {
+  ANCIENT_CLUES,
+  EXPLORATION_SITES,
+  LOST_CIVILIZATION_CANON,
+  REALMS,
+  RELIC_SECRETS,
+} from '../game/worldData';
+import { ContinentMap } from './ContinentMap';
 
 interface StatusModalProps {
   mode: 'paused' | 'gameover' | 'journal';
@@ -57,6 +64,48 @@ export const StatusModal: React.FC<StatusModalProps> = ({
           </div>
 
           <div className="mt-4 space-y-4 overflow-y-auto pr-2">
+            <div className="border border-[#e6c87a]/30 bg-[#131b29]/90 p-4">
+              <div className="flex items-baseline justify-between">
+                <span className="font-display text-sm font-semibold tracking-wider text-[#ffe39c]">
+                  Five-Realms Continent Atlas · 五界舆图
+                </span>
+                <span className="text-xs text-[#9efbe6] tabular-nums">
+                  {EXPLORATION_SITES.length} sites
+                </span>
+              </div>
+              <p className="mt-1.5 font-serif-lore text-xs italic text-[#cfc4ae]">
+                {LOST_CIVILIZATION_CANON.summary}
+              </p>
+              <div className="mt-3">
+                <ContinentMap
+                  playerX={hud.playerX}
+                  playerZ={hud.playerZ}
+                  discoveredRelicIds={hud.discoveredRelicIds}
+                  discoveredSightingIds={hud.discoveredSightingIds}
+                />
+              </div>
+              <div className="mt-3 space-y-2 border-t border-white/10 pt-2.5">
+                {REALMS.map((realm) => {
+                  const sites = EXPLORATION_SITES.filter((site) => site.realmIndex === realm.index);
+                  if (sites.length === 0) return null;
+                  return (
+                    <div key={`atlas-${realm.id}`} className="border-l-2 border-[#e6c87a]/30 pl-3">
+                      <div className="text-[11px] font-semibold tracking-wider text-[#fdf4e3]">
+                        {realm.name} · {realm.chineseTitle}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[#cfc4ae]">
+                        {sites.map((site) => (
+                          <span key={site.id} className="whitespace-nowrap">
+                            · {site.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             {REALMS.map((realm) => {
               const realmRelics = RELIC_SECRETS.filter((r) => r.realmIndex === realm.index);
               return (
@@ -146,37 +195,6 @@ export const StatusModal: React.FC<StatusModalProps> = ({
                     Observe leaping river carp, paired Fenghuang, mountain dragons, and reclusive Qilin along sacred waters—or resonate gently with Spirit Pulse [F].
                   </div>
                 )}
-              </div>
-            </div>
-
-            <div className="border border-white/10 bg-[#131b29]/80 p-4">
-              <div className="flex items-baseline justify-between">
-                <span className="font-display text-sm font-semibold tracking-wider text-[#ffe39c]">
-                  Five-Realms Atlas · 五界舆图
-                </span>
-                <span className="text-xs text-[#9efbe6] tabular-nums">
-                  {EXPLORATION_SITES.length} sites
-                </span>
-              </div>
-              <div className="mt-3 space-y-3">
-                {REALMS.map((realm) => {
-                  const sites = EXPLORATION_SITES.filter((site) => site.realmIndex === realm.index);
-                  if (sites.length === 0) return null;
-                  return (
-                    <div key={`atlas-${realm.id}`} className="border-l-2 border-[#e6c87a]/30 pl-3">
-                      <div className="text-[11px] font-semibold tracking-wider text-[#fdf4e3]">
-                        {realm.name} · {realm.chineseTitle}
-                      </div>
-                      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[#cfc4ae]">
-                        {sites.map((site) => (
-                          <span key={site.id} className="whitespace-nowrap">
-                            · {site.name}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
               </div>
             </div>
           </div>

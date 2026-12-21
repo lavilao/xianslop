@@ -527,11 +527,11 @@ export function buildMortalAntiquity(shared: {
       }
     }
 
-    // Hillside Cliff Outcrop & Monumental Vault Portal Sealed From Within
+    // Hillside Cliff Outcrop & Monumental Vault Arch framing the enterable subterranean sanctuary
     const cliffBuilder = new OrganicMeshBuilder();
-    cliffBuilder.addSculptedBoulder(new THREE.Vector3(-4.2, 4.6, 0), 5.0, 6.2, 9.2, 0.26, 0x2a2f38, 0x576158, 2, 336.4, true);
-    cliffBuilder.addSculptedBoulder(new THREE.Vector3(-1.6, 8.8, -4.4), 3.6, 3.4, 4.5, 0.24, 0x2e343e, 0x5b695e, 2, 339.2);
-    cliffBuilder.addSculptedBoulder(new THREE.Vector3(-1.6, 8.4, 4.4), 3.5, 3.2, 4.4, 0.24, 0x2e343e, 0x5b695e, 2, 341.8);
+    cliffBuilder.addSculptedBoulder(new THREE.Vector3(-2.6, 10.6, 0), 4.6, 3.2, 8.6, 0.24, 0x2a2f38, 0x576158, 2, 336.4, true);
+    cliffBuilder.addSculptedBoulder(new THREE.Vector3(-2.2, 5.2, -7.8), 3.6, 5.6, 3.4, 0.24, 0x2e343e, 0x5b695e, 2, 339.2, true);
+    cliffBuilder.addSculptedBoulder(new THREE.Vector3(-2.2, 5.0, 7.8), 3.5, 5.4, 3.4, 0.24, 0x2e343e, 0x5b695e, 2, 341.8, true);
     const cliffGeo = cliffBuilder.build();
     disposables.push(cliffGeo);
     const cliffMesh = new THREE.Mesh(cliffGeo, mossyBasaltMat);

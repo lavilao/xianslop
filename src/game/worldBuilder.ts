@@ -25,6 +25,7 @@ import {
   buildTraditionalHouseGroup,
 } from './xianxiaModels';
 import { buildRegionalCivilizations } from './civilizationsBuilder';
+import { buildOuterContinent } from './continentBuilder';
 import { buildLivingWorld } from './livingWorld';
 import { buildMortalAntiquity } from './mortalAntiquityBuilder';
 import { buildMortalLifeExtensions } from './mortalLifeBuilder';
@@ -46,7 +47,8 @@ export interface WorldVisualRig {
     playerX?: number,
     playerZ?: number,
     playerDashing?: boolean,
-    windStrength?: number
+    windStrength?: number,
+    dt?: number
   ) => void;
   dispose: () => void;
 }
@@ -251,9 +253,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   // =========================================================================
   // 1. CONTINUOUS SCULPTED FIVE-REALM TERRAIN (WIDENED OPEN VALLEYS + BRANCHING SITES)
   // =========================================================================
-  const terrainWidth = 260;
+  const terrainWidth = 380;
   const terrainLength = 1480;
-  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 120, 480);
+  const terrainGeo = new THREE.PlaneGeometry(terrainWidth, terrainLength, 140, 440);
   terrainGeo.rotateX(-Math.PI / 2);
   terrainGeo.translate(0, 0, -150);
 
@@ -267,6 +269,14 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const archiveSite = EXPLORATION_SITES.find((s) => s.id === 'immortal-star-archive');
   const archiveX = archiveSite ? archiveSite.x : pathCenterXAtZ(-468) + 34;
   const archiveZ = archiveSite ? archiveSite.z : -468;
+  const westIsleSite = EXPLORATION_SITES.find((s) => s.id === 'immortal-west-archipelago');
+  const westIsleX = westIsleSite ? westIsleSite.x : pathCenterXAtZ(-392) - 90;
+  const westIsleZ = westIsleSite ? westIsleSite.z : -392;
+
+  const vaultZ = 336;
+  const vaultAnchorX = pathCenterXAtZ(vaultZ) - 44;
+  const vaultCenterX = vaultAnchorX - 11.2;
+  const vaultFloorY = groundHeightAt(vaultAnchorX, vaultZ) - 0.15;
 
   for (let i = 0; i < posAttr.count; i++) {
     const vx = posAttr.getX(i);
@@ -275,11 +285,22 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const vxWorld = vx + cx * 0.15;
     let y = groundHeightAt(vxWorld, vz);
 
+    // Flatten the hillside beneath the enterable Jiuhuan Chao vault sanctuary
+    const dvx = Math.abs(vxWorld - vaultCenterX);
+    const dvz = Math.abs(vz - vaultZ);
+    if (dvx < 11.5 && dvz < 9.5) {
+      const blendX = Math.min(1, Math.max(0, (dvx - 8.2) / 3.3));
+      const blendZ = Math.min(1, Math.max(0, (dvz - 6.2) / 3.3));
+      const blend = Math.max(blendX, blendZ);
+      y = vaultFloorY * (1 - blend) + y * blend;
+    }
+
     const rIdx = getRealmIndexAtZ(vz);
     const distFromPath = Math.abs(vxWorld - cx);
     const distSanctuary = Math.hypot(vxWorld - sanctuaryX, vz - sanctuaryZ);
     const distArchive = Math.hypot(vxWorld - archiveX, vz - archiveZ);
-    const onSideIsle = distSanctuary < 19.5 || distArchive < 19.5;
+    const distWestIsle = Math.hypot(vxWorld - westIsleX, vz - westIsleZ);
+    const onSideIsle = distSanctuary < 19.5 || distArchive < 19.5 || distWestIsle < 21.5;
     let finalX = vxWorld;
     if (vz < -286 && vz > -556 && distFromPath > 15.5 && !onSideIsle) {
       const sign = vxWorld >= cx ? 1 : -1;
@@ -290,6 +311,10 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       } else if (distArchive < 27) {
         const st = (distArchive - 19.5) / 7.5;
         finalX = archiveX + (vxWorld - archiveX) * (1 - st * 0.45);
+        y -= Math.pow(st, 1.2) * 16.0;
+      } else if (distWestIsle < 29) {
+        const st = (distWestIsle - 21.5) / 7.5;
+        finalX = westIsleX + (vxWorld - westIsleX) * (1 - st * 0.45);
         y -= Math.pow(st, 1.2) * 16.0;
       } else {
         const edgeT = Math.min(1, (distFromPath - 15.5) / 13.5);
@@ -2091,6 +2116,25 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   });
   group.add(civilizations.group);
 
+  // --- FULL NON-LINEAR OUTER CONTINENT, ENTERABLE TOMB VAULT & WILDLIFE ---
+  const outerContinent = buildOuterContinent({
+    stoneMat,
+    darkStoneMat,
+    marbleMat,
+    bronzeMat,
+    jadeMat,
+    woodMat,
+    crimsonLacquerMat,
+    goldGlowMat,
+    warmPaperMat,
+    lanternGlowMat,
+    organicVertexMat,
+    boxGeo,
+    cylGeo,
+    octGeo,
+  });
+  group.add(outerContinent.group);
+
   // --- AUTONOMOUS WORLD EVENTS WITH AFTERMATH (PHASE 5) ---
   const worldEventsSys = buildWorldEventsSystem();
   group.add(worldEventsSys.group);
@@ -2110,11 +2154,13 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     playerX = 0,
     playerZ = 545,
     playerDashing = false,
-    windStrength = 0.35
+    windStrength = 0.35,
+    dt = 0.016
   ) {
     mortalAntiquity.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ);
     mortalLife.update(elapsed, brightnessScale, windStrength);
     civilizations.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, windStrength);
+    outerContinent.update(dt, elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, playerDashing);
     worldEventsSys.update(elapsed, brightnessScale, playerX, playerZ, civilizations.sealedChainMeshes);
     livingWorld.update(elapsed, brightnessScale);
     mythicSky.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, playerDashing);
@@ -2184,6 +2230,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       mortalAntiquity.dispose();
       mortalLife.dispose();
       civilizations.dispose();
+      outerContinent.dispose();
       worldEventsSys.dispose();
       livingWorld.dispose();
       mythicSky.dispose();

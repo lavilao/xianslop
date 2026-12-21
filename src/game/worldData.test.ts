@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import {
   ANCIENT_CLUES,
   APEX_ALTAR_Z,
+  CONTINENTAL_ROUTES,
+  CONTINENT_HALF_WIDTH,
   CULTIVATION_STAGES,
   EXPLORATION_SITES,
+  LOST_CIVILIZATION_CANON,
   RELIC_SECRETS,
   REALMS,
   SPIRIT_UPDRAFTS,
@@ -138,6 +141,39 @@ test('Phase 2 ancient clues sit on reachable ground and findNearestAncientClue s
 
   const skipped = findNearestAncientClue(first.x + 1.5, first.z - 1.5, [first.id]);
   assert.notEqual(skipped?.id, first.id);
+});
+
+test('non-linear continent defines Jiuhuan Chao canon, 26 valid sites, 18 clues, and connected continental routes', () => {
+  assert.equal(CONTINENT_HALF_WIDTH, 140);
+  assert.equal(LOST_CIVILIZATION_CANON.pinyin, 'Jiuhuan Chao');
+  assert.equal(LOST_CIVILIZATION_CANON.chinese, '九环朝');
+  assert.equal(EXPLORATION_SITES.length, 26);
+  assert.equal(ANCIENT_CLUES.length, 18);
+  assert.ok(CONTINENTAL_ROUTES.length >= 19);
+
+  const siteIds = new Set(EXPLORATION_SITES.map((s) => s.id));
+  for (const id of [
+    'mortal-east-terraces',
+    'mortal-west-pass',
+    'spiritual-east-beastwood',
+    'spiritual-west-cave',
+    'xuan-east-lantern-field',
+    'immortal-west-archipelago',
+  ]) {
+    assert.ok(siteIds.has(id), `missing outer province ${id}`);
+  }
+
+  for (const site of EXPLORATION_SITES) {
+    const dx = Math.abs(site.x - pathCenterXAtZ(site.z));
+    assert.ok(dx <= CONTINENT_HALF_WIDTH, `site ${site.id} outside continent bounds: dx=${dx}`);
+    const h = groundHeightAt(site.x, site.z);
+    assert.ok(Number.isFinite(h) && h >= 0);
+  }
+
+  for (const route of CONTINENTAL_ROUTES) {
+    assert.ok(siteIds.has(route.from), `route ${route.id} has unknown origin ${route.from}`);
+    assert.ok(siteIds.has(route.to), `route ${route.id} has unknown destination ${route.to}`);
+  }
 });
 
 

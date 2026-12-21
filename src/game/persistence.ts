@@ -1,5 +1,5 @@
 import type { SimulationState } from './simulation';
-import { WORLD_Z_MAX, WORLD_Z_MIN } from './worldData';
+import { CONTINENT_HALF_WIDTH, WORLD_Z_MAX, WORLD_Z_MIN } from './worldData';
 
 export const PROGRESS_STORAGE_KEY = 'soulstream_pilgrimage_progress_v1';
 
@@ -41,7 +41,7 @@ export function parseSavedProgress(raw: string | null): SavedPilgrimageProgress 
     if (typeof data.x !== 'number' || !Number.isFinite(data.x)) return null;
     if (typeof data.z !== 'number' || !Number.isFinite(data.z)) return null;
     if (data.z > WORLD_Z_MAX + 10 || data.z < WORLD_Z_MIN - 10) return null;
-    if (Math.abs(data.x) > 95) return null;
+    if (Math.abs(data.x) > CONTINENT_HALF_WIDTH + 25) return null;
     const elapsedSeconds =
       typeof data.elapsedSeconds === 'number' && Number.isFinite(data.elapsedSeconds)
         ? Math.max(0, data.elapsedSeconds)
