@@ -21,7 +21,7 @@ export interface SkyDomeRig {
 }
 
 export function createSkyAndCloudSea(): SkyDomeRig {
-  const skyGeo = new THREE.SphereGeometry(980, 32, 24);
+  const skyGeo = new THREE.SphereGeometry(800, 32, 24);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -32,6 +32,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       uHorizonColor: { value: new THREE.Color('#e8a86b') },
       uSunColor: { value: new THREE.Color('#ffd49c') },
       uSunDir: { value: new THREE.Vector3(0.2, 0.3, -0.9).normalize() },
+      uMoonDir: { value: new THREE.Vector3(-0.2, 0.35, -0.9).normalize() },
       uStarVisibility: { value: 0.1 },
       uSpaceMix: { value: 0.0 },
       uBrightnessScale: { value: 0.8 },
@@ -50,6 +51,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       uniform vec3 uHorizonColor;
       uniform vec3 uSunColor;
       uniform vec3 uSunDir;
+      uniform vec3 uMoonDir;
       uniform float uStarVisibility;
       uniform float uSpaceMix;
       uniform float uBrightnessScale;
@@ -98,10 +100,20 @@ export function createSkyAndCloudSea(): SkyDomeRig {
         }
 
         // Sun / Astral Star Disc & Mie atmospheric bloom (scaled cleanly for SDR vs HDR)
+        float sunVis = smoothstep(-0.08, 0.1, uSunDir.y);
         float sunDot = max(0.0, dot(dir, normalize(uSunDir)));
-        float sunHalo = (pow(sunDot, 7.0) * 0.32 + pow(sunDot, 64.0) * 0.68) * uBrightnessScale * (1.0 - uSpaceMix * 0.35);
-        float sunDisc = smoothstep(0.9965, 0.9992, sunDot) * 1.45 * uBrightnessScale;
+        float sunHalo = (pow(sunDot, 7.0) * 0.32 + pow(sunDot, 64.0) * 0.68) * uBrightnessScale * (1.0 - uSpaceMix * 0.35) * sunVis;
+        float sunDisc = smoothstep(0.9965, 0.9992, sunDot) * 1.45 * uBrightnessScale * sunVis;
         sky += uSunColor * (sunHalo + sunDisc);
+
+        // Silver Moon Disc & pale indigo corona opposite the sun arc during night & twilight
+        float moonVis = smoothstep(-0.04, 0.16, uMoonDir.y) * smoothstep(0.05, 0.45, uStarVisibility);
+        if (moonVis > 0.01) {
+          float moonDot = max(0.0, dot(dir, normalize(uMoonDir)));
+          float moonHalo = (pow(moonDot, 10.0) * 0.24 + pow(moonDot, 80.0) * 0.55) * moonVis * uBrightnessScale;
+          float moonDisc = smoothstep(0.9968, 0.9988, moonDot) * 1.28 * moonVis * uBrightnessScale;
+          sky += vec3(0.84, 0.91, 1.0) * (moonHalo + moonDisc);
+        }
 
         // Stars visible above horizon (and everywhere in 360-degree outer space!)
         float minY = mix(0.02, -0.95, uSpaceMix);
@@ -207,6 +219,7 @@ export function createSkyAndCloudSea(): SkyDomeRig {
       skyMat.uniforms.uHorizonColor.value.copy(horizonColor);
       skyMat.uniforms.uSunColor.value.copy(sunColor);
       skyMat.uniforms.uSunDir.value.copy(sunDir).normalize();
+      skyMat.uniforms.uMoonDir.value.set(-sunDir.x, -sunDir.y, sunDir.z).normalize();
       skyMat.uniforms.uStarVisibility.value = starVisibility;
       skyMat.uniforms.uSpaceMix.value = spaceMix;
       skyMat.uniforms.uBrightnessScale.value = brightnessScale;

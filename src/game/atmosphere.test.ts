@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateAtmosphere } from './atmosphere';
+import { DAY_CYCLE_SECONDS, evaluateAtmosphere } from './atmosphere';
 
 test('evaluateAtmosphere produces valid regional weather, wind bounds, and fog modulation across all five realms', () => {
   for (let realm = 0; realm < 5; realm++) {
@@ -24,4 +24,13 @@ test('Spiritual Mountain includes gentle spirit rain with non-zero rain ambience
     if (a.weather === 'spirit_rain' && a.rainGain > 0.3) sawRain = true;
   }
   assert.ok(sawRain);
+});
+
+test('day-night cycle transitions cleanly from bright noon to deep moonlit night', () => {
+  const noon = evaluateAtmosphere(0, 0, 0.25);
+  const night = evaluateAtmosphere(DAY_CYCLE_SECONDS * 0.5, 0, 0.25);
+  assert.ok(noon.daylight > 0.9);
+  assert.ok(noon.nightFactor < 0.05);
+  assert.ok(night.nightFactor > 0.9);
+  assert.ok(night.daylight < 0.05);
 });

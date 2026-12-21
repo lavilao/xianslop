@@ -87,6 +87,21 @@ export default function App() {
       ? Number(startPitchParamRaw)
       : undefined;
 
+  const todParamRaw =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('tod')?.toLowerCase()
+      : undefined;
+  const initialTodOffset =
+    todParamRaw === 'dawn'
+      ? 0.0
+      : todParamRaw === 'noon'
+        ? 0.25
+        : todParamRaw === 'dusk'
+          ? 0.5
+          : todParamRaw === 'night'
+            ? 0.75
+            : undefined;
+
   const [phase, setPhase] = useState<GamePhase>(autostart ? 'playing' : 'title');
   const [hud, setHud] = useState<HudSnapshot>({
     ...INITIAL_HUD,
@@ -120,7 +135,8 @@ export default function App() {
       parsedStartZ,
       parsedStartX,
       parsedStartYaw,
-      parsedStartPitch
+      parsedStartPitch,
+      initialTodOffset
     );
     engineRef.current = engine;
 
@@ -128,7 +144,7 @@ export default function App() {
       engine.dispose();
       engineRef.current = null;
     };
-  }, [autostart, initialRealmIndex, parsedStartZ, parsedStartX, parsedStartYaw, parsedStartPitch]);
+  }, [autostart, initialRealmIndex, parsedStartZ, parsedStartX, parsedStartYaw, parsedStartPitch, initialTodOffset]);
 
   // Chronicle Journal shortcut [J]
   useEffect(() => {

@@ -1,5 +1,10 @@
 import { MYTHIC_SIGHTINGS } from './mythicEcology';
 import {
+  SECRET_EASTER_EGGS,
+  WORLD_PUZZLES,
+  activatePuzzlePulse,
+} from './puzzlesAndSecrets';
+import {
   SPATIAL_FOLD_RINGS,
   THERMAL_PLUMES,
   TRIBULATION_SPIRES,
@@ -7,6 +12,7 @@ import {
   evaluateTribulationSpirePhase,
   getRealmMechanic,
 } from './realmMechanics';
+import { sampleWalkableHeight } from './verticalityData';
 import {
   ANCIENT_CLUES,
   APEX_ALTAR_RADIUS,
@@ -58,6 +64,9 @@ export interface SimulationEvent {
     | 'spatialFold'
     | 'thermalBoost'
     | 'tribulationSurge'
+    | 'puzzleNode'
+    | 'puzzleSolved'
+    | 'easterEgg'
     | 'victory';
   realmIndex?: number;
   cultivationStageIndex?: number;
@@ -105,6 +114,9 @@ export interface SimulationState {
   discoveredRelicIds: string[];
   discoveredClueIds: string[];
   discoveredSightingIds: string[];
+  activatedPuzzleNodeIds: string[];
+  solvedPuzzleIds: string[];
+  discoveredEggIds: string[];
   activeRelicToast: {
     id: string;
     title: string;
@@ -159,7 +171,8 @@ export function createInitialSimulation(
       ? startXOverride
       : pathCenterXAtZ(spawnZ);
   const spawnY = groundHeightAt(spawnX, spawnZ);
-  const startStage = resolveCultivationStage(clampedRealm, clampedRealm * 3, spawnZ, false);
+  const effectiveRealm = getRealmIndexAtZ(spawnZ);
+  const startStage = resolveCultivationStage(effectiveRealm, effectiveRealm * 3, spawnZ, false);
   return {
     phase,
     x: spawnX,
@@ -184,15 +197,18 @@ export function createInitialSimulation(
     chimeStreakTimer: 0,
     qi: 100 + startStage.qiBonus,
     maxQi: 100 + startStage.qiBonus,
-    scarfSegments: 5 + clampedRealm * 2,
-    realmIndex: clampedRealm,
-    highestRealmReached: clampedRealm,
+    scarfSegments: 5 + effectiveRealm * 2,
+    realmIndex: effectiveRealm,
+    highestRealmReached: effectiveRealm,
     cultivationStageIndex: startStage.index,
     cultivationStageName: startStage.name,
     cultivationChinese: startStage.chinese,
     discoveredRelicIds: [],
     discoveredClueIds: [],
     discoveredSightingIds: [],
+    activatedPuzzleNodeIds: [],
+    solvedPuzzleIds: [],
+    discoveredEggIds: [],
     activeRelicToast: null,
     activeRealmBanner: null,
     elapsedSeconds: 0,
@@ -377,8 +393,8 @@ export function stepSimulation(
     state.vy *= 0.65;
   }
 
-  // Check Spirit Updrafts
-  let activeUpdraft = null;
+  // Check Spirit Updrafts (including bonus updrafts unlocked by solved puzzles!)
+  let activeUpdraft: { radius: number; height: number; liftAccel: number } | null = null;
   for (let i = 0; i < SPIRIT_UPDRAFTS.length; i++) {
     const u = SPIRIT_UPDRAFTS[i];
     const dist = Math.hypot(state.x - u.x, state.z - u.z);
@@ -386,6 +402,19 @@ export function stepSimulation(
     if (dist <= u.radius && state.y >= baseH - 2 && state.y <= baseH + u.height) {
       activeUpdraft = u;
       break;
+    }
+  }
+  if (!activeUpdraft && state.solvedPuzzleIds.length > 0) {
+    for (let i = 0; i < WORLD_PUZZLES.length; i++) {
+      const p = WORLD_PUZZLES[i];
+      if (!state.solvedPuzzleIds.includes(p.id)) continue;
+      const u = p.unlockUpdraft;
+      const dist = Math.hypot(state.x - u.x, state.z - u.z);
+      const baseH = groundHeightAt(u.x, u.z);
+      if (dist <= u.radius && state.y >= baseH - 2 && state.y <= baseH + u.height) {
+        activeUpdraft = u;
+        break;
+      }
     }
   }
   const wasInUpdraft = state.inUpdraft;
@@ -519,8 +548,15 @@ export function stepSimulation(
     if (state.vz < 0) state.vz = 0;
   }
 
-  // Terrain ground collision
-  const floorY = groundHeightAt(state.x, state.z);
+  // Terrain & verticality elevated-platform collision (walk under bridges, land on top!)
+  const baseTerrainY = groundHeightAt(state.x, state.z);
+  const floorY = sampleWalkableHeight(
+    state.x,
+    state.z,
+    state.y,
+    baseTerrainY,
+    state.solvedPuzzleIds
+  );
   const wasGrounded = state.grounded;
 
   // Safety rescue if pilgrim drops into Immortal Cloud Sea abyss
@@ -637,6 +673,38 @@ export function stepSimulation(
         sightingTitle: s.title,
         sightingObservation: s.observation,
       });
+      break;
+    }
+  }
+
+  // Silent Resonance Puzzles (Spirit Pulse activates nearby stone light nodes -> bridges/updrafts manifest!)
+  if (pulseActive) {
+    const pRes = activatePuzzlePulse(
+      state.x,
+      state.z,
+      state.activatedPuzzleNodeIds,
+      state.solvedPuzzleIds,
+      realmMech.pulseRadiusScale
+    );
+    if (pRes.solvedPuzzleId) {
+      state.qi = state.maxQi;
+      events.push({ type: 'puzzleSolved' });
+    } else if (pRes.activatedNodeId) {
+      state.qi = Math.min(state.maxQi, state.qi + 12);
+      events.push({ type: 'puzzleNode' });
+    }
+  }
+
+  // Silent RMJI-inspired Easter Egg discoveries (no text walls — chime + golden aura!)
+  for (let i = 0; i < SECRET_EASTER_EGGS.length; i++) {
+    const egg = SECRET_EASTER_EGGS[i];
+    if (state.discoveredEggIds.includes(egg.id)) continue;
+    const dist = Math.hypot(state.x - egg.x, state.z - egg.z);
+    if (dist <= egg.discoverRadius) {
+      state.discoveredEggIds.push(egg.id);
+      state.maxQi += 5;
+      state.qi = state.maxQi;
+      events.push({ type: 'easterEgg' });
       break;
     }
   }

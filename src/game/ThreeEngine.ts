@@ -174,6 +174,18 @@ export class ThreeEngine {
   private _desiredLook = new THREE.Vector3();
   private _camForward = new THREE.Vector3();
   private _warmSunTint = new THREE.Color('#ffd08a');
+  private _noonTop = new THREE.Color('#2d6db8');
+  private _noonHor = new THREE.Color('#b6dcf5');
+  private _noonFog = new THREE.Color('#b2cce0');
+  private _noonSun = new THREE.Color('#fff4dc');
+  private _duskTop = new THREE.Color('#3b285c');
+  private _duskHor = new THREE.Color('#f28546');
+  private _duskSun = new THREE.Color('#ffb56b');
+  private _nightTop = new THREE.Color('#070d21');
+  private _nightHor = new THREE.Color('#182747');
+  private _nightFog = new THREE.Color('#0f1a33');
+  private _moonCol = new THREE.Color('#b6d2ff');
+  private timeOfDayOffset = 0.25;
 
   constructor(
     container: HTMLElement,
@@ -183,10 +195,14 @@ export class ThreeEngine {
     startZOverride?: number,
     startXOverride?: number,
     initialYaw = 0,
-    initialPitch?: number
+    initialPitch?: number,
+    initialTodOffset?: number
   ) {
     this.container = container;
     this.callbacks = callbacks;
+    if (typeof initialTodOffset === 'number' && Number.isFinite(initialTodOffset)) {
+      this.timeOfDayOffset = initialTodOffset;
+    }
     this.isSoftwareGl = detectSoftwareWebGL();
     this.sim = createInitialSimulation(initialPhase, initialRealmIndex, startZOverride, startXOverride);
     const hasExplicitSpawnOverride =
@@ -237,7 +253,7 @@ export class ThreeEngine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = this.rangeProfile.toneMappingExposure;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -255,7 +271,7 @@ export class ThreeEngine {
     this.scene.environmentIntensity = this.rangeProfile.envIntensity;
     pmrem.dispose();
 
-    this.camera = new THREE.PerspectiveCamera(58, width / height, 0.25, 1150);
+    this.camera = new THREE.PerspectiveCamera(58, width / height, 0.25, 880);
     if (initialPhase === 'playing') {
       const horizDist = Math.cos(this.cameraPitch) * this.cameraDist;
       const vertOffset = Math.sin(this.cameraPitch) * this.cameraDist + 2.2;
@@ -321,7 +337,7 @@ export class ThreeEngine {
       this.composer = new EffectComposer(this.renderer);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(width, height),
+        new THREE.Vector2(Math.max(1, Math.floor(width / 2)), Math.max(1, Math.floor(height / 2))),
         this.rangeProfile.bloomStrength,
         this.rangeProfile.bloomRadius,
         this.rangeProfile.bloomThreshold
@@ -493,6 +509,11 @@ export class ThreeEngine {
       return;
     }
 
+    if (code === 'KeyT' && this.sim.phase === 'playing') {
+      this.timeOfDayOffset = (this.timeOfDayOffset + 0.25) % 1;
+      return;
+    }
+
     if (this.sim.phase !== 'playing') return;
 
     if (!this.keysHeld.has(code)) {
@@ -632,7 +653,10 @@ export class ThreeEngine {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.composer?.setSize(width, height);
-    this.bloomPass?.resolution.set(width, height);
+    this.bloomPass?.resolution.set(
+      Math.max(1, Math.floor(width / 2)),
+      Math.max(1, Math.floor(height / 2))
+    );
   };
 
   public startGame(): void {
@@ -912,6 +936,18 @@ export class ThreeEngine {
         this.soulStream.triggerPulseWave(this.sim.x, this.sim.y + 1.4, this.sim.z, 0xc4b5fd);
         this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.6, this.sim.z, 0xe9d5ff, 26);
         this.trauma = Math.min(1, this.trauma + 0.28);
+      } else if (ev.type === 'puzzleNode') {
+        this.audio.playChimeChain(2);
+        this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.4, this.sim.z, 0x7ef9e0, 14);
+      } else if (ev.type === 'puzzleSolved') {
+        this.audio.playRelicAwaken();
+        this.soulStream.triggerPulseWave(this.sim.x, this.sim.y + 1.2, this.sim.z, 0xffe49e);
+        this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.5, this.sim.z, 0xffe08a, 30);
+        this.trauma = Math.min(1, this.trauma + 0.24);
+      } else if (ev.type === 'easterEgg') {
+        this.audio.playMythicCall();
+        this.soulStream.spawnBurst(this.sim.x, this.sim.y + 1.5, this.sim.z, 0x4ade80, 24);
+        this.trauma = Math.min(1, this.trauma + 0.16);
       } else if (ev.type === 'victory') {
         this.audio.playRealmAscension(REALMS.length - 1);
         this.soulStream.triggerPulseWave(this.sim.x, this.sim.y, this.sim.z, 0xffe49e);
@@ -932,8 +968,8 @@ export class ThreeEngine {
       }
     }
 
-    // Evaluate dynamic atmosphere, weather & wind cycle
-    const atmo = evaluateAtmosphere(this.elapsed, this.sim.realmIndex);
+    // Evaluate dynamic atmosphere, full day/night cycle, weather & wind
+    const atmo = evaluateAtmosphere(this.elapsed, this.sim.realmIndex, this.timeOfDayOffset);
 
     // Stride-synced terrain-matched footsteps & subtle dust/water spray puffs
     if (this.sim.phase === 'playing' && this.sim.strideDistance - this.sim.lastStepStride > 2.6) {
@@ -1027,7 +1063,11 @@ export class ThreeEngine {
       this.sim.z,
       this.sim.dashTimer > 0,
       atmo.windStrength,
-      dt
+      dt,
+      atmo.nightFactor,
+      this.sim.activatedPuzzleNodeIds,
+      this.sim.solvedPuzzleIds,
+      this.sim.discoveredEggIds
     );
     this.weatherParticles.update(
       dt,
@@ -1082,28 +1122,64 @@ export class ThreeEngine {
     this.fog.density =
       (rA.fogDensity + (rB.fogDensity - rA.fogDensity) * bt) * atmo.fogMultiplier;
 
-    const sunElev = rA.sunElevation + (rB.sunElevation - rA.sunElevation) * bt;
-    const starVis = rA.starVisibility + (rB.starVisibility - rA.starVisibility) * bt;
     const spaceMix = rA.spaceMix + (rB.spaceMix - rA.spaceMix) * bt;
-    this._sunDir.set(0.26, sunElev, -0.92).normalize();
+    const baseStarVis = rA.starVisibility + (rB.starVisibility - rA.starVisibility) * bt;
+    const starVis = Math.max(baseStarVis, atmo.nightFactor * 0.96);
 
-    this._colSunA.lerp(this._warmSunTint, atmo.sunWarmthShift * 0.08);
-    this.sunLight.color.copy(this._colSunA);
-    this.sunLight.intensity =
-      (rA.sunIntensity + (rB.sunIntensity - rA.sunIntensity) * bt) *
-      this.rangeProfile.sunMultiplier;
+    // Bold 4-phase Day / Golden Dusk / Moonlit Night / Dawn palette layered outside outer-space realms
+    const atmWeight = Math.max(0, 1 - spaceMix * 0.85);
+    const sunSin = Math.sin(atmo.sunAngle);
+    const sunCos = Math.cos(atmo.sunAngle);
+    const dayW = atmo.daylight * atmWeight;
+    const duskW = atmo.twilightFactor * atmWeight;
+    const nightW = atmo.nightFactor * atmWeight;
+
+    // Bright azure noon vs blazing dusk vs deep moonlit indigo night
+    this._colTopA.lerp(this._noonTop, dayW * 0.82);
+    this._colHorA.lerp(this._noonHor, dayW * 0.78);
+    this._colFogA.lerp(this._noonFog, dayW * 0.72);
+    this._colSunA.lerp(this._noonSun, dayW * 0.75);
+
+    this._colTopA.lerp(this._duskTop, duskW * 0.72);
+    this._colHorA.lerp(this._duskHor, duskW * 0.82);
+    this._colSunA.lerp(this._duskSun, duskW * 0.78);
+
+    this._colTopA.lerp(this._nightTop, nightW * 0.92);
+    this._colHorA.lerp(this._nightHor, nightW * 0.9);
+    this._colFogA.lerp(this._nightFog, nightW * 0.88);
+    this._colSunA.lerp(this._moonCol, nightW * 0.85);
+
+    this.fog.color.copy(this._colFogA);
+    this.fog.density =
+      (rA.fogDensity + (rB.fogDensity - rA.fogDensity) * bt) *
+      atmo.fogMultiplier *
+      (1.0 + nightW * 0.14 - dayW * 0.12);
+
+    // Arc the sun across the sky; flip directional light to silver moonlight when sun is below horizon
+    const sunElev = Math.max(-0.55, Math.min(0.88, sunSin * 0.78 + 0.08));
+    this._sunDir.set(sunCos * 0.62, sunElev, -0.78).normalize();
+    const isNightKey = sunElev < -0.05 && atmWeight > 0.2;
+    const baseSunInt = rA.sunIntensity + (rB.sunIntensity - rA.sunIntensity) * bt;
+    const todLightScale = isNightKey ? 0.56 : 0.78 + dayW * 0.42;
+
+    this.sunLight.color.copy(isNightKey ? this._moonCol : this._colSunA);
+    this.sunLight.intensity = baseSunInt * todLightScale * this.rangeProfile.sunMultiplier;
+    const keySign = isNightKey ? -1 : 1;
     this.sunLight.position.set(
-      this.sim.x + this._sunDir.x * 65,
-      this.sim.y + this._sunDir.y * 65,
-      this.sim.z + this._sunDir.z * 65
+      this.sim.x + this._sunDir.x * 65 * keySign,
+      this.sim.y + Math.max(12, Math.abs(this._sunDir.y) * 65),
+      this.sim.z + this._sunDir.z * 65 * (isNightKey ? -1 : 1)
     );
     this.sunLight.target.position.set(this.sim.x, this.sim.y, this.sim.z - 10);
 
-    this.hemiLight.color.copy(this._colHemiSkyA);
-    this.hemiLight.groundColor.copy(this._colHemiGndA);
+    this.hemiLight.color.copy(this._colHemiSkyA).lerp(this._nightHor, nightW * 0.78);
+    this.hemiLight.groundColor.copy(this._colHemiGndA).lerp(this._nightTop, nightW * 0.78);
     this.hemiLight.intensity =
       (rA.hemiIntensity + (rB.hemiIntensity - rA.hemiIntensity) * bt) *
+      (1.0 - nightW * 0.56 + dayW * 0.16) *
       this.rangeProfile.hemiMultiplier;
+    this.scene.environmentIntensity =
+      this.rangeProfile.envIntensity * Math.max(0.18, 1.0 - nightW * 0.72 + dayW * 0.14);
 
     // Show cloud sea beneath Divine Apex, and keep Outer Space void clear below Shattered Immortal islands
     const cloudOpacity = camZ < -510 ? Math.min(0.75, (-510 - camZ) / 70) : 0.0;

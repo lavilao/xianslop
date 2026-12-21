@@ -9,11 +9,17 @@ export type WeatherKind =
   | 'thunder_arc'
   | 'lotus_drift';
 
+export const DAY_CYCLE_SECONDS = 180;
+
 export interface AtmosphereState {
   weather: WeatherKind;
   weatherIntensity: number; // 0..1
-  timeOfDayPhase: number; // 0..1 (slow poetic cycle)
+  timeOfDayPhase: number; // 0..1 (0=dawn, 0.25=noon, 0.5=dusk, 0.75=midnight)
   sunWarmthShift: number; // 0..1
+  sunAngle: number; // radians along solar arc
+  daylight: number; // 0 (deep night) .. 1 (bright noon)
+  nightFactor: number; // 0 (day) .. 1 (midnight)
+  twilightFactor: number; // 0..1 peak at dawn & dusk
   fogMultiplier: number; // 0.85..1.35
   windX: number;
   windZ: number;
@@ -21,10 +27,19 @@ export interface AtmosphereState {
   rainGain: number; // 0..1
 }
 
-export function evaluateAtmosphere(elapsed: number, realmIndex: number): AtmosphereState {
-  // Slow ~5-minute poetic lighting breath layered gently over realm palette
-  const timeOfDayPhase = (elapsed / 300) % 1;
-  const sunWarmthShift = 0.5 + 0.5 * Math.sin(timeOfDayPhase * Math.PI * 2);
+export function evaluateAtmosphere(
+  elapsed: number,
+  realmIndex: number,
+  timeOfDayOffset = 0.22
+): AtmosphereState {
+  // Full 3-minute living Day -> Golden Dusk -> Moonlit Night -> Dawn cycle
+  const timeOfDayPhase = (((elapsed / DAY_CYCLE_SECONDS) + timeOfDayOffset) % 1 + 1) % 1;
+  const sunAngle = timeOfDayPhase * Math.PI * 2;
+  const sunSin = Math.sin(sunAngle); // 0=dawn, +1=noon, 0=dusk, -1=midnight
+  const daylight = Math.max(0, Math.min(1, (sunSin + 0.12) / 0.85));
+  const nightFactor = Math.max(0, Math.min(1, (-sunSin + 0.08) / 0.62));
+  const twilightFactor = Math.exp(-Math.pow(sunSin * 3.1, 2));
+  const sunWarmthShift = Math.max(0, Math.min(1, twilightFactor * 0.92 + daylight * 0.08));
 
   // Rolling ~75s weather cadence per macro-region
   const wCycle = (elapsed / 75 + realmIndex * 0.23) % 1;
@@ -99,6 +114,10 @@ export function evaluateAtmosphere(elapsed: number, realmIndex: number): Atmosph
     weatherIntensity: Math.max(0, Math.min(1, weatherIntensity)),
     timeOfDayPhase,
     sunWarmthShift,
+    sunAngle,
+    daylight,
+    nightFactor,
+    twilightFactor,
     fogMultiplier,
     windX: Math.cos(windAngle) * windStrength,
     windZ: Math.sin(windAngle) * windStrength,

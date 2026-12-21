@@ -33,6 +33,7 @@ import { buildMortalAntiquity } from './mortalAntiquityBuilder';
 import { buildMortalLifeExtensions } from './mortalLifeBuilder';
 import { createMythicSkyAndEvents } from './mythicCreatures';
 import { buildWorldEventsSystem } from './worldEventsSystem';
+import { buildVerticalityWorld } from './verticalityBuilder';
 import type { ProceduralTextureSet } from './textures';
 
 export interface WorldVisualRig {
@@ -50,7 +51,11 @@ export interface WorldVisualRig {
     playerZ?: number,
     playerDashing?: boolean,
     windStrength?: number,
-    dt?: number
+    dt?: number,
+    nightFactor?: number,
+    activatedPuzzleNodeIds?: ReadonlyArray<string>,
+    solvedPuzzleIds?: ReadonlyArray<string>,
+    discoveredEggIds?: ReadonlyArray<string>
   ) => void;
   dispose: () => void;
 }
@@ -464,8 +469,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const baseHex = isDivine ? 0xd9cfe8 : isJade ? 0x266357 : 0x4b4642;
     const topHex = isDivine ? 0xfff3d4 : isJade ? 0x5eead4 : 0x8b7e72;
 
-    // Sculpted flanking monolith pillars via curved tapering tubes + boulder plinths
-    for (const sx of [-4.7, 4.7]) {
+    // Sculpted flanking monolith pillars via curved tapering tubes + boulder plinths (wide clear sightline)
+    for (const sx of [-6.2, 6.2]) {
       mb.addSculptedBoulder(new THREE.Vector3(sx, 0.55, 0), 1.35, 0.9, 1.35, 0.22, baseHex, topHex, 2, z + sx, true);
       const pillarPts = [
         new THREE.Vector3(sx, 0.6, 0),
@@ -485,7 +490,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const archPts: THREE.Vector3[] = [];
     for (let i = 0; i <= 14; i++) {
       const u = i / 14 - 0.5; // -0.5..0.5
-      const ax = u * 12.6;
+      const ax = u * 15.6;
       const ay = 7.75 + Math.cos(u * Math.PI) * 0.75 + Math.pow(Math.abs(u) * 2, 2.4) * 0.85;
       archPts.push(new THREE.Vector3(ax, ay, 0));
     }
@@ -2303,6 +2308,10 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const expandedRealms = createExpandedRealms(textures);
   group.add(expandedRealms.group);
 
+  // --- VERTICALITY, KARST PEAKS, SUSPENSION SKY-BRIDGES, PUZZLES & EASTER EGGS ---
+  const verticalitySys = buildVerticalityWorld();
+  group.add(verticalitySys.group);
+
   function update(
     elapsed: number,
     discoveredIds: string[],
@@ -2312,16 +2321,44 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     playerZ = 545,
     playerDashing = false,
     windStrength = 0.35,
-    dt = 0.016
+    dt = 0.016,
+    nightFactor = 0,
+    activatedPuzzleNodeIds: ReadonlyArray<string> = [],
+    solvedPuzzleIds: ReadonlyArray<string> = [],
+    discoveredEggIds: ReadonlyArray<string> = []
   ) {
-    mortalAntiquity.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ);
-    mortalLife.update(elapsed, brightnessScale, windStrength);
-    civilizations.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, windStrength);
+    // Distance culling for macro regions to sustain crisp frame rates
+    const nearMortal = playerZ > 40;
+    const nearLowerCiv = playerZ > -960;
+    const nearExpanded = playerZ < -640;
+
+    mortalAntiquity.group.visible = nearMortal;
+    mortalLife.group.visible = nearMortal;
+    civilizations.group.visible = nearLowerCiv;
+    expandedRealms.group.visible = nearExpanded;
+
+    if (nearMortal) {
+      mortalAntiquity.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ);
+      mortalLife.update(elapsed, brightnessScale, windStrength);
+    }
+    if (nearLowerCiv) {
+      civilizations.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, windStrength);
+    }
     outerContinent.update(dt, elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, playerDashing);
     worldEventsSys.update(elapsed, brightnessScale, playerX, playerZ, civilizations.sealedChainMeshes);
     livingWorld.update(elapsed, brightnessScale, playerX, playerZ, pulseWaveTimer);
     mythicSky.update(elapsed, brightnessScale, pulseWaveTimer, playerX, playerZ, playerDashing);
-    expandedRealms.update(elapsed, brightnessScale);
+    if (nearExpanded) {
+      expandedRealms.update(elapsed, brightnessScale);
+    }
+    verticalitySys.update(
+      elapsed,
+      brightnessScale,
+      nightFactor,
+      activatedPuzzleNodeIds,
+      solvedPuzzleIds,
+      discoveredEggIds
+    );
 
     for (let i = 0; i < godRayMats.length; i++) {
       godRayMats[i].uniforms.uTime.value = elapsed;
@@ -2336,8 +2373,13 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       mistMats[i].uniforms.uBrightnessScale.value = brightnessScale;
     }
 
+    const discoveredSet = new Set(discoveredIds);
     relicMeshes.forEach((entry, id) => {
-      const discovered = discoveredIds.includes(id);
+      const distZ = Math.abs(entry.group.position.z - playerZ);
+      entry.group.visible = distZ < 280;
+      if (!entry.group.visible) return;
+
+      const discovered = discoveredSet.has(id);
       entry.orb.rotation.y = elapsed * (discovered ? 1.8 : 0.9);
       entry.orb.position.y = 4.05 + Math.sin(elapsed * 2.2 + id.length) * 0.25;
       entry.ring.position.y = entry.orb.position.y;
@@ -2361,6 +2403,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
 
     for (let i = 0; i < updraftGroups.length; i++) {
       const ug = updraftGroups[i];
+      const vis = Math.abs(ug.position.z - playerZ) < 300;
+      ug.visible = vis;
+      if (!vis) continue;
       ug.rotation.y = elapsed * 1.45;
       const wisps = ug.children[1];
       if (wisps) {
@@ -2394,6 +2439,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
       livingWorld.dispose();
       mythicSky.dispose();
       expandedRealms.dispose();
+      verticalitySys.dispose();
       disposables.forEach((d) => d.dispose());
     },
   };
