@@ -257,6 +257,8 @@ export function buildArticulatedNpc(
   propType?: 'baskets' | 'broom' | 'scroll' | 'none'
 ): ArticulatedNpcRig {
   const group = new THREE.Group();
+  // NPCs are animated/ambulatory; they must never become static collision walls.
+  group.userData.noCollide = true;
   group.scale.setScalar(scale);
 
   const upperBody = new THREE.Group();

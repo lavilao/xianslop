@@ -416,6 +416,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   applyStratifiedRockShader(terrainMat, 1.35, 0x162b38, 0.07);
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
+  // Terrain height is already solved analytically by groundHeightAt(); never voxelize the ground plane.
+  terrainMesh.userData.noCollide = true;
   group.add(terrainMesh);
   disposables.push(terrainGeo, terrainMat);
 
@@ -608,10 +610,15 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
 
     const trunkMesh = new THREE.Mesh(trunkGeo, organicVertexMat);
     trunkMesh.castShadow = true;
+    // Detailed branches/twigs are decorative; use a clean cylinder collider for the trunk.
+    trunkMesh.userData.noCollide = true;
+    g.userData.collisionCylinder = { radius: 0.52, height: 4.9 };
     g.add(trunkMesh);
 
     const canopyMesh = new THREE.Mesh(canopyGeo, organicFoliageMat);
     canopyMesh.castShadow = true;
+    // Trunk is solid; leafy canopy lets the pilgrim glide/bob beneath branches.
+    canopyMesh.userData.noCollide = true;
     g.add(canopyMesh);
 
     return g;
@@ -672,6 +679,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const grassGeo = grassBuilder.build();
   const grassCount = 980;
   const grassInst = new THREE.InstancedMesh(grassGeo, organicFoliageMat, grassCount);
+  // Soft ground grass never blocks movement.
+  grassInst.userData.noCollide = true;
   const gDummy = new THREE.Object3D();
   const gColor = new THREE.Color();
   for (let i = 0; i < grassCount; i++) {
@@ -1023,18 +1032,21 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   const obsOuterRing = new THREE.Mesh(obsOuterRingGeo, bronzeMat);
   obsOuterRing.position.set(0, 4.05, 0.5);
   obsOuterRing.rotation.set(0.45, 0.35, 0.2);
+  obsOuterRing.userData.noCollide = true;
   astrolabeRings.push(obsOuterRing);
   obsGroup.add(obsOuterRing);
 
   const obsInnerRing = new THREE.Mesh(obsInnerRingGeo, bronzeMat);
   obsInnerRing.position.set(0, 4.05, 0.5);
   obsInnerRing.rotation.set(1.1, -0.5, 0.4);
+  obsInnerRing.userData.noCollide = true;
   astrolabeRings.push(obsInnerRing);
   obsGroup.add(obsInnerRing);
 
   const obsJadeRing = new THREE.Mesh(obsJadeRingGeo, jadeMat);
   obsJadeRing.position.set(0, 4.05, 0.5);
   obsJadeRing.rotation.set(0.2, 0.9, 0.8);
+  obsJadeRing.userData.noCollide = true;
   astrolabeRings.push(obsJadeRing);
   obsGroup.add(obsJadeRing);
 
@@ -1257,6 +1269,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const swordG = createGiantSword(sx, sz, 4.4, 0.1, -0.1, angle);
     swordG.position.y += 2.8;
     floatingSwords.push(swordG);
+    swordG.userData.noCollide = true;
     group.add(swordG);
   }
 
@@ -1285,6 +1298,9 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   bambooCulmInst.castShadow = true;
   bambooLeafInst.instanceMatrix.needsUpdate = true;
   bambooLeafInst.computeBoundingSphere();
+  // Foliage/grove decoration stays permeable; only architecture, rocks & trunks are solid.
+  bambooCulmInst.userData.noCollide = true;
+  bambooLeafInst.userData.noCollide = true;
   group.add(bambooCulmInst, bambooLeafInst);
   disposables.push(culmGeo, leafGeo);
 
@@ -1683,6 +1699,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   }
   cloudCushionInst.instanceMatrix.needsUpdate = true;
   cloudCushionInst.computeBoundingSphere();
+  // Auspicious mist cushions are soft clouds, never solid walls.
+  cloudCushionInst.userData.noCollide = true;
   group.add(cloudCushionInst);
   disposables.push(cloudCushionGeo);
 
@@ -2067,6 +2085,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     const ring = new THREE.Mesh(rGeo, astroMat);
     ring.position.y = 11.5;
     ring.rotation.set(r * 0.6, r * 0.9, 0.3);
+    ring.userData.noCollide = true;
     astrolabeRings.push(ring);
     apexGroup.add(ring);
   }
@@ -2101,6 +2120,8 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
   });
   applyStratifiedRockShader(spireMat, 0.72, 0x162b38, 0.09);
   const spireInst = new THREE.InstancedMesh(spireGeo, spireMat, spireCount);
+  // 260 detailed karst spires are baked as cheap per-instance cylinders instead of 200k+ triangles.
+  spireInst.userData.collisionCylinder = { radius: 7.0, height: 38 };
   const sColor = new THREE.Color();
   for (let i = 0; i < spireCount; i++) {
     const sz = 568 - (i / spireCount) * 1428;
@@ -2222,6 +2243,7 @@ export function buildFiveRealmsWorld(textures: ProceduralTextureSet): WorldVisua
     ug.add(wisps);
 
     updraftGroups.push(ug);
+    ug.userData.noCollide = true;
     group.add(ug);
   }
 

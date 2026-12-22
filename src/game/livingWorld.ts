@@ -373,6 +373,7 @@ export function buildLivingWorld(): LivingWorldRig {
 
   function createYaoWarrior(scale = 1.35): THREE.Group {
     const g = new THREE.Group();
+    g.userData.noCollide = true;
     g.scale.setScalar(scale);
     const body = new THREE.Mesh(yaoBeastGeo, yaoMat);
     body.castShadow = true;
@@ -534,6 +535,7 @@ export function buildLivingWorld(): LivingWorldRig {
 
     const wheel = new THREE.Group();
     wheel.position.set(0, 2.38, -0.28);
+    wheel.userData.noCollide = true;
     const ring = new THREE.Mesh(torusGeo, shendaoHaloMat);
     ring.scale.setScalar(1.05);
     wheel.add(ring);
@@ -616,6 +618,7 @@ export function buildLivingWorld(): LivingWorldRig {
     const bolt = new THREE.Mesh(octGeo, boltMat);
     bolt.scale.setScalar(0.75);
     bolt.position.set(cx, cy + 1.3, z);
+    bolt.userData.noCollide = true;
     group.add(bolt);
 
     duels.push({
@@ -724,6 +727,7 @@ export function buildLivingWorld(): LivingWorldRig {
 
   for (let f = 0; f < 4; f++) {
     const fg = new THREE.Group();
+    fg.userData.noCollide = true;
     const hull = new THREE.Mesh(boatGeo, woodMat);
     fg.add(hull);
     const lantern = new THREE.Mesh(octGeo, shendaoHaloMat);
@@ -818,6 +822,7 @@ export function buildLivingWorld(): LivingWorldRig {
     variant: SpaceTitanVariant
   ) {
     const g = new THREE.Group();
+    g.userData.noCollide = true;
     g.position.set(x, y, z);
     g.rotation.set(rotX, rotY, rotZ);
     g.scale.setScalar(scale);
@@ -1270,6 +1275,7 @@ export function buildLivingWorld(): LivingWorldRig {
     }),
   ];
   const flockInst = new THREE.InstancedMesh(craneGeo, craneMat, flockMembers.length);
+  flockInst.userData.noCollide = true;
   const fDummy = new THREE.Object3D();
   const fCol = new THREE.Color();
   for (let i = 0; i < flockMembers.length; i++) {

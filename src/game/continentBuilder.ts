@@ -693,6 +693,7 @@ export function buildOuterContinent(mats: ContinentSharedMaterials): OuterContin
       const ring = new THREE.Mesh(rg, mat);
       ring.position.set(0, 14.3, 0);
       ring.rotation.set(idx * 0.65, idx * 0.9, 0);
+      ring.userData.noCollide = true;
       tower.add(ring);
       orreryRings.push(ring);
       disposables.push(rg);
@@ -752,6 +753,7 @@ export function buildOuterContinent(mats: ContinentSharedMaterials): OuterContin
     const chimeRingGeo = new THREE.TorusGeometry(1.15, 0.1, 8, 28);
     const chimeRing = new THREE.Mesh(chimeRingGeo, mats.jadeMat);
     chimeRing.position.set(0, 2.55, 0);
+    chimeRing.userData.noCollide = true;
     grove.add(chimeRing);
     orreryRings.push(chimeRing);
     disposables.push(chimeRingGeo);
@@ -765,6 +767,7 @@ export function buildOuterContinent(mats: ContinentSharedMaterials): OuterContin
       const bud = new THREE.Mesh(mats.octGeo, lotusMat);
       bud.scale.set(0.18, 0.28, 0.18);
       bud.position.set(Math.cos(ang) * dist, 0.28, Math.sin(ang) * dist);
+      bud.userData.noCollide = true;
       grove.add(bud);
       lanternFloats.push(bud);
     }
@@ -879,6 +882,7 @@ export function buildOuterContinent(mats: ContinentSharedMaterials): OuterContin
       const lamp = new THREE.Mesh(mats.octGeo, ghostLampMat);
       lamp.scale.set(0.28, 0.42, 0.28);
       lamp.position.y = 0.28;
+      lamp.userData.noCollide = true;
       lotusGroup.add(lamp);
       marsh.add(lotusGroup);
       lanternFloats.push(lotusGroup);
@@ -929,6 +933,7 @@ export function buildOuterContinent(mats: ContinentSharedMaterials): OuterContin
       const ring = new THREE.Mesh(rGeo, r % 2 === 1 ? mats.jadeMat : r === 3 ? mats.goldGlowMat : mats.bronzeMat);
       ring.position.set(4.5, 5.4, 2.0);
       ring.rotation.set(r * 0.45, r * 0.72, 0.2);
+      ring.userData.noCollide = true;
       isle.add(ring);
       orreryRings.push(ring);
       disposables.push(rGeo);
@@ -941,6 +946,7 @@ export function buildOuterContinent(mats: ContinentSharedMaterials): OuterContin
       frag.scale.set(0.9, 2.4 + (s % 2) * 1.2, 0.9);
       frag.position.set(Math.cos(ang) * 13.5, 1.5 + (s % 3) * 1.8, Math.sin(ang) * 12.0);
       frag.rotation.set(0.25 * s, ang, 0.18 * (s % 2 === 0 ? 1 : -1));
+      frag.userData.noCollide = true;
       isle.add(frag);
       floatingShards.push(frag);
     }
@@ -1165,11 +1171,13 @@ export function buildOuterContinent(mats: ContinentSharedMaterials): OuterContin
     if (a.species === 'spirit_deer') {
       const rig = buildSpiritDeerRig(disposables);
       rig.root.position.set(a.x, groundHeightAt(a.x, a.z), a.z);
+      rig.root.userData.noCollide = true;
       group.add(rig.root);
       deerRigs.push(rig);
     } else {
       const rig = buildCelestialFoxRig(disposables);
       rig.root.position.set(a.x, groundHeightAt(a.x, a.z), a.z);
+      rig.root.userData.noCollide = true;
       group.add(rig.root);
       foxRigs.push(rig);
     }

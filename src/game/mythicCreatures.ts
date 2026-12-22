@@ -509,10 +509,12 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
     );
     const bodyMesh = new THREE.Mesh(bodyGeo, mat);
     bodyMesh.frustumCulled = false;
+    bodyMesh.userData.noCollide = true;
     group.add(bodyMesh);
     disposables.push(bodyGeo);
 
     const headObj = new THREE.Group();
+    headObj.userData.noCollide = true;
     headObj.add(new THREE.Mesh(hGeo, mat));
     for (const sx of [-0.42, 0.42]) {
       const eye = new THREE.Mesh(eyeSphereGeo, eyeGlowMat);
@@ -523,21 +525,25 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
     group.add(headObj);
 
     const foreLimbGroup = new THREE.Group();
+    foreLimbGroup.userData.noCollide = true;
     foreLimbGroup.add(new THREE.Mesh(lGeo, mat));
     foreLimbGroup.scale.setScalar(scale * 0.95);
     group.add(foreLimbGroup);
 
     const hindLimbGroup = new THREE.Group();
+    hindLimbGroup.userData.noCollide = true;
     hindLimbGroup.add(new THREE.Mesh(lGeo, mat));
     hindLimbGroup.scale.setScalar(scale * 0.8);
     group.add(hindLimbGroup);
 
     const tailFinMesh = new THREE.Mesh(tGeo, mat);
     tailFinMesh.scale.setScalar(scale * 0.96);
+    tailFinMesh.userData.noCollide = true;
     group.add(tailFinMesh);
 
     // Orbiting luminous Dragon Pearl (龙珠) drifting ahead of the snout
     const pearlGroup = new THREE.Group();
+    pearlGroup.userData.noCollide = true;
     const pearlCoreMat = new THREE.MeshBasicMaterial({
       color: isGold ? 0xfff5c2 : 0xa8ffea,
       transparent: true,
@@ -754,6 +760,7 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
       s: number
     ) => {
       const root = new THREE.Group();
+      root.userData.noCollide = true;
       root.scale.setScalar(s);
       root.add(new THREE.Mesh(bGeo, mat));
       const leftWing = new THREE.Group();
@@ -969,6 +976,7 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
   function spawnQilin(site: 'hermitage' | 'sanctuary', phase: number) {
     const anchor = qilinAnchorPosition(site);
     const root = new THREE.Group();
+    root.userData.noCollide = true;
     root.position.set(anchor.x, anchor.y, anchor.z);
 
     const bodyGroup = new THREE.Group();
@@ -1115,6 +1123,7 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
 
   const baihuAnchor = baihuAnchorPosition();
   const baihuRoot = new THREE.Group();
+  baihuRoot.userData.noCollide = true;
   baihuRoot.position.set(baihuAnchor.x, baihuAnchor.y, baihuAnchor.z);
   baihuRoot.add(new THREE.Mesh(baihuBodyGeo, baihuMat));
   const baihuHeadGroup = new THREE.Group();
@@ -1161,6 +1170,7 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
   const migrantWingGeo = new THREE.BoxGeometry(1.75, 0.06, 0.42);
   disposables.push(migrantMat, migrantWingGeo);
   const migrantGroup = new THREE.Group();
+  migrantGroup.userData.noCollide = true;
   const migrantBirds: Array<{ g: THREE.Group; lW: THREE.Mesh; rW: THREE.Mesh; phase: number }> = [];
   for (let b = 0; b < 7; b++) {
     const row = Math.ceil(b / 2);
@@ -1243,6 +1253,7 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
 
   for (let c = 0; c < 3; c++) {
     const root = new THREE.Group();
+    root.userData.noCollide = true;
     const bodyMesh = new THREE.Mesh(carpGeo, jinliMat);
     bodyMesh.scale.setScalar(1.15 + c * 0.18);
     root.add(bodyMesh);
@@ -1255,6 +1266,7 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
       depthWrite: false,
     });
     const rippleRing = new THREE.Mesh(carpRippleGeo, rippleMat);
+    rippleRing.userData.noCollide = true;
     rippleRing.position.set(riverCx + (c - 1) * 2.4, riverY + 0.1, riverZ - 2.2 + c * 2.4);
     group.add(rippleRing);
     group.add(root);
@@ -1282,6 +1294,7 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
   const xuanBaseY = groundHeightAt(pathCenterXAtZ(-140), -140) - 7.8;
 
   const xuanwuGroup = new THREE.Group();
+  xuanwuGroup.userData.noCollide = true;
   xuanwuGroup.position.set(xuanX, xuanBaseY, xuanZ);
 
   const xuanBuilder = new OrganicMeshBuilder();
@@ -1417,6 +1430,7 @@ export function createMythicSkyAndEvents(scaleBump?: THREE.Texture): MythicSkySy
   }
   const kunGeo = kunBuilder.build();
   const kunRoot = new THREE.Group();
+  kunRoot.userData.noCollide = true;
   kunRoot.add(new THREE.Mesh(kunGeo, kunMat));
   group.add(kunRoot);
   disposables.push(kunGeo);

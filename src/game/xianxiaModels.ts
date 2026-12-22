@@ -290,6 +290,8 @@ export function buildChineseRoofGeo(
   finalGeo.setAttribute('uv', new THREE.BufferAttribute(combinedUv, 2));
   finalGeo.setIndex(new THREE.BufferAttribute(combinedIdx, 1));
   finalGeo.computeVertexNormals();
+  // Roof tiles/finials are extremely detailed; collision uses the roof's bounding box instead.
+  finalGeo.userData.collisionBox = 'bounds';
   return finalGeo;
 }
 
@@ -304,6 +306,8 @@ export function buildPalaceLanternGroup(
   scale = 1.0
 ): THREE.Group {
   const g = new THREE.Group();
+  // Swinging lanterns are decor and must never block walkways or archways.
+  g.userData.noCollide = true;
   g.scale.setScalar(scale);
 
   const pts = [
@@ -974,10 +978,12 @@ export function buildRelicShrineDetails(
 
   const orb = new THREE.Mesh(orbGeo, orbMat);
   orb.position.y = 4.05;
+  orb.userData.noCollide = true; // hovering animated orb
   g.add(orb);
 
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.position.y = 4.05;
+  ring.userData.noCollide = true; // spinning ring
   g.add(ring);
 
   return { orb, ring };

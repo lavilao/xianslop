@@ -168,6 +168,7 @@ export function buildMortalLifeExtensions(mats: MortalLifeSharedMaterials): Mort
     const lantern = new THREE.Mesh(mats.octGeo, mats.lanternGlowMat);
     lantern.scale.setScalar(0.32);
     lantern.position.set(1.55, 1.95, 1.0);
+    lantern.userData.noCollide = true;
     stall.add(lantern);
     lanternSwayList.push(lantern);
 
@@ -278,6 +279,7 @@ export function buildMortalLifeExtensions(mats: MortalLifeSharedMaterials): Mort
 
   // Rotating wooden waterwheel with spokes & paddles
   const waterWheel = new THREE.Group();
+  waterWheel.userData.noCollide = true;
   waterWheel.position.set(-0.6, 1.8, -1.8);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.14, 8, 18), mats.woodMat);
   disposables.push(rim.geometry);
@@ -315,6 +317,7 @@ export function buildMortalLifeExtensions(mats: MortalLifeSharedMaterials): Mort
   const skiff = new THREE.Mesh(skiffGeo, mats.organicVertexMat);
   skiff.position.set(-4.8, -0.45, 3.6);
   skiff.rotation.y = 0.45;
+  skiff.userData.noCollide = true;
   millGroup.add(skiff);
 
   group.add(millGroup);
@@ -337,6 +340,7 @@ export function buildMortalLifeExtensions(mats: MortalLifeSharedMaterials): Mort
     0.5
   );
   const cartGroup = new THREE.Group();
+  cartGroup.userData.noCollide = true;
   const cartBed = new THREE.Mesh(mats.boxGeo, mats.woodMat);
   cartBed.scale.set(1.6, 0.35, 2.7);
   cartBed.position.y = 0.95;

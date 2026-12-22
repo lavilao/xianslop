@@ -260,6 +260,7 @@ export function buildRegionalCivilizations(mats: CivilizationsSharedMaterials): 
       sect.add(pole);
       const pennant = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 3.0), ironPennantMat);
       pennant.position.set(bx + 0.7, 5.3, 5.6);
+      pennant.userData.noCollide = true;
       sect.add(pennant);
       disposables.push(pennant.geometry);
       swayingPennants.push(pennant);
@@ -300,6 +301,7 @@ export function buildRegionalCivilizations(mats: CivilizationsSharedMaterials): 
       const lantern = new THREE.Mesh(mats.octGeo, spiritTealMat);
       lantern.scale.setScalar(0.38);
       lantern.position.set(0, 2.15, 1.2);
+      lantern.userData.noCollide = true;
       stall.add(lantern);
       spiritLanterns.push(lantern);
       market.add(stall);
@@ -339,6 +341,7 @@ export function buildRegionalCivilizations(mats: CivilizationsSharedMaterials): 
       const hangLamp = new THREE.Mesh(mats.octGeo, spiritTealMat);
       hangLamp.scale.setScalar(0.34);
       hangLamp.position.set(Math.cos(ang) * 9.8, 3.8, Math.sin(ang) * 9.8);
+      hangLamp.userData.noCollide = true;
       lake.add(hangLamp);
       spiritLanterns.push(hangLamp);
     }
@@ -386,6 +389,7 @@ export function buildRegionalCivilizations(mats: CivilizationsSharedMaterials): 
     const flame = new THREE.Mesh(mats.octGeo, spiritTealMat);
     flame.scale.set(0.55, 1.1, 0.55);
     flame.position.set(0, 2.2, -0.5);
+    flame.userData.noCollide = true;
     court.add(flame);
     spiritLanterns.push(flame);
     group.add(court);
@@ -460,6 +464,7 @@ export function buildRegionalCivilizations(mats: CivilizationsSharedMaterials): 
       const chainGeo = cb.build();
       disposables.push(chainGeo);
       const chain = new THREE.Mesh(chainGeo, mats.organicVertexMat);
+      chain.userData.noCollide = true;
       peakGroup.add(chain);
       sealedChainMeshes.push(chain);
     }
@@ -502,6 +507,7 @@ export function buildRegionalCivilizations(mats: CivilizationsSharedMaterials): 
       const ring = new THREE.Mesh(armGeo, mats.goldGlowMat);
       ring.position.set(0, 4.4, 0);
       ring.scale.setScalar(1 - r * 0.24);
+      ring.userData.noCollide = true;
       isle.add(ring);
       armillaryRings.push(ring);
     }

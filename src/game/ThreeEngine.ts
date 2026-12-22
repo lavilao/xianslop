@@ -4,6 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { evaluateAtmosphere } from './atmosphere';
+import { CollisionWorld, PLAYER_HEIGHT, PLAYER_RADIUS, PLAYER_STEP_UP } from './collision';
 import { XianxiaAudioEngine } from './audio';
 import { resolveFootstepSurface } from './musicTheory';
 import {
@@ -108,6 +109,7 @@ export class ThreeEngine {
   private skyRig: ReturnType<typeof createSkyAndCloudSea>;
   private soulStream: ReturnType<typeof createSoulStreamSystem>;
   private worldRig: ReturnType<typeof buildFiveRealmsWorld>;
+  private collisionWorld: CollisionWorld;
   private worldInteractions: ReturnType<typeof buildWorldInteractions>;
   private weatherParticles: ReturnType<typeof createWeatherParticles>;
   private pilgrimRig: ReturnType<typeof createPilgrimRig>;
@@ -315,6 +317,30 @@ export class ThreeEngine {
 
     this.worldRig = buildFiveRealmsWorld(this.textures);
     this.scene.add(this.worldRig.group);
+
+    // Bake solid architecture (buildings, gates, bridges, walls, pillars, boulders, spires)
+    // into a sparse voxel collision grid. Dynamic/animated objects opt out via userData.noCollide.
+    this.collisionWorld = CollisionWorld.fromSceneGraph(this.worldRig.group);
+    if (initialPhase === 'playing') {
+      // Ensure a restored save point never spawns embedded inside a wall or pillar.
+      // Saved progress only stores XZ, so test each candidate at its own terrain
+      // height rather than at a stale Y from the pre-collision spawn.
+      const free = this.collisionWorld.findFreeSpot(
+        this.sim.x,
+        this.sim.z,
+        groundHeightAt(this.sim.x, this.sim.z),
+        PLAYER_RADIUS,
+        PLAYER_STEP_UP,
+        PLAYER_HEIGHT,
+        12,
+        groundHeightAt
+      );
+      if (free) {
+        this.sim.x = free.x;
+        this.sim.z = free.z;
+        this.sim.y = groundHeightAt(free.x, free.z);
+      }
+    }
 
     this.worldInteractions = buildWorldInteractions();
     this.scene.add(this.worldInteractions.group);
@@ -851,7 +877,7 @@ export class ThreeEngine {
     this.pulseJustPressed = false;
     this.pulseChargeReleased = false;
 
-    const events = stepSimulation(this.sim, input, dt);
+    const events = stepSimulation(this.sim, input, dt, this.collisionWorld);
 
     // Handle simulation events -> audio + VFX + trauma shake
     for (let i = 0; i < events.length; i++) {

@@ -266,6 +266,8 @@ export function createExpandedRealms(textures: ProceduralTextureSet): ExpandedRe
   );
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
+  // Terrain height is solved analytically by groundHeightAt(); never voxelize this 280x1120m shell.
+  terrainMesh.userData.noCollide = true;
   group.add(terrainMesh);
 
   // Shared PBR architectural materials
@@ -433,6 +435,9 @@ export function createExpandedRealms(textures: ProceduralTextureSet): ExpandedRe
     }
 
     group.add(rg);
+    // Spinning fold portals & their ground markers are non-solid special traversal objects.
+    outer.userData.noCollide = true;
+    inner.userData.noCollide = true;
     foldRings.push({ outer, inner, membraneMat, phase: i * 1.1 });
   }
 
@@ -553,6 +558,8 @@ export function createExpandedRealms(textures: ProceduralTextureSet): ExpandedRe
     const columnMat = createPlumeShaderMat();
     const column = new THREE.Mesh(colGeo, columnMat);
     column.position.y = 0.9;
+    // Thermal vents are traversal launchers; the pilgrim must stand in the plume center.
+    pg.userData.noCollide = true;
     pg.add(column);
 
     group.add(pg);
@@ -746,6 +753,7 @@ export function createExpandedRealms(textures: ProceduralTextureSet): ExpandedRe
     );
     const bolt = new THREE.Mesh(registerGeo(buildJaggedBoltGeo(24, i + 1)), boltMat);
     bolt.position.y = 19.5;
+    bolt.userData.noCollide = true;
     sg.add(bolt);
 
     group.add(sg);
@@ -894,6 +902,7 @@ export function createExpandedRealms(textures: ProceduralTextureSet): ExpandedRe
   const taijiTex = registerTex(createTaijiTexture());
   const taijiGroup = new THREE.Group();
   taijiGroup.position.set(APEX_ALTAR_X, taijiY + 34, APEX_ALTAR_Z - 26);
+  taijiGroup.userData.noCollide = true;
   const taijiOuter = new THREE.Mesh(registerGeo(new THREE.TorusGeometry(24, 0.72, 12, 48)), goldMat);
   const taijiInner = new THREE.Mesh(
     registerGeo(new THREE.TorusGeometry(16, 0.45, 10, 40)),

@@ -14,6 +14,12 @@ import {
 } from './realmMechanics';
 import { sampleWalkableHeight } from './verticalityData';
 import {
+  PLAYER_HEIGHT,
+  PLAYER_RADIUS,
+  PLAYER_STEP_UP,
+  type CollisionWorld,
+} from './collision';
+import {
   ANCIENT_CLUES,
   APEX_ALTAR_RADIUS,
   APEX_ALTAR_X,
@@ -223,7 +229,8 @@ export function createInitialSimulation(
 export function stepSimulation(
   state: SimulationState,
   input: PlayerInputState,
-  rawDt: number
+  rawDt: number,
+  collision?: CollisionWorld | null
 ): SimulationEvent[] {
   const dt = Math.min(Math.max(rawDt, 0), 0.05);
   const events: SimulationEvent[] = [];
@@ -526,9 +533,52 @@ export function stepSimulation(
   }
 
   // Integrate position
+  const prevX = state.x;
+  const prevY = state.y;
+  const prevZ = state.z;
   state.x += state.vx * dt;
   state.z += state.vz * dt;
   state.y += state.vy * dt;
+
+  // Static world structure collision (buildings, bridges, walls, pillars, trees):
+  // slides along obstructions and preserves archways / walk-under spans.
+  if (collision) {
+    // Resolve horizontal movement at the height the frame started at. Doing this
+    // before the vertical sweep means a fast fall onto a bridge deck is still
+    // allowed to travel horizontally over it instead of being rejected as if
+    // the pilgrim were embedded in its side.
+    const resolved = collision.resolveMove(
+      prevX,
+      prevZ,
+      state.x,
+      state.z,
+      prevY,
+      PLAYER_RADIUS,
+      PLAYER_STEP_UP,
+      PLAYER_HEIGHT
+    );
+    state.x = resolved.x;
+    state.z = resolved.z;
+    if (resolved.hitX) state.vx = 0;
+    if (resolved.hitZ) state.vz = 0;
+
+    // Swept vertical collision: land on decks/roofs crossed while falling and
+    // clamp the head against ceilings crossed while rising. Landing itself is
+    // finalised by the floor logic below so the `land` event and grounding
+    // state stay consistent.
+    const vertical = collision.resolveVertical(
+      state.x,
+      state.z,
+      prevY,
+      state.y,
+      PLAYER_RADIUS,
+      PLAYER_HEIGHT
+    );
+    state.y = vertical.y;
+    if (vertical.hitCeiling && state.vy > 0) {
+      state.vy = 0;
+    }
+  }
 
   // Wide non-linear continent boundary soft push-back so outer regional loops & provinces are freely explorable
   const pathCx = pathCenterXAtZ(state.z);
@@ -550,13 +600,23 @@ export function stepSimulation(
 
   // Terrain & verticality elevated-platform collision (walk under bridges, land on top!)
   const baseTerrainY = groundHeightAt(state.x, state.z);
-  const floorY = sampleWalkableHeight(
+  let floorY = sampleWalkableHeight(
     state.x,
     state.z,
     state.y,
     baseTerrainY,
     state.solvedPuzzleIds
   );
+  if (collision) {
+    floorY = collision.sampleSupportHeight(
+      state.x,
+      state.z,
+      state.y,
+      floorY,
+      PLAYER_RADIUS,
+      PLAYER_STEP_UP
+    );
+  }
   const wasGrounded = state.grounded;
 
   // Safety rescue if pilgrim drops into Immortal Cloud Sea abyss
@@ -575,6 +635,17 @@ export function stepSimulation(
       events.push({ type: 'land' });
     }
     state.vy = 0;
+    state.grounded = true;
+    state.gliding = false;
+    state.cloudStepAvailable = true;
+  } else if (
+    wasGrounded &&
+    state.vy <= 0 &&
+    state.y > floorY &&
+    state.y - floorY <= PLAYER_STEP_UP
+  ) {
+    // Step down smoothly instead of hovering above a low ledge.
+    state.y = floorY;
     state.grounded = true;
     state.gliding = false;
     state.cloudStepAvailable = true;

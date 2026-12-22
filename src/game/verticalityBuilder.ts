@@ -499,6 +499,7 @@ export function buildVerticalityWorld(): VerticalityVisualRig {
       const coreGeo = new THREE.OctahedronGeometry(0.68, 0);
       const core = new THREE.Mesh(coreGeo, coreMat);
       core.position.y = 0.7;
+      core.userData.noCollide = true;
       ng.add(core);
 
       const ringGeo = new THREE.TorusGeometry(1.15, 0.08, 8, 28);
@@ -564,6 +565,8 @@ export function buildVerticalityWorld(): VerticalityVisualRig {
   for (let i = 0; i < SECRET_EASTER_EGGS.length; i++) {
     const egg = SECRET_EASTER_EGGS[i];
     const eg = new THREE.Group();
+    // Easter-egg relics gently rotate; a static voxel collider would go stale.
+    eg.userData.noCollide = true;
     const baseY = groundHeightAt(egg.x, egg.z) + egg.yOffset;
     eg.position.set(egg.x, baseY, egg.z);
 
