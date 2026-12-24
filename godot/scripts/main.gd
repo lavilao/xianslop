@@ -411,6 +411,31 @@ func _update_ambient(dt: float) -> void:
 		var sp: float = float(l["speed"])
 		ln.position = lb + Vector3(sin(elapsed * sp + ph) * float(l["drift"]), sin(elapsed * sp * 1.7 + ph) * float(l["bob"]), cos(elapsed * sp * 0.8 + ph) * float(l["drift"]))
 		ln.rotation.y = elapsed * 0.3 + ph
+	# Jade Mirror Garden: koi circle the lotus pond and incense puffs rise.
+	for gl in world.get("garden_life", []):
+		var kind: String = String(gl["kind"])
+		if kind == "koi":
+			var kt: float = elapsed * float(gl["speed"]) + float(gl["phase"])
+			var koi: Node3D = gl["node"]
+			var vx: float = -sin(kt) * float(gl["rx"])
+			var vz: float = cos(kt) * float(gl["rz"])
+			koi.position = Vector3(
+				float(gl["cx"]) + cos(kt) * float(gl["rx"]),
+				float(gl["y"]) + sin(kt * 2.3) * 0.015,
+				float(gl["cz"]) + sin(kt) * float(gl["rz"])
+			)
+			koi.rotation.y = atan2(vx, vz)
+		elif kind == "smoke":
+			var puff: Node3D = gl["node"]
+			var pbase: Vector3 = gl["base"]
+			var pph: float = float(gl["phase"])
+			var plife: float = fposmod(elapsed * float(gl["speed"]) + pph, 1.0)
+			puff.position = pbase + Vector3(
+				sin(elapsed * 0.9 + pph * TAU) * 0.14 * plife,
+				plife * 2.1,
+				cos(elapsed * 0.7 + pph * TAU) * 0.12 * plife
+			)
+			puff.scale = Vector3.ONE * lerpf(0.45, 1.45, plife)
 	# Realm-tinted updraft + shrine accent stays static; no per-frame allocation.
 
 

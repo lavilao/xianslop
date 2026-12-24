@@ -59,7 +59,18 @@ It is not an exhaustive asset-by-asset technical audit. Re-check the source befo
 >   collider flush with both banks; side railings and four approach wing walls are wall-layer
 >   colliders; the middle avenue pillars were removed for the crossing. The pilgrim walks from
 >   the Mortal road east along the avenue, over the bridge, and on to Starfall Terrace;
-> - new CC0 prop sites (32): a courtyard compound and tea house on the east bank of the Mortal
+> - **Jade Mirror Garden** (玉镜园): a fourth open pocket, west of the Spiritual Mountain road at
+  Z 200 (74 m reach). A plaster moon gate in a wall opens onto a level flagstone court built
+  around a CC0 lotus-pond and water pavilion with arched bridge, lotus clusters, floating
+  water lanterns, rockery, bamboo and plum trees in blossom. Added are four lit standing
+  stone garden lanterns, a stone bench, two scholar stones, a rockery outcrop, two bonsai pots,
+  a small koi basin, and an incense burner on a low slab that sends up seven slow smoke puffs.
+  Four koi circle the open pond water. The garden is a named place in `WorldData.PLACES` with
+  a discovery toast; its moon gate, walls, pond rim and props are solid colliders and the pond,
+  pavilion and bridge are scenery (not enterable). Ten 3dassets.dev models were converted from
+  quantized glTF accessors with `godot/tools/dequant_glb.py`; the bonsai pot and koi basin are
+  from Grab3D;
+- new CC0 prop sites (32): a courtyard compound and tea house on the east bank of the Mortal
 >   village, stone lanterns along the mortal and divine roads, stone pagoda lanterns at the
 >   Starfall approach, Xuan causeway and Divine processional way, hanging lantern clusters at the
 >   village paifang, tea house, wayside pavilion, Registry Shrine and Divine gate, and eight

@@ -37,6 +37,25 @@ More from **mint.gg** (CC0 1.0):
 | `chinese-courtyard-house.glb` | `chinese-courtyard-house` | Mortal village courtyard compound (east bank) |
 | `stone-pagoda-lantern.glb` | `stone-pagoda-lantern` | Stone pagoda lanterns at Starfall approach, Spiritual halls, Xuan causeway and Divine processional way |
 
+From **3dassets.dev** (`https://cdn.3dassets.dev/assets/<id>/v1/model.glb`, CC0 1.0, flat-colour materials, no textures) — all used in the Jade Mirror Garden:
+
+| File | Asset id | Used for |
+| --- | --- | --- |
+| `lotus-pond-pavilion.glb` | `lotus-pond-pavilion` (36223) | Lotus pond, water pavilion, arched bridge, paving, lotus clusters and floating lanterns |
+| `palace-wall-moon-gate.glb` | `palace-wall-moon-gate` (36166) | Moon gate entrance wall with open moon leaf |
+| `palace-wall-straight.glb` | `palace-wall-straight` (36161) | Two straight wall bays flanking the moon gate |
+| `standing-garden-lantern.glb` | `standing-garden-lantern` (36187) | Four standing stone garden lanterns (lit) |
+| `stone-incense-burner.glb` | `stone-incense-burner` (36190) | Incense burner on the court slab |
+| `rockery-outcrop.glb` | `rockery-outcrop` (36180) | Rockery outcrop at the court edge |
+| `scholars-stone.glb` | `scholars-stone` (36186) | Two scholar stones |
+| `garden-stone-bench.glb` | `garden-stone-bench` (36196) | Stone garden bench |
+| `plum-tree-in-blossom.glb` | `plum-tree-in-blossom` (36195) | Two blossoming plum trees |
+| `bamboo-clump.glb` | `bamboo-clump` (36194) | Two bamboo clumps |
+
+Note: these 3dassets.dev models store `POSITION` and `NORMAL` as normalised signed shorts with
+`KHR_mesh_quantization`, which Godot 4.8 rejects on import. `godot/tools/dequant_glb.py` converts
+those accessors to float32 and strips the extension before import.
+
 From **Grab3D** (`https://grab3d.com/models/<path>`, CC0 1.0):
 
 | File | Source path | Used for |
@@ -47,9 +66,12 @@ From **Grab3D** (`https://grab3d.com/models/<path>`, CC0 1.0):
 | `stone-lantern.glb` | `props/stone-lantern` | Stone lanterns along the Mortal village road |
 | `bamboo-grove-cluster.glb` | `nature/bamboo-grove-cluster` | Eight bamboo stands on the Spiritual Mountain flanks |
 | `bridge.glb` | `buildings/bridge` | Starfall approach bridge over the rill east of the Mortal road (Z 360) |
+| `bonsai-tree-pot.glb` | `nature/bonsai-tree-pot` | Two bonsai pots in the Jade Mirror Garden |
+| `koi-fish-pond-small.glb` | `nature/koi-fish-pond-small` | Small koi basin beside the lotus pond |
 
 Note: the models' embedded textures were downscaled (512 px base colour, 256 px normal, 128 px
 ORM) by `godot/tools/shrink_glb.py` so the exported web build stays small. Mesh data is unchanged.
+The two new Grab3D garden models also passed through `shrink_glb.py`.
 
 ## Procedural content (original, no external licence)
 

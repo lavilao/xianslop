@@ -59,7 +59,7 @@ func _process(_delta: float) -> bool:
 
 
 func _test_collision_specs() -> Array:
-	var specs: Array = WorldData.interior_colliders() + WorldData.pocket_colliders()
+	var specs: Array = WorldData.interior_colliders() + WorldData.pocket_colliders() + WorldData.garden_colliders()
 	specs.append_array(WorldData.bridge_colliders())
 	specs.append_array(WorldData.boundary_colliders())
 	for site in WorldData.PROP_SITES:
@@ -1034,9 +1034,9 @@ func test_pilgrim_feel() -> void:
 
 
 func test_new_places() -> void:
-	check(WorldData.OPEN_POCKETS.size() == 3, "three open pockets defined")
-	check(WorldData.PLACES.size() == 3, "three named places defined")
-	check(not WorldData.get_place("wutong-grove").is_empty() and not WorldData.get_place("starfall-terrace").is_empty() and not WorldData.get_place("lantern-field").is_empty(), "places are looked up by id")
+	check(WorldData.OPEN_POCKETS.size() == 4, "four open pockets defined")
+	check(WorldData.PLACES.size() == 4, "four named places defined")
+	check(not WorldData.get_place("wutong-grove").is_empty() and not WorldData.get_place("starfall-terrace").is_empty() and not WorldData.get_place("lantern-field").is_empty() and not WorldData.get_place("jade-mirror-garden").is_empty(), "places are looked up by id")
 	var grove: Vector3 = WorldData.fenghuang_grove_center()
 	var grove_place: Dictionary = WorldData.get_place("wutong-grove")
 	check_near(float(grove_place["x"]), grove.x, 0.5, "grove place sits at the grove")
@@ -1063,6 +1063,22 @@ func test_new_places() -> void:
 	check(absf(lf_ground - lf_base) < 6.0, "lantern field floor bridges the chasm (%.1f m from road level)" % absf(lf_ground - lf_base))
 	var chasm: float = WorldData.ground_height_at(WorldData.path_center_x(-120.0) - 40.0, -120.0)
 	check(WorldData.base_elevation_at_z(-120.0) - chasm > 15.0, "Xuan chasm is still open away from the field")
+	# Jade Mirror Garden: west pocket in Spiritual Mountain, level lotus court.
+	var jg: Dictionary = WorldData.get_place("jade-mirror-garden")
+	var gz: float = float(jg["z"])
+	var gx: float = float(jg["x"])
+	check(gz > 0.0 and gz < 280.0, "jade mirror garden lies in Spiritual Mountain")
+	check(WorldData.corridor_limit(gz, -1.0) >= 70.0, "jade mirror garden opens the west side")
+	check_near(WorldData.corridor_limit(gz, 1.0), 44.0, 0.001, "east side stays the normal corridor at the garden")
+	check(WorldData.corridor_limit(430.0, -1.0) >= 60.0, "Wutong Grove pocket still opens the west side")
+	var gy: float = float(WorldData.GARDEN["y"])
+	var g_base: float = WorldData.base_elevation_at_z(gz)
+	var garden_flat := true
+	for off in [Vector2(0, 0), Vector2(10, 0), Vector2(-10, 0), Vector2(0, 10), Vector2(0, -10), Vector2(7, 7), Vector2(-7, -7)]:
+		if absf(WorldData.ground_height_at(gx + off.x, gz + off.y) - gy) > 0.05:
+			garden_flat = false
+	check(garden_flat, "garden pad is level across the whole court")
+	check(gy - g_base < 9.0 and gy - g_base > 0.0, "garden pad sits gently above the road (%.1f m)" % (gy - g_base))
 	# Places are clear of the stage pads.
 	for place in WorldData.PLACES:
 		for pad in WorldData.STAGE_PADS:
@@ -1088,6 +1104,17 @@ func test_new_places() -> void:
 			got2 = true
 	check(got2, "reaching Lantern Field fires the place discovery")
 	check(s2.visited_places.has("lantern-field") and s2.active_place_toast != null and String(s2.active_place_toast["title"]) == "Lantern Field", "Lantern Field toast is shown")
+	var s_g := SimState.new("playing", 1, gz)
+	s_g.x = gx + 4.0
+	s_g.z = gz
+	s_g.y = WorldData.ground_height_at(s_g.x, s_g.z)
+	var evs_g: Array = s_g.step({}, 0.05)
+	var got_g := false
+	for ev in evs_g:
+		if ev["type"] == "place" and ev["place_id"] == "jade-mirror-garden":
+			got_g = true
+	check(got_g, "reaching Jade Mirror Garden fires the place discovery")
+	check(s_g.visited_places.has("jade-mirror-garden") and s_g.active_place_toast != null and String(s_g.active_place_toast["title"]) == "Jade Mirror Garden", "Jade Mirror Garden toast is shown")
 	var evs3: Array = s2.step({}, 0.05)
 	var again := false
 	for ev in evs3:
@@ -1102,7 +1129,19 @@ func test_new_places() -> void:
 	check(wb.has("qilin_rest"), "Qilin's Rest stones are placed on the hillside")
 	check(wroot.get_node_or_null("StarfallTerrace") != null and wroot.get_node_or_null("LanternField") != null, "both pocket destinations are built in the world")
 	check(wroot.get_node_or_null("StarfallBridge") != null and wroot.get_node_or_null("StarfallBridge/StreamWater") != null, "Starfall stream bridge and water are built in the world")
-	check((wb.get("colliders", []) as Array).size() > 150, "world build includes bridge and boundary colliders (%d)" % (wb.get("colliders", []) as Array).size())
+	check(wroot.get_node_or_null("JadeMirrorGarden") != null and wroot.get_node_or_null("JadeMirrorGarden/LotusCourt") != null, "Jade Mirror Garden lotus court is built in the world")
+	check(wroot.get_node_or_null("JadeMirrorGarden/PondWater") != null and wroot.get_node_or_null("JadeMirrorGarden/PondBed") != null, "garden pond water and bed are built")
+	var glife: Array = wb.get("garden_life", [])
+	var koi_n := 0
+	var smoke_n := 0
+	for gl in glife:
+		if String(gl["kind"]) == "koi":
+			koi_n += 1
+		elif String(gl["kind"]) == "smoke":
+			smoke_n += 1
+	check(koi_n == 4, "four koi animate in the lotus pond (%d)" % koi_n)
+	check(smoke_n == 7, "incense smoke puffs rise from the burner (%d)" % smoke_n)
+	check((wb.get("colliders", []) as Array).size() > 185, "world build includes garden, bridge and boundary colliders (%d)" % (wb.get("colliders", []) as Array).size())
 
 
 func test_interiors() -> void:
@@ -1169,7 +1208,10 @@ func test_models() -> void:
 		"chinese-temple-pavilion", "forbidden-city-gate", "great-wall-section", "iron-lantern", "koi-fish", "peacock",
 		"pine-tree", "red-crowned-crane", "temple-of-heaven", "terracotta-warrior-statue", "wish-sky-lantern",
 		"bamboo-grove-cluster", "stone-lantern", "tea-house", "hanging-lantern-cluster", "bridge",
-		"stone-pagoda-lantern", "chinese-courtyard-house"]
+		"stone-pagoda-lantern", "chinese-courtyard-house", "lotus-pond-pavilion", "palace-wall-moon-gate",
+		"palace-wall-straight", "standing-garden-lantern", "stone-incense-burner", "rockery-outcrop",
+		"scholars-stone", "garden-stone-bench", "plum-tree-in-blossom", "bamboo-clump",
+		"bonsai-tree-pot", "koi-fish-pond-small"]
 	for name in required:
 		var path := "res://assets/models/%s.glb" % name
 		check(ResourceLoader.exists(path), "model exists: " + name)
@@ -1236,6 +1278,7 @@ func test_prop_sites() -> void:
 				check(false, "props %s and %s do not overlap (%.1f m)" % [positions[i]["id"], positions[j]["id"], dd])
 	check(WorldData.interior_colliders().size() >= 40, "interior colliders cover walls and furniture (%d)" % WorldData.interior_colliders().size())
 	check(WorldData.pocket_colliders().size() >= 8, "pocket colliders cover pool rim and standing stones")
+	check(WorldData.garden_colliders().size() >= 25, "garden colliders cover court, walls and props (%d)" % WorldData.garden_colliders().size())
 
 
 func test_collisions() -> void:
@@ -1396,3 +1439,44 @@ func test_collisions() -> void:
 	su.y = g500 - 2.0
 	su.step({}, 1.0 / 60.0)
 	check(su.y >= g500 - 0.3 and su.y <= g500 + 0.4, "pilgrim below the surface is snapped back onto the terrain (y %.2f, ground %.2f)" % [su.y, g500])
+	# ---- Jade Mirror Garden: ground, passable moon gate, wall and pond rim -------
+	var gd: Dictionary = WorldData.GARDEN
+	var ggx: float = float(gd["x"])
+	var ggy: float = float(gd["y"])
+	var ggz: float = float(gd["z"])
+	var g_ray: float = _collision_world.ground_height(ggx + 3.5, ggz - 2.0, ggy + 5.0)
+	check(is_finite(g_ray) and absf(g_ray - ggy) < 0.55, "garden ground ray matches the level pad (%.2f vs %.2f)" % [g_ray, ggy])
+	var gate_x: float = float(gd["gate_x"])
+	var gate_z: float = float(gd["gate_z"])
+	# Walk in from the road side through the moon-gate opening.
+	var sg2 := SimState.new("playing", 1, ggz)
+	sg2.collider = _collision_world
+	sg2.x = ggx + gate_x + 3.5
+	sg2.z = ggz + gate_z
+	sg2.y = WorldData.ground_height_at(sg2.x, sg2.z)
+	for i in 120:
+		sg2.step({"forward": true, "camera_yaw": PI * 0.5}, 1.0 / 60.0)
+	var gate_dx: float = sg2.x - ggx - gate_x
+	check(gate_dx < -1.2 and gate_dx > -6.0, "pilgrim walks through the open moon gate into the garden (gate local x %.2f)" % gate_dx)
+	check(sg2.grounded and absf(sg2.y - ggy) < 0.4, "pilgrim stands on the garden pad past the gate (y %.2f)" % sg2.y)
+	# The straight wall bay beside the gate stops the pilgrim.
+	var sw2 := SimState.new("playing", 1, ggz)
+	sw2.collider = _collision_world
+	sw2.x = ggx + gate_x + 3.5
+	sw2.z = ggz + gate_z + 4.1
+	sw2.y = WorldData.ground_height_at(sw2.x, sw2.z)
+	for i in 110:
+		sw2.step({"forward": true, "camera_yaw": PI * 0.5}, 1.0 / 60.0)
+	var wall_dx: float = sw2.x - ggx - gate_x
+	check(wall_dx > 0.5, "garden wall bay stops the pilgrim (%.2f m outside the wall line)" % wall_dx)
+	# Pond rim stops a walk north from the paving into the lotus water.
+	var sp2 := SimState.new("playing", 1, ggz)
+	sp2.collider = _collision_world
+	sp2.x = ggx + 4.6
+	sp2.z = ggz + 5.8
+	sp2.y = WorldData.ground_height_at(sp2.x, sp2.z)
+	for i in 90:
+		sp2.step({"forward": true, "camera_yaw": 0.0}, 1.0 / 60.0)
+	var pond_dz: float = sp2.z - ggz
+	check(pond_dz > 2.15 and pond_dz < 3.3, "lotus pond rim stops the pilgrim at the water (local z %.2f)" % pond_dz)
+	check(sp2.grounded and absf(sp2.y - ggy) < 0.35, "pilgrim stays on the level paving at the pond rim (y %.2f)" % sp2.y)

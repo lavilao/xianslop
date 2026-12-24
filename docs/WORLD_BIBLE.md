@@ -229,6 +229,14 @@ These placements are implementation choices, not final canon. Their wider ecolog
   pool stands the **Registry Shrine**, a roofed open-front hall with an altar and a glowing
   registry stele (implementation choice, not canon). A rock-hewn **Grove Grotto** sits at the
   back of the Wutong Grove, with a lamp table and teal crystals; its origin is left open.
+- **Jade Mirror Garden (玉镜园)** — an open pocket west of the Spiritual Mountain road at Z 200,
+  behind a moon-gate wall: a level flagstone court around a still lotus pond and water pavilion,
+  with an arched bridge, blossom plum trees, bamboo, scholar stones, rockery, a stone bench, lit
+  standing lanterns, bonsai pots, a koi basin and an incense burner. Four koi circle the pond and
+  incense smoke rises from the burner. Its inscription says a guqin waits under the pavilion and
+  that disciples claim the pool was dug where the Yunhe Long can see its own reflection cross
+  the valley; that claim is local sect belief, not established cosmology. The garden's place in
+  sect practice is left open (implementation choice, not canon).
 - **Xuan roadside skirmish** — a two-adept clash beside the road at Z -62 (13 m west). It
   repeats a 72 s cycle: rest, gather, clash, aftermath (a fallen adept, a planted torn banner and
   a scorch mark remain until the next cycle). If the pilgrim comes within 18 m during gather or

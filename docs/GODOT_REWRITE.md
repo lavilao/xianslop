@@ -92,10 +92,11 @@ reference; the Godot project is the rewrite requested by the user.
   elevation blended across 38 m transition bands; glow, ACES tonemapping and grading. Cloud
   cover, sun energy, ambient light and fog density now breathe slowly (about a 2-3 minute
   cycle) so the long walk never looks frozen.
-- **Open pockets and place discovery**: `WorldData.OPEN_POCKETS` now holds three pockets where
+- **Open pockets and place discovery**: `WorldData.OPEN_POCKETS` now holds four pockets where
   the pilgrim leaves the 44 m corridor: the **Wutong Grove** (Mortal, Z 430, west, to 64 m), the
-  **Starfall Terrace** (Mortal, Z 360, east, to 80 m) and the **Lantern Field** (Xuan Abyss,
-  Z -208, west, to 72 m; a flat floor bridges the chasm there). The two new pockets blend the
+  **Starfall Terrace** (Mortal, Z 360, east, to 80 m), the **Lantern Field** (Xuan Abyss,
+  Z -208, west, to 72 m; a flat floor bridges the chasm there) and the **Jade Mirror Garden**
+  (Spiritual Mountain, Z 200, west, to 74 m; see the bullet below). The two new pockets blend the
   hillside or chasm into a gentle floor and are kept clear of scatter trees and spires. Their
   scenery is procedural in `world_build.gd` (`_build_pockets`): Starfall Terrace has a broken
   pillar avenue, seven standing stones (one fallen, three with chiselled-away guardian faces), a
@@ -186,6 +187,26 @@ reference; the Godot project is the rewrite requested by the user.
   for the crossing. A translucent water ribbon follows the rill and six bank boulders sit
   outside the lane. The stream is reached on foot from the Mortal road by walking east at
   Z 360 along the terrace avenue; the two stone pagoda lanterns stand before the bridge.
+- **Jade Mirror Garden** (`WorldData.GARDEN`, `WorldData.garden_colliders`,
+  `WorldBuild._build_garden`): a fourth open pocket west of the Spiritual road at Z 200, reach
+  74 m, with a level pad (radius 17 m, blend reach 26 m) at 46.84 m, about 3.4 m above the road.
+  A 3dassets.dev moon-gate wall (3.58 m) stands at local x 13 with one straight wall bay per side
+  and its moon leaf swung open; the opening is walkable. Inside is the 3dassets.dev
+  `lotus-pond-pavilion` court placed so its paving sits at pad level: lotus pond (the model's
+  water module is hidden and replaced by a teal translucent `PondWater` plane over a dark
+  `PondBed`; lotus clusters and floating lanterns are raised 0.28 m), water pavilion with tea
+  table and guqin, arched bridge, paving, rockery, bamboo, plum and a scene lantern and bench.
+  Added props: four standing stone garden lanterns with warm `OmniLight3D`s, two plum trees in
+  blossom, two bamboo clumps, two scholar stones, a rockery outcrop, a stone bench, two bonsai
+  pots (Grab3D), a small koi basin (Grab3D) and a stone incense burner on a low slab with seven
+  unshaded smoke puffs that rise, drift and grow over a loop. Four koi (the existing `koi-fish`
+  model, warm and white tints) circle the open pond water on ellipses just under the surface.
+  The garden is a named place in `WorldData.PLACES` (radius 15, discovery toast,
+  `visited_places`). Colliders: pond box, pavilion and bridge boxes, scene and added prop
+  boxes/cylinders, gate side boxes and straight wall boxes; the moon-gate opening stays clear.
+  The pond, pavilion and bridge are solid scenery, not enterable. All ten 3dassets.dev models
+  were converted from quantized glTF accessors with `godot/tools/dequant_glb.py` (float32
+  positions and normals).
 - **New CC0 props pass** (`WorldData.PROP_SITES`, `WorldBuild._build_new_props`): 32 placed
   sites using seven new CC0 models plus the existing kit. Mortal Valley gains a courtyard
   compound and a tea house on the east bank, stone lanterns along the road and two stone
@@ -213,10 +234,12 @@ reference; the Godot project is the rewrite requested by the user.
 - **Distant landmarks**: Cloud-Top Palace massif (48 m) with pagoda and halls, two light pillars,
   two waterfalls, and three drifting floating islands, at world-fixed (90.2, 40.0), clear of the
   road and all stages.
-- **CC0 architecture and props** (27 models, see `godot/CREDITS.md`): paifang archways, village
-  houses, a courtyard compound and tea house, lanterns, temple pavilion, garden pavilions,
-  pagodas, Buddhist temple, palace halls, Forbidden City-style gate, Temple of Heaven,
-  great-wall ruin, terracotta guardians, cherry grove, bamboo stands. Placed as landmarks in
+- **CC0 architecture and props** (39 GLB models, 38 in use, see `godot/CREDITS.md`): paifang
+  archways, village houses, a courtyard compound and tea house, lanterns, temple pavilion,
+  garden pavilions, pagodas, Buddhist temple, palace halls, Forbidden City-style gate, Temple of
+  Heaven, great-wall ruin, terracotta guardians, cherry grove, bamboo stands, and the Jade
+  Mirror Garden lotus court, moon-gate wall, garden lanterns, incense burner, rockery, scholar
+  stones, bench, plum trees, bamboo clumps, bonsai and koi basin. Placed as landmarks in
   each realm; distant props use visibility ranges.
 - **Persistence** (`godot/scripts/save_game.gd`, `SimState.to_save_dict/from_save_dict`): the
   pilgrimage saves as JSON to `user://soulstream_save.json` (on the web build Godot stores
@@ -238,7 +261,7 @@ reference; the Godot project is the rewrite requested by the user.
 - **HUD** (`godot/scripts/hud.gd`): title screen, realm name, cultivation stage, qi bar, relic
   counter, pilgrimage progress, realm banner, relic toast, breakthrough line, mute indicator,
   dialogue panel, Chronicle journal, pause overlay, ascension overlay. Fonts: Cinzel + Ma Shan Zheng (SIL OFL).
-- **Web build**: single-threaded Godot web export (about 37 MB pck) served from `build/web`;
+- **Web build**: single-threaded Godot web export (about 39.8 MB pck) served from `build/web`;
   `scripts/build_web.sh` runs the tests, exports, and copies the export icon to `favicon.ico` so
   the browser console stays clean. It uses the custom shell `godot/web/shell.html`, which shows
   an entry gate ("Enter the pilgrimage") and starts the engine only on that click, so the
@@ -248,7 +271,15 @@ reference; the Godot project is the rewrite requested by the user.
 
 ## Verification
 
-- `godot --headless --path godot --script res://tests/test_world.gd` — 1132 checks, all pass.
+- `godot --headless --path godot --script res://tests/test_world.gd` — 1190 checks, all pass.
+  The Jade Mirror Garden pass adds checks for: the fourth open pocket (west corridor limit 74 m,
+  east side unchanged at 44 m, level pad across the court, gentle height above the road, clear of
+  stage pads), the garden place lookup and discovery event/toast, the built `JadeMirrorGarden`
+  group with `LotusCourt`, `PondWater` and `PondBed`, four animated koi and seven incense smoke
+  puffs registered in `garden_life`, 28 garden collider specs, the garden ground ray matching the
+  pad, a simulated walk from the road side through the open moon gate onto the court ending
+  grounded, the straight wall bay stopping the pilgrim beside the gate, and the pond rim stopping
+  a walk north from the paving; the model library check now covers all 39 GLB models.
   The ground-collision and bridge pass adds checks for: the terrain physics ray matching the
   height field at road, hillside, Spiritual, Xuan and Divine points; the bridge deck ray
   returning deck level 23.75 m while the stream bed lies over 3 m below; a simulated walk from
@@ -257,7 +288,7 @@ reference; the Godot project is the rewrite requested by the user.
   on the deck; the world-edge physics fence stopping the capsule beyond the corridor limit;
   the terrain below a surface start snapping the pilgrim back up; and the world build
   containing the `StarfallBridge` group with its water ribbon and over 150 collider specs.
-  The solid-world pass adds checks for: the new asset library (all 27 GLB models load with
+  The solid-world pass adds checks for: the new asset library (all 39 GLB models load with
   geometry), the 32 prop sites (unique ids, models load, off the road lane, clear of relics,
   interiors and stage pads, no ground prop overlapping another, collider specs finite, hanging
   clusters without ground colliders), the collider set (interior, pocket and prop shapes) and
@@ -459,6 +490,23 @@ reference; the Godot project is the rewrite requested by the user.
     holding the pilgrim on the hillside instead of letting it climb the near-vertical face.
   - Console: only the browser's own WebGL `ReadPixels` performance warnings from screenshots;
     no game errors, failed requests or audio warnings.
+- Browser check of the Jade Mirror Garden pass (exported web build, 39.8 MB pck, Chromium,
+  real W key input):
+  - The engine reports 545 collider shapes, including the garden colliders. Spawned on the
+    garden approach east of the wall at (x -35.0, y 46.7, z 198.5) and held W with yaw +PI/2.
+    The pilgrim walked through the open moon gate and stopped at (x -45.0, y 46.8, z 198.5),
+    grounded, with `places: ["jade-mirror-garden"]` and the discovery toast on screen. The
+    screenshot `shots/godot-w5-garden-gate.png` shows the pilgrim in the moon gate, with the
+    pavilion, pond, blossom tree, bamboo and rockery beyond.
+  - Pond rim: spawned on the court paving at (x -48.7, y 46.8, z 206.2) and held W with yaw 0
+    (north, toward the pond). The pilgrim stopped at z 202.5 (local z 2.5), x -48.7, y 46.8,
+    grounded, at the pond rim; it did not enter the water or fall.
+  - In-play view `shots/godot-w5-garden-pond.png`: the pilgrim on the court before the water
+    pavilion, with two lit standing lanterns, the incense burner on its slab, a bonsai pot, the
+    koi basin, the lotus pond and the arched bridge. Elevated overview from a pinned camera:
+    `shots/godot-w5-garden-overview.png`.
+  - Console: only the browser's own WebGL `ReadPixels` performance warnings; no game errors or
+    failed requests.
 
 ## Known limitations and differences from the TypeScript prototype
 
@@ -496,7 +544,12 @@ reference; the Godot project is the rewrite requested by the user.
 - **Pockets**: the two new places are scenery, discovery and the three rooms above only: the
   sealed door does not open, the star shard and mirror slab are static props, and the other
   structures have no interior. The Wutong Grove terrain is unchanged except for the grotto's
-  floor pad; only the two new pockets use the flat-floor blend.
+  floor pad; the Starfall Terrace, Lantern Field and Jade Mirror Garden use level floor pads.
+- **Jade Mirror Garden**: scenery, koi motion, incense smoke and place discovery only. The
+  water pavilion, arched bridge and lotus pond are exterior models; the pavilion floor and
+  bridge cannot be walked on and the pond cannot be entered (the pond box, pavilion box and
+  bridge box are solid). The koi and smoke loops are deterministic elapsed-time animations with
+  no interaction; the pond water is a flat translucent plane with no shader waves.
 - **Not ported to Godot**: touch controls; the original HUD's display-range selector.
 - **Simulation depth**: the Qilin cycle and the Xuan skirmish are deterministic elapsed-time
   loops with distance culling plus one reaction tier each (notice, then flee or escalate); they

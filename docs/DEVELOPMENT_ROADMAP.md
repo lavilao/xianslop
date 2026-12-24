@@ -183,7 +183,7 @@ A task is complete only when:
 **Status:** The game has been rewritten in Godot 4.8 under `godot/`. The pilgrimage corridor,
 the five realms, the soul stream, the two sky-life cycles, relic shrines, updrafts, the Cloud-Top
 Palace landmark and the full movement/progression simulation are ported and covered by headless
-tests (1132 checks). CC0 architecture, creature and prop models are integrated for the world's
+tests (1190 checks). CC0 architecture, creature and prop models are integrated for the world's
 look. See `docs/GODOT_REWRITE.md` and `godot/README.md` for the exact status, and
 `godot/CREDITS.md` for model and font licences.
 
@@ -269,6 +269,21 @@ contact is reached instead of stalling. Headless tests now number 1132 (terrain 
 ray, simulated end-to-end crossing, railing stop, boundary fence and below-surface recovery are
 new); the exported web build was walked from the west approach over the bridge to the east
 bank, tested sideways against the railings and walked into the corridor edge.
+
+The Jade Mirror Garden pass is implemented on top of the bridge pass: a fourth open pocket
+west of the Spiritual Mountain road at Z 200 (74 m reach). A plaster moon gate opens onto a
+level flagstone court built around a CC0 lotus pond and water pavilion, arched bridge, blossom
+plum trees, bamboo, scholar stones, rockery, stone bench and four lit standing lanterns; four
+koi circle the pond water, seven incense smoke puffs rise from a stone burner on a slab, and
+two bonsai pots and a small koi basin sit at the court edge. The garden is a data-driven place
+in `WorldData.PLACES` with a discovery toast, and its moon gate, walls, pond rim and props are
+Godot physics colliders (the gate opening is walkable). Twelve new CC0 models were added: ten
+from 3dassets.dev (lotus court, moon gate, straight wall, garden lantern, incense burner,
+rockery, scholar stone, bench, plum tree, bamboo clump), converted from quantized glTF
+accessors with `godot/tools/dequant_glb.py`, plus a Grab3D bonsai pot and koi basin. Headless
+tests now number 1190; the exported web build walks through the moon gate, fires the Jade
+Mirror Garden discovery, stops at the pond rim and renders the court (see
+`docs/GODOT_REWRITE.md` for states and screenshots).
 
 Still open after the rewrite: touch controls, dialogue for the remaining vignette figures,
 quests, deeper furnishing or NPCs inside the authored rooms, enterable versions of the

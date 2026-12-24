@@ -172,9 +172,14 @@ const OPEN_POCKETS: Array = [
 	{"id": "wutong-grove", "z": 430.0, "side": -1.0, "half_width": 64.0, "z_half": 24.0, "flat": false, "floor": 55.0},
 	{"id": "starfall-terrace", "z": 360.0, "side": 1.0, "half_width": 84.0, "z_half": 24.0, "flat": true, "floor": 56.0},
 	{"id": "lantern-field", "z": -208.0, "side": -1.0, "half_width": 72.0, "z_half": 22.0, "flat": true, "floor": 46.0},
+	{"id": "jade-mirror-garden", "z": 200.0, "side": -1.0, "half_width": 74.0, "z_half": 18.0, "flat": true, "floor": 56.0},
 ]
 const GROVE_DISCOVERY_RADIUS := 13.0
 const PLACE_DISCOVERY_RADIUS := 14.0
+const GARDEN_PAD_RADIUS := 17.0
+const GARDEN_PAD_REACH := 26.0
+const GARDEN_GATE_X := 13.0
+const GARDEN_GATE_Z := -1.5
 
 const SKY_ISLANDS: Array = [
 	{"ox": -37.0, "oy": 34.0, "oz": 32.0, "scale": 1.2, "speed": 0.22, "phase": 0.4},
@@ -186,6 +191,9 @@ static var VIGNETTE_SPOTS: Array = _build_vignette_spots()
 static var STAGE_PADS: Array = _build_stage_pads()
 static var RELIC_SECRETS: Array = _build_relics()
 static var SPIRIT_UPDRAFTS: Array = _build_updrafts()
+## Jade Mirror Garden: a level lotus court west of the Spiritual road (Z 200).
+## Declared before CLOUD_PALACE because ground_height_at reads GARDEN.
+static var GARDEN: Dictionary = _build_garden_site()
 static var CLOUD_PALACE: Dictionary = _build_cloud_palace()
 static var PLACES: Array = _build_places()
 ## Covered spaces the pilgrim can walk into (leaning tower, registry shrine,
@@ -224,6 +232,20 @@ static func pocket_center(id: String) -> Vector3:
 	return Vector3(px, ground_height_at(px, pz), pz)
 
 
+static func _build_garden_site() -> Dictionary:
+	var gz: float = 200.0
+	var gx: float = path_center_x(gz) - 56.0
+	return {
+		"x": gx, "z": gz, "y": _ground_height_raw(gx, gz),
+		"pad_radius": GARDEN_PAD_RADIUS, "pad_reach": GARDEN_PAD_REACH,
+		"gate_x": GARDEN_GATE_X, "gate_z": GARDEN_GATE_Z,
+	}
+
+
+static func garden_local(lx: float, ly: float, lz: float) -> Vector3:
+	return Vector3(float(GARDEN["x"]) + lx, float(GARDEN["y"]) + ly, float(GARDEN["z"]) + lz)
+
+
 static func _build_places() -> Array:
 	var out: Array = []
 	var grove: Vector3 = pocket_center("wutong-grove")
@@ -243,6 +265,11 @@ static func _build_places() -> Array:
 		"id": "lantern-field", "title": "Lantern Field", "chinese": "灯原",
 		"inscription": "Soul lanterns drift above a still pool that mirrors no sky. The ferrymen say each flame keeps one name from sinking into the Yellow Springs.",
 		"x": field.x, "z": field.z, "radius": PLACE_DISCOVERY_RADIUS,
+	})
+	out.append({
+		"id": "jade-mirror-garden", "title": "Jade Mirror Garden", "chinese": "玉镜园",
+		"inscription": "A sect garden kept for quiet hours. Lotus fills the still pond, a guqin waits under the water pavilion, and disciples say the pool was dug where the Yunhe Long can see its own reflection cross the valley.",
+		"x": float(GARDEN["x"]), "z": float(GARDEN["z"]), "radius": 15.0,
 	})
 	return out
 
@@ -611,6 +638,52 @@ static func pocket_colliders() -> Array:
 			out.append({"shape": "box", "pos": st + Vector3(px, hh * 0.5, pz), "size": Vector3(2.6, hh, 1.5), "yaw": -ang + PI * 0.5})
 	return out
 
+
+## Solid garden structures: lotus pond rim, pavilion and bridge footprints,
+## garden walls with a passable moon gate, trees, stones, lanterns, benches and
+## the incense burner. Local coordinates share the WorldBuild._build_garden
+## garden root (world X east toward the road, +Z south).
+static func garden_colliders() -> Array:
+	var out: Array = []
+	# Lotus pond: one low box rim keeps the pilgrim on the paving.
+	out.append({"shape": "box", "pos": garden_local(3.5, 0.42, -2.0), "size": Vector3(8.15, 0.84, 8.15), "yaw": 0.0})
+	# Water pavilion deck and arched bridge are scenery: solid footprints.
+	out.append({"shape": "box", "pos": garden_local(2.0, 0.9, -1.0), "size": Vector3(5.6, 1.8, 5.6), "yaw": 0.0})
+	out.append({"shape": "box", "pos": garden_local(6.5, 0.9, -2.0), "size": Vector3(2.8, 1.8, 8.4), "yaw": 0.0})
+	# Pieces inside the lotus-pond-pavilion scene.
+	out.append({"shape": "cyl", "pos": garden_local(1.5, 1.15, -7.5), "radius": 1.35, "height": 2.2})
+	out.append({"shape": "cyl", "pos": garden_local(-3.5, 1.6, -8.0), "radius": 0.75, "height": 3.0})
+	out.append({"shape": "cyl", "pos": garden_local(3.5, 1.1, 4.5), "radius": 0.28, "height": 2.2})
+	out.append({"shape": "box", "pos": garden_local(-0.5, 0.3, 4.8), "size": Vector3(0.62, 0.6, 1.86), "yaw": 0.0})
+	out.append({"shape": "cyl", "pos": garden_local(-4.5, 1.3, 5.0), "radius": 0.32, "height": 2.6})
+	# Garden wall along the road side (east, local x = 13): moon gate bay flanked
+	# by one straight wall bay each side. The circular opening stays clear.
+	var gx: float = float(GARDEN["gate_x"])
+	var gz: float = float(GARDEN["gate_z"])
+	out.append({"shape": "box", "pos": garden_local(gx, 1.8, gz - 1.625), "size": Vector3(0.66, 3.6, 0.85), "yaw": 0.0})
+	out.append({"shape": "box", "pos": garden_local(gx, 1.8, gz + 1.625), "size": Vector3(0.66, 3.6, 0.85), "yaw": 0.0})
+	out.append({"shape": "box", "pos": garden_local(gx, 1.4, gz - 4.1), "size": Vector3(0.66, 2.8, 4.1), "yaw": 0.0})
+	out.append({"shape": "box", "pos": garden_local(gx, 1.4, gz + 4.1), "size": Vector3(0.66, 2.8, 4.1), "yaw": 0.0})
+	# Extra garden props placed in WorldBuild._build_garden.
+	# Standing garden lanterns (gate and court corners).
+	for lp in [[14.5, -4.4], [14.5, 1.4], [-9.2, -5.6], [4.6, 8.2]]:
+		out.append({"shape": "cyl", "pos": garden_local(float(lp[0]), 1.25, float(lp[1])), "radius": 0.3, "height": 2.4})
+	# Plum trees, bamboo clumps, scholar stones and a second rockery.
+	for tp in [[-11.0, -5.0], [3.5, 10.6]]:
+		out.append({"shape": "cyl", "pos": garden_local(float(tp[0]), 1.3, float(tp[1])), "radius": 0.35, "height": 2.6})
+	for bp in [[-10.6, -8.6], [11.0, 8.4]]:
+		out.append({"shape": "cyl", "pos": garden_local(float(bp[0]), 1.6, float(bp[1])), "radius": 0.72, "height": 3.0})
+	for sp in [[-7.4, 8.4], [9.6, 6.4]]:
+		out.append({"shape": "cyl", "pos": garden_local(float(sp[0]), 0.95, float(sp[1])), "radius": 0.55, "height": 1.9})
+	out.append({"shape": "cyl", "pos": garden_local(10.3, 1.2, 7.2), "radius": 1.25, "height": 2.2})
+	out.append({"shape": "box", "pos": garden_local(0.8, 0.3, 9.0), "size": Vector3(1.86, 0.6, 0.62), "yaw": 0.0})
+	# Incense burner, bonsai pots and the small koi basin.
+	out.append({"shape": "cyl", "pos": garden_local(7.2, 0.55, 6.4), "radius": 0.5, "height": 1.05})
+	for bp2 in [[-7.0, 6.6], [8.3, 8.4]]:
+		out.append({"shape": "cyl", "pos": garden_local(float(bp2[0]), 0.35, float(bp2[1])), "radius": 0.34, "height": 0.7})
+	out.append({"shape": "cyl", "pos": garden_local(10.9, 0.3, 3.6), "radius": 0.9, "height": 0.55})
+	return out
+
 # ---------------------------------------------------------------------------
 # Construction helpers
 # ---------------------------------------------------------------------------
@@ -815,6 +888,15 @@ static func ground_height_at(x: float, z: float) -> float:
 			pad_y = float(site["y"])
 	if best_t > 0.0:
 		h = lerpf(h, pad_y, best_t)
+	# Level lotus-court pad of the Jade Mirror Garden (Spiritual Mountain).
+	var gdx: float = x - float(GARDEN["x"])
+	var gdz: float = z - float(GARDEN["z"])
+	var gd: float = sqrt(gdx * gdx + gdz * gdz)
+	var gr: float = float(GARDEN["pad_reach"])
+	if gd < gr:
+		var gi: float = float(GARDEN["pad_radius"])
+		var gt: float = 1.0 if gd <= gi else 1.0 - (gd - gi) / maxf(0.01, gr - gi)
+		h = lerpf(h, float(GARDEN["y"]), _smooth01(gt))
 	return h
 
 

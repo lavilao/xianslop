@@ -26,13 +26,14 @@ static func build(root: Node3D) -> Dictionary:
 	out["qilin_rest"] = (out["landmarks"] as Dictionary).get("qilin_rest", Vector3.ZERO)
 	_build_new_props(root)
 	_build_bridge(root)
+	_build_garden(root, out)
 	_build_cloud_palace(root, out)
 	_build_shrines(root, out)
 	_build_updrafts(root, out)
 	_build_mist(root, out)
 	out["pocket_lanterns"] = _build_pockets(root)
 	out["interiors"] = _build_interiors(root, out)
-	out["colliders"] = WorldData.interior_colliders() + WorldData.pocket_colliders() + WorldData.bridge_colliders() + WorldData.boundary_colliders() + _build_colliders
+	out["colliders"] = WorldData.interior_colliders() + WorldData.pocket_colliders() + WorldData.garden_colliders() + WorldData.bridge_colliders() + WorldData.boundary_colliders() + _build_colliders
 	return out
 
 
@@ -734,6 +735,189 @@ static func _build_bridge(root: Node3D) -> void:
 	water.material_override = wmat
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	group.add_child(water)
+
+
+# ---------------------------------------------------------------------------
+# Jade Mirror Garden (Spiritual Mountain, west pocket at Z 200)
+# A 3dassets.dev lotus-pond court joined to the road by a moon-gate wall,
+# with koi, rising incense, plum trees, scholar stones and garden lanterns.
+# ---------------------------------------------------------------------------
+
+static func _find_named(node: Node, wanted: String) -> Node:
+	if String(node.name) == wanted:
+		return node
+	for c in node.get_children():
+		var got := _find_named(c, wanted)
+		if got != null:
+			return got
+	return null
+
+
+static func _garden_lamp(parent: Node3D, y: float, col: Color, energy: float, rng: float) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.name = "GardenLamp"
+	lamp.light_color = col
+	lamp.light_energy = energy
+	lamp.omni_range = rng
+	lamp.omni_attenuation = 1.4
+	lamp.shadow_enabled = false
+	lamp.position = Vector3(0, y, 0)
+	parent.add_child(lamp)
+
+
+static func _build_garden(root: Node3D, out: Dictionary) -> void:
+	var gd: Dictionary = WorldData.GARDEN
+	var garden := Node3D.new()
+	garden.name = "JadeMirrorGarden"
+	garden.position = Vector3(float(gd["x"]), float(gd["y"]), float(gd["z"]))
+	root.add_child(garden)
+
+	# The CC0 lotus-pond court (20 x 17 m): paving, lotus pond, water pavilion,
+	# arched bridge, tea table, guqin, rockery, bamboo, bench, lantern, plum.
+	# Its raw +Z front faces the road (east) after the 90 degree turn.
+	var court := Node3D.new()
+	court.name = "LotusCourt"
+	court.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+	garden.add_child(court)
+	var scene: PackedScene = MeshLib.get_scene("lotus-pond-pavilion")
+	if scene != null:
+		var inst: Node3D = scene.instantiate()
+		inst.position = Vector3(6.0, 0.0, 7.5)
+		court.add_child(inst)
+		for ch in inst.get_children():
+			var nm: String = String(ch.name)
+			if nm.contains("pond-water-module"):
+				ch.visible = false
+			elif nm.contains("lotus-cluster") or nm.contains("floating-water-lantern"):
+				(ch as Node3D).position.y += 0.28
+		MeshLib.set_cast_shadow(court, true)
+		_set_visibility_range(court, 320.0)
+
+	# Pond water sheet and dark bed, level with the model's paving (raw y = 0).
+	var bed := MeshInstance3D.new()
+	bed.name = "PondBed"
+	var bed_mesh := PlaneMesh.new()
+	bed_mesh.size = Vector2(8.1, 8.1)
+	bed.mesh = bed_mesh
+	var bed_mat := StandardMaterial3D.new()
+	bed_mat.albedo_color = Color("#12201d")
+	bed_mat.roughness = 0.95
+	bed.material_override = bed_mat
+	bed.position = Vector3(3.5, 0.014, -2.0)
+	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	garden.add_child(bed)
+	var water := MeshInstance3D.new()
+	water.name = "PondWater"
+	var water_mesh := PlaneMesh.new()
+	water_mesh.size = Vector2(8.0, 8.0)
+	water.mesh = water_mesh
+	var water_mat := StandardMaterial3D.new()
+	water_mat.albedo_color = Color(0.19, 0.4, 0.37, 0.74)
+	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	water_mat.roughness = 0.06
+	water_mat.metallic = 0.32
+	water_mat.emission_enabled = true
+	water_mat.emission = Color("#1c4740")
+	water_mat.emission_energy_multiplier = 0.32
+	water_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	water.material_override = water_mat
+	water.position = Vector3(3.5, 0.05, -2.0)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	garden.add_child(water)
+
+	var life: Array = []
+	var warm := Color("#ffd08a")
+	# Moon gate wall at the road side (local x = 13) with one straight bay per side.
+	var gate_x: float = float(gd["gate_x"])
+	var gate_z: float = float(gd["gate_z"])
+	var gate_holder := _prop(garden, "palace-wall-moon-gate", 3.58, Vector3(gate_x, 0.0, gate_z), 90.0, {
+		"no_collider": true, "shadow": true, "vis": 300.0, "sink": 0.0,
+	})
+	var leaf: Node3D = _find_named(gate_holder, "moon-leaf") as Node3D
+	if leaf != null:
+		leaf.rotation.y = deg_to_rad(-95.0)
+	for wz_off in [-4.1, 4.1]:
+		_prop(garden, "palace-wall-straight", 2.78, Vector3(gate_x, 0.0, gate_z + float(wz_off)), 90.0, {
+			"no_collider": true, "shadow": true, "vis": 300.0, "sink": 0.0,
+		})
+
+	# Standing garden lanterns (gate flanks and court corners), lit.
+	for lp in [[14.5, -4.4], [14.5, 1.4], [-9.2, -5.6], [4.6, 8.2]]:
+		var lh := _prop(garden, "standing-garden-lantern", 2.62, Vector3(float(lp[0]), 0.0, float(lp[1])), 0.0, {
+			"no_collider": true, "shadow": false, "vis": 260.0, "sink": 0.0,
+		})
+		_garden_lamp(lh, 2.1, warm, 0.95, 9.0)
+
+	# Plum trees, bamboo, scholar stones and a second rockery.
+	for tp in [[-11.0, -5.0, 4.4, 20.0], [3.5, 10.6, 4.2, 145.0]]:
+		_prop(garden, "plum-tree-in-blossom", float(tp[2]), Vector3(float(tp[0]), 0.0, float(tp[1])), float(tp[3]), {
+			"no_collider": true, "shadow": true, "vis": 300.0, "sink": 0.0,
+		})
+	for bp in [[-10.6, -8.6, 0.0], [11.0, 8.4, 80.0]]:
+		_prop(garden, "bamboo-clump", 4.6, Vector3(float(bp[0]), 0.0, float(bp[1])), float(bp[2]), {
+			"no_collider": true, "shadow": true, "vis": 300.0, "sink": 0.0,
+		})
+	for sp in [[-7.4, 8.4, 15.0], [9.6, 6.4, -25.0]]:
+		_prop(garden, "scholars-stone", 2.1, Vector3(float(sp[0]), 0.0, float(sp[1])), float(sp[2]), {
+			"no_collider": true, "shadow": true, "vis": 260.0, "sink": 0.0,
+		})
+	_prop(garden, "rockery-outcrop", 2.5, Vector3(10.3, 0.0, 7.2), 35.0, {
+		"no_collider": true, "shadow": true, "vis": 260.0, "sink": 0.0,
+	})
+	_prop(garden, "garden-stone-bench", 0.6, Vector3(0.8, 0.0, 9.0), 0.0, {
+		"no_collider": true, "shadow": false, "vis": 220.0, "sink": 0.0,
+	})
+	for bp2 in [[-7.0, 6.6, 20.0], [8.3, 8.4, -30.0]]:
+		_prop(garden, "bonsai-tree-pot", 0.85, Vector3(float(bp2[0]), 0.0, float(bp2[1])), float(bp2[2]), {
+			"no_collider": true, "shadow": true, "vis": 180.0, "sink": 0.0,
+		})
+	_prop(garden, "koi-fish-pond-small", 0.45, Vector3(10.9, 0.0, 3.6), 25.0, {
+		"no_collider": true, "shadow": false, "vis": 160.0, "sink": 0.0,
+	})
+
+	# Incense burner on a low stone slab; slender puffs rise from it.
+	var plinth := MeshKit.new()
+	plinth.box(Vector3(1.0, 0.18, 1.0), Color("#8d8674"), Vector3(7.2, 0.09, 6.4))
+	plinth.box(Vector3(1.16, 0.08, 1.16), Color("#6f695b"), Vector3(7.2, 0.2, 6.4))
+	_add_pocket_mi(garden, "GardenStone", plinth, _pocket_mat(Color.WHITE))
+	_prop(garden, "stone-incense-burner", 0.96, Vector3(7.2, 0.24, 6.4), 20.0, {
+		"no_collider": true, "shadow": false, "vis": 160.0, "sink": 0.0,
+	})
+	var puff_mesh := SphereMesh.new()
+	puff_mesh.radius = 0.052
+	puff_mesh.height = 0.104
+	puff_mesh.radial_segments = 6
+	puff_mesh.rings = 3
+	var puff_mat := StandardMaterial3D.new()
+	puff_mat.albedo_color = Color(0.84, 0.88, 0.95, 0.17)
+	puff_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	puff_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for k in 7:
+		var puff := MeshInstance3D.new()
+		puff.name = "IncenseSmoke%d" % k
+		puff.mesh = puff_mesh
+		puff.material_override = puff_mat
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		puff.position = Vector3(7.2, 1.3, 6.4)
+		garden.add_child(puff)
+		life.append({"kind": "smoke", "node": puff, "base": Vector3(7.2, 1.3, 6.4), "phase": float(k) / 7.0, "speed": 0.17})
+
+	# Koi circling the open water of the lotus pond, just under the surface.
+	var koi_tints := [Color(1.0, 0.7, 0.38), Color(1.0, 0.95, 0.86), Color(1.0, 0.46, 0.26), Color(0.95, 0.82, 0.58)]
+	for k in 4:
+		var koi := MeshLib.make_creature("koi-fish", 0.62 + 0.1 * float(k % 2), koi_tints[k])
+		koi.name = "GardenKoi%d" % k
+		MeshLib.set_cast_shadow(koi, false)
+		garden.add_child(koi)
+		_set_visibility_range(koi, 150.0)
+		life.append({
+			"kind": "koi", "node": koi,
+			"cx": 3.9, "cz": -2.0, "rx": 2.3 + 0.35 * float(k % 2), "rz": 2.5 + 0.3 * float(k % 3),
+			"speed": 0.24 + 0.07 * float(k), "phase": 1.7 * float(k), "y": 0.022,
+		})
+	out["garden_root"] = garden
+	out["garden_life"] = life
 
 
 # ---------------------------------------------------------------------------
